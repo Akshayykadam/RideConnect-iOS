@@ -11,6 +11,7 @@
 		F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */; };
 		F1F001D52A2EAE2F00000001 /* img_ktm_duke.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */; };
 		F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */; };
+		F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D82A2EAE2F00000001 /* RideConnect.png */; };
 		7B7309A2A91DBF96EB27A8F1 /* KTMLogCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 856D472C05F38B8D31817FD8 /* KTMLogCollector.swift */; };
 		AB8DE05EE69D24003A7C0143 /* ProfileChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B66A3CA2A879B47EA52D4CBD /* ProfileChartView.swift */; };
 		B1F001C82A2EAE2F00000001 /* KTMNavigationApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001C72A2EAE2F00000001 /* KTMNavigationApp.swift */; };
@@ -72,6 +73,7 @@
 		F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = img_ktm_adventure_250.png; path = img_ktm_adventure_250.png; sourceTree = "<group>"; };
 		F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = img_ktm_duke.png; path = img_ktm_duke.png; sourceTree = "<group>"; };
 		F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = img_ktm_duke_250.png; path = img_ktm_duke_250.png; sourceTree = "<group>"; };
+		F1F001D82A2EAE2F00000001 /* RideConnect.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = RideConnect.png; path = RideConnect.png; sourceTree = "<group>"; };
 		856D472C05F38B8D31817FD8 /* KTMLogCollector.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; name = KTMLogCollector.swift; path = ../../Services/KTMLogCollector.swift; sourceTree = "<group>"; };
 		B66A3CA2A879B47EA52D4CBD /* ProfileChartView.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; name = ProfileChartView.swift; path = ../../../../../UI/Screens/Rides/Detail/ProfileChartView.swift; sourceTree = "<group>"; };
 		F1F001C22A2EAE2F00000000 /* KTMNavigationApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KTMNavigationApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -341,6 +343,7 @@
 				F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */,
 				F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */,
 				F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */,
+				F1F001D82A2EAE2F00000001 /* RideConnect.png */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -550,6 +553,7 @@
 				F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */,
 				F1F001D52A2EAE2F00000001 /* img_ktm_duke.png in Resources */,
 				F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */,
+				F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

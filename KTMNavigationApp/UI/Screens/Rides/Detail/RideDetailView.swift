@@ -5,6 +5,7 @@ struct RideDetailView: View {
     let rideId: UUID
     @StateObject private var viewModel = RideDetailViewModel()
     @State private var gpxExportURL: URL?
+    @AppStorage("use_metric") private var useMetric = true
     
     private let displayFormatter: DateComponentsFormatter = {
         let formatter = DateComponentsFormatter()
@@ -126,16 +127,16 @@ struct RideDetailView: View {
                                 HStack(spacing: 12) {
                                     DetailStatCard(
                                         label: "TOP SPEED",
-                                        value: String(format: "%.0f", ride.maxSpeedKmh),
-                                        unit: "KM/H",
+                                        value: String(format: "%.0f", useMetric ? ride.maxSpeedKmh : ride.maxSpeedKmh * 0.621371),
+                                        unit: useMetric ? "KM/H" : "MPH",
                                         icon: "gauge.with.needle",
                                         color: KTMColors.orange
                                     )
                                     
                                     DetailStatCard(
                                         label: "DISTANCE",
-                                        value: String(format: "%.1f", ride.totalDistanceMeters / 1000.0),
-                                        unit: "KM",
+                                        value: String(format: "%.1f", useMetric ? ride.totalDistanceMeters / 1000.0 : (ride.totalDistanceMeters / 1000.0) * 0.621371),
+                                        unit: useMetric ? "KM" : "MI",
                                         icon: "road.lanes",
                                         color: KTMColors.orange
                                     )
@@ -164,16 +165,16 @@ struct RideDetailView: View {
                                 HStack(spacing: 12) {
                                     DetailStatCard(
                                         label: "ELEV. GAIN",
-                                        value: String(format: "%.0f", max(0.0, ride.elevationGainMeters)),
-                                        unit: "M",
+                                        value: String(format: "%.0f", useMetric ? max(0.0, ride.elevationGainMeters) : max(0.0, ride.elevationGainMeters) * 3.28084),
+                                        unit: useMetric ? "M" : "FT",
                                         icon: "arrow.up.right",
                                         color: Color(red: 0.3, green: 0.69, blue: 0.31) // Green
                                     )
                                     
                                     DetailStatCard(
                                         label: "AVG SPEED",
-                                        value: String(format: "%.0f", ride.avgSpeedKmh),
-                                        unit: "KM/H",
+                                        value: String(format: "%.0f", useMetric ? ride.avgSpeedKmh : ride.avgSpeedKmh * 0.621371),
+                                        unit: useMetric ? "KM/H" : "MPH",
                                         icon: "speedometer",
                                         color: Color(red: 0.13, green: 0.59, blue: 0.95) // Blue
                                     )
@@ -192,8 +193,8 @@ struct RideDetailView: View {
                                 
                                 ProfileChartView(
                                     points: ride.gpsPoints,
-                                    valueExtractor: { Double($0.speed * 3.6) },
-                                    unit: "KM/H",
+                                    valueExtractor: { useMetric ? Double($0.speed * 3.6) : Double($0.speed * 3.6 * 0.621371) },
+                                    unit: useMetric ? "KM/H" : "MPH",
                                     lineColor: KTMColors.orange,
                                     gradientColors: [KTMColors.orange.opacity(0.4), KTMColors.orange.opacity(0.0)]
                                 )
@@ -212,8 +213,8 @@ struct RideDetailView: View {
                                 
                                 ProfileChartView(
                                     points: ride.gpsPoints,
-                                    valueExtractor: { $0.altitude },
-                                    unit: "M",
+                                    valueExtractor: { useMetric ? $0.altitude : $0.altitude * 3.28084 },
+                                    unit: useMetric ? "M" : "FT",
                                     lineColor: Color(red: 0.3, green: 0.69, blue: 0.31),
                                     gradientColors: [Color(red: 0.3, green: 0.69, blue: 0.31).opacity(0.4), Color.clear]
                                 )

@@ -34,12 +34,47 @@ final class RidesViewModel: ObservableObject {
         guard !parsedPoints.isEmpty else { return }
         
         let analyzer = RideAnalyzer.shared
+        
+        // Map points and compute missing speed values if they are zero
+        var processedPoints: [GPXPoint] = []
+        for i in 0..<parsedPoints.count {
+            let current = parsedPoints[i]
+            var speed = current.speed
+            
+            if speed <= 0.01 {
+                if i < parsedPoints.count - 1 {
+                    let next = parsedPoints[i + 1]
+                    let dist = analyzer.distanceMeters(lat1: current.latitude, lon1: current.longitude, lat2: next.latitude, lon2: next.longitude)
+                    let timeDiff = next.timestamp.timeIntervalSince(current.timestamp)
+                    if timeDiff > 0.1 {
+                        speed = Float(dist / timeDiff)
+                    }
+                } else if i > 0 {
+                    let prev = parsedPoints[i - 1]
+                    let dist = analyzer.distanceMeters(lat1: prev.latitude, lon1: prev.longitude, lat2: current.latitude, lon2: current.longitude)
+                    let timeDiff = current.timestamp.timeIntervalSince(prev.timestamp)
+                    if timeDiff > 0.1 {
+                        speed = Float(dist / timeDiff)
+                    }
+                }
+            }
+            
+            processedPoints.append(GPXPoint(
+                latitude: current.latitude,
+                longitude: current.longitude,
+                altitude: current.altitude,
+                speed: speed,
+                heading: current.heading,
+                timestamp: current.timestamp
+            ))
+        }
+        
         var totalDistance = 0.0
         var elevationGain = 0.0
         
-        for i in 0..<(parsedPoints.count - 1) {
-            let p1 = parsedPoints[i]
-            let p2 = parsedPoints[i + 1]
+        for i in 0..<(processedPoints.count - 1) {
+            let p1 = processedPoints[i]
+            let p2 = processedPoints[i + 1]
             totalDistance += analyzer.distanceMeters(lat1: p1.latitude, lon1: p1.longitude, lat2: p2.latitude, lon2: p2.longitude)
             let elevDiff = p2.altitude - p1.altitude
             if elevDiff > 0 {
@@ -47,10 +82,10 @@ final class RidesViewModel: ObservableObject {
             }
         }
         
-        let startTime = parsedPoints.first?.timestamp ?? Date()
-        let endTime = parsedPoints.last?.timestamp ?? Date().addingTimeInterval(Double(parsedPoints.count) * 5.0)
+        let startTime = processedPoints.first?.timestamp ?? Date()
+        let endTime = processedPoints.last?.timestamp ?? Date().addingTimeInterval(Double(processedPoints.count) * 5.0)
         
-        let speeds = parsedPoints.map { Double($0.speed * 3.6) }
+        let speeds = processedPoints.map { Double($0.speed * 3.6) }
         let maxSpeed = speeds.max() ?? 60.0
         
         let totalDuration = endTime.timeIntervalSince(startTime)
@@ -74,7 +109,7 @@ final class RidesViewModel: ObservableObject {
         context.insert(ride)
         
         var pointsModels: [GPSPointModel] = []
-        for pt in parsedPoints {
+        for pt in processedPoints {
             let gpsPoint = GPSPointModel(
                 latitude: pt.latitude,
                 longitude: pt.longitude,

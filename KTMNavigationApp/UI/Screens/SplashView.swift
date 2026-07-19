@@ -22,15 +22,8 @@ struct SplashView: View {
                         .blur(radius: 40)
                         .opacity(opacity * 0.6)
                     
-                    VStack(spacing: 4) {
-                        Text("RIDE")
-                            .font(.system(size: 40, weight: .black, design: .monospaced))
-                            .foregroundColor(KTMColors.textPrimary)
-                        Text("CONNECT")
-                            .font(.system(size: 20, weight: .bold, design: .default))
-                            .foregroundColor(KTMColors.orange)
-                            .tracking(6)
-                    }
+                    KTMImage.appLogo()
+                        .frame(width: 180, height: 180)
                 }
                 .scaleEffect(scale)
                 

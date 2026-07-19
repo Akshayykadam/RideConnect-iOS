@@ -122,7 +122,11 @@ struct SettingsTabView: View {
                         }
                         
                         // Footer
-                        VStack(alignment: .center, spacing: 4) {
+                        VStack(alignment: .center, spacing: 8) {
+                            KTMImage.appLogo()
+                                .frame(height: 36)
+                                .opacity(0.6)
+                            
                             Text("Developed by Akshay Kadam")
                                 .font(KTMFonts.bodyRegular(size: 12))
                                 .foregroundColor(KTMColors.textTertiary)

@@ -343,16 +343,11 @@ struct OnboardingView: View {
                     VStack(spacing: 0) {
                         Spacer()
                         
-                        // Title
-                        VStack(spacing: 0) {
-                            Text("RIDE")
-                                .font(KTMFonts.titleLarge(size: 52)).italic()
-                                .foregroundColor(KTMColors.orange)
-                                .tracking(-0.5)
-                            Text("CONNECT")
-                                .font(KTMFonts.titleLarge(size: 52)).italic()
-                                .foregroundColor(KTMColors.textPrimary)
-                                .tracking(-0.5)
+                        // Logo
+                        VStack(spacing: 12) {
+                            KTMImage.appLogo()
+                                .frame(height: 120)
+                            
                             Text("/ FOR KTM")
                                 .font(KTMFonts.titleMedium(size: 16)).italic()
                                 .foregroundColor(KTMColors.textSecondary)

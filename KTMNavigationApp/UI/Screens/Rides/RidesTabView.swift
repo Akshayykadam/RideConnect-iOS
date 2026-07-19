@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
+import MapKit
 
 struct RidesTabView: View {
     @StateObject private var viewModel = RidesViewModel()
@@ -253,6 +254,24 @@ struct RidesTabView: View {
                                                         KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
                                                             .stroke(KTMColors.surfaceHighlight.opacity(0.4), lineWidth: 1)
                                                     )
+                                                    
+                                                    if !ride.gpsPoints.isEmpty {
+                                                        let coordinates = ride.gpsPoints.sorted { $0.timestamp < $1.timestamp }.map {
+                                                            CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
+                                                        }
+                                                        
+                                                        Map(interactionModes: []) {
+                                                            MapPolyline(coordinates: coordinates)
+                                                                .stroke(KTMColors.orange, lineWidth: 3)
+                                                        }
+                                                        .mapStyle(.standard)
+                                                        .frame(height: 120)
+                                                        .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                                                        .overlay(
+                                                            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                                                .stroke(KTMColors.surfaceHighlight.opacity(0.4), lineWidth: 1)
+                                                        )
+                                                    }
                                                     
                                                     // Action buttons
                                                     HStack(spacing: 12) {

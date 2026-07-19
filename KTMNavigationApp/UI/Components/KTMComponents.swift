@@ -158,6 +158,22 @@ struct KTMImage {
             }
         }
     }
+    
+    static func appLogo() -> some View {
+        Group {
+            if let path = Bundle.main.path(forResource: "RideConnect", ofType: "png"),
+               let uiImage = UIImage(contentsOfFile: path) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            } else {
+                Image(systemName: "poweroutlet.type.k")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .foregroundColor(KTMColors.orange)
+            }
+        }
+    }
 }
 
 // ─── Gauge Dial View (for Telemetry) ─────────────────────────────────
