@@ -1,0 +1,43 @@
+# Xcode
+#
+# Reference: https://help.github.com/articles/ignoring-files/
+
+# User settings
+xcuserdata/
+
+# Compatibility with Xcode 8 and earlier
+*.xcuserstate
+
+# Xcode Server
+# If you are using Xcode Server, Xcode will create a 'build' directory at the root of the project
+# containing the built products.
+build/
+DerivedData/
+
+# Project packaging
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Playgrounds
+timeline.xctimeline
+playground.xcworkspace
+
+# Swift Package Manager
+#
+# Add this line if you want to avoid checking in values from Xcode's shared cache
+.build/
+
+# Carthage
+#
+# Add this line if you want to avoid checking in Carthage's build artifacts
+Carthage/Build/
+
+# Fastlane
+#
+# It is recommended to not store the screenshots in the git repo.
+fastlane/screenshots/
+fastlane/test_output/
+
+# macOS
+.DS_Store

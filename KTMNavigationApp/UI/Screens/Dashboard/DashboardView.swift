@@ -1,0 +1,853 @@
+import SwiftUI
+
+// ─── Compass Rotating Dial Visual Helper ─────────────────────────────
+
+struct VisualCompass: View {
+    let angle: Float
+    
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(KTMColors.surfaceHighlight, lineWidth: 2)
+                .frame(width: 160, height: 160)
+            
+            // Dial markers
+            ForEach(0..<12) { i in
+                let markAngle = Double(i) * 30.0
+                let isCardinal = i % 3 == 0
+                let label = cardinalLabel(for: i)
+                
+                ZStack {
+                    Rectangle()
+                        .fill(isCardinal ? KTMColors.orange : KTMColors.textTertiary)
+                        .frame(width: 2, height: isCardinal ? 10 : 5)
+                        .offset(y: -70)
+                        
+                    if let label = label {
+                        Text(label)
+                            .font(KTMFonts.labelSmall(size: 10))
+                            .foregroundColor(isCardinal ? KTMColors.orange : KTMColors.textSecondary)
+                            .offset(y: -54)
+                    }
+                }
+                .rotationEffect(.degrees(markAngle))
+            }
+            
+            // Heading indicator pointer (orange triangle)
+            Image(systemName: "triangle.fill")
+                .resizable()
+                .foregroundColor(KTMColors.orange)
+                .frame(width: 14, height: 14)
+                .offset(y: -64)
+                .rotationEffect(.degrees(Double(angle)))
+            
+            // Center text
+            Text("\(Int(angle))°")
+                .font(KTMFonts.titleLarge(size: 20))
+                .foregroundColor(KTMColors.textPrimary)
+        }
+        .padding(.vertical, 16)
+    }
+    
+    private func cardinalLabel(for index: Int) -> String? {
+        switch index {
+        case 0: return "N"
+        case 3: return "E"
+        case 6: return "S"
+        case 9: return "W"
+        default: return nil
+        }
+    }
+}
+
+// ─── Stats Header Cards Subviews ─────────────────────────────────────
+
+struct HeaderStatCard: View {
+    let iconName: String
+    let value: String
+    let label: String
+    let isPrimary: Bool
+    let action: () -> Void
+    
+    var body: some View {
+        KTMTactileButton(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: iconName)
+                    .foregroundColor(isPrimary ? KTMColors.orange : KTMColors.textSecondary)
+                    .font(.system(size: 16, weight: .bold))
+                
+                Text(value)
+                    .font(KTMFonts.titleLarge(size: 16))
+                    .foregroundColor(KTMColors.textPrimary)
+                    .lineLimit(1)
+                
+                Text(label)
+                    .font(KTMFonts.labelSmall(size: 9))
+                    .foregroundColor(KTMColors.textTertiary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(KTMColors.surfaceGradient)
+            .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+            .overlay(
+                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+            )
+        }
+    }
+}
+
+// ─── Custom Detail Dialog Popups ─────────────────────────────────────
+
+struct KTMDetailDialog<Content: View>: View {
+    let title: String
+    let iconName: String
+    let value: String
+    let description: String
+    let onDismiss: () -> Void
+    var content: Content?
+    
+    init(title: String, iconName: String, value: String, description: String, onDismiss: @escaping () -> Void, @ViewBuilder content: () -> Content? = { nil }) {
+        self.title = title
+        self.iconName = iconName
+        self.value = value
+        self.description = description
+        self.onDismiss = onDismiss
+        self.content = content()
+    }
+    
+    var body: some View {
+        ZStack {
+            // Dark Overlay backdrop
+            Color.black.opacity(0.85)
+                .edgesIgnoringSafeArea(.all)
+                .onTapGesture(perform: onDismiss)
+            
+            // Dialog Body
+            VStack(spacing: 16) {
+                // Header Icon
+                ZStack {
+                    Circle()
+                        .fill(KTMColors.orange.opacity(0.15))
+                        .frame(width: 56, height: 56)
+                    
+                    Image(systemName: iconName)
+                        .foregroundColor(KTMColors.orange)
+                        .font(.system(size: 24, weight: .bold))
+                }
+                
+                Text(title.uppercased())
+                    .font(KTMFonts.titleLarge(size: 16))
+                    .foregroundColor(KTMColors.textSecondary)
+                    .tracking(1.5)
+                
+                Text(value)
+                    .font(KTMFonts.titleLarge(size: 32))
+                    .foregroundColor(KTMColors.orange)
+                
+                if let content = content {
+                    content
+                }
+                
+                Text(description)
+                    .font(KTMFonts.bodyRegular(size: 14))
+                    .foregroundColor(KTMColors.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(4)
+                    .padding(.horizontal, 16)
+                
+                KTMButton(text: "DISMISS") {
+                    onDismiss()
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+            }
+            .padding(.vertical, 24)
+            .padding(.horizontal, 16)
+            .background(KTMColors.darkGray)
+            .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+            .overlay(
+                KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                    .stroke(KTMColors.orange.opacity(0.5), lineWidth: 2)
+            )
+            .padding(.horizontal, 24)
+        }
+    }
+}
+
+// ─── DashboardView Main View ─────────────────────────────────────────
+
+struct DashboardView: View {
+    @StateObject private var viewModel = DashboardViewModel()
+    @State private var showConnectionSheet = false
+    @State private var activePopup: PopupType = .none
+    
+    @AppStorage("ftue_shown") private var ftueShown = false
+    @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
+    
+    let onNavigateToConnection: () -> Void
+    let onNavigateToNavigation: () -> Void
+    
+    enum PopupType {
+        case none, temperature, compass, altitude
+    }
+    
+    var body: some View {
+        ZStack {
+            KTMColors.black.edgesIgnoringSafeArea(.all)
+            
+            VStack(spacing: 0) {
+                // ─── Hero Header & Status Row ─────────────────────────────────
+                HStack(spacing: 16) {
+                    // Left: BLE Scan / Connection shortcut
+                    KTMTactileButton(action: {
+                        showConnectionSheet = true
+                    }) {
+                        let statusColor = bleStatusColor(for: viewModel.connectionState)
+                        ZStack {
+                            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                .stroke(statusColor.opacity(0.5), lineWidth: 1)
+                                .background(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.surfaceGradient))
+                                .frame(width: 48, height: 48)
+                            
+                            KTMBluetoothIcon()
+                                .foregroundColor(statusColor)
+                                .frame(width: 18, height: 22)
+                        }
+                    }
+                    
+                    // Center: App Name & Subtitle
+                    Spacer()
+                    VStack(alignment: .center, spacing: 4) {
+                        Text("RIDECONNECT")
+                            .font(KTMFonts.titleLarge(size: 16))
+                            .foregroundColor(KTMColors.textPrimary)
+                            .tracking(2.0)
+                        
+                        // Status badge (READY / SCROLLING / DISCONNECTED)
+                        Text(bleStatusText(for: viewModel.connectionState))
+                            .font(KTMFonts.labelSmall(size: 9))
+                            .foregroundColor(KTMColors.black)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 3)
+                            .background(bleStatusColor(for: viewModel.connectionState))
+                            .clipShape(Capsule())
+                    }
+                    Spacer()
+                    
+                    // Right: Quick Navigation Tab Switcher
+                    KTMTactileButton(action: onNavigateToNavigation) {
+                        ZStack {
+                            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                .stroke(viewModel.isNavigating ? KTMColors.orange.opacity(0.5) : KTMColors.surfaceHighlight, lineWidth: 1)
+                                .background(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.surfaceGradient))
+                                .frame(width: 48, height: 48)
+                            
+                            Image(systemName: "location.fill")
+                                .foregroundColor(viewModel.isNavigating ? KTMColors.orange : KTMColors.textSecondary)
+                                .font(.system(size: 20, weight: .bold))
+                        }
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 16)
+                .padding(.bottom, 16)
+                
+                // Technical separator line
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [.clear, KTMColors.surfaceHighlight, .clear],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                    )
+                    .frame(height: 1)
+                
+                ScrollView {
+                    VStack(spacing: 20) {
+                        // ─── Stats Widgets Row ────────────────────────────────────────
+                        HStack(spacing: 12) {
+                            HeaderStatCard(iconName: "sun.max.fill", value: "\(viewModel.currentTemp ?? 24)°C", label: "TEMPERATURE", isPrimary: true) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    activePopup = .temperature
+                                }
+                            }
+                            
+                            let direction = compassDirection(for: viewModel.heading)
+                            HeaderStatCard(iconName: "safari.fill", value: "\(viewModel.heading)° \(direction)", label: "HEADING", isPrimary: true) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    activePopup = .compass
+                                }
+                            }
+                            
+                            HeaderStatCard(iconName: "mountain.2.fill", value: "\(viewModel.altitude)M", label: "ALTITUDE", isPrimary: true) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    activePopup = .altitude
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.top, 16)
+                        
+                        // ─── Selected Bike Specs Card ─────────────────────────────────
+                        let activeModel = viewModel.bikeModel ?? selectedBike
+                        let bike = getBikeDetails(for: activeModel)
+                        
+                        VStack(spacing: 0) {
+                            // Header
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(bike.displayName)
+                                        .font(KTMFonts.titleLarge(size: 20))
+                                        .foregroundColor(viewModel.connectionState.isConnected ? KTMColors.orange : KTMColors.textPrimary)
+                                        .tracking(1.0)
+                                    Text(viewModel.connectionState.isConnected ? "Connected via Bluetooth" : "Tap to connect via Bluetooth")
+                                        .font(KTMFonts.bodyRegular(size: 13))
+                                        .foregroundColor(KTMColors.textSecondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.top, 16)
+                            
+                            // Image of bike
+                            KTMImage.bikeImage(named: bike.imageName)
+                                .frame(height: 140)
+                                .padding(.vertical, 8)
+                            
+                            // Selection / Connected Badge
+                            Button(action: {
+                                showConnectionSheet = true
+                            }) {
+                                HStack(spacing: 6) {
+                                    KTMBluetoothIcon()
+                                        .frame(width: 11, height: 13)
+                                    Text(viewModel.connectionState.isConnected ? "CONNECTED" : "CONNECT NOW")
+                                        .font(KTMFonts.labelSmall(size: 11))
+                                        .tracking(1.5)
+                                }
+                                .foregroundColor(viewModel.connectionState.isConnected ? KTMColors.success : KTMColors.orange)
+                                .padding(.horizontal, 20)
+                                .padding(.vertical, 8)
+                                .background(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.1) : KTMColors.orange.opacity(0.1))
+                                .clipShape(KTMCutCornerShape(cutSize: 6))
+                                .overlay(
+                                    KTMCutCornerShape(cutSize: 6)
+                                        .stroke(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.3) : KTMColors.orange.opacity(0.3), lineWidth: 1)
+                                )
+                            }
+                            
+                            Spacer().frame(height: 16)
+                            
+                            // Technical Specifications Row
+                            Rectangle()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [.clear, KTMColors.surfaceHighlight, .clear],
+                                        startPoint: .leading, endPoint: .trailing
+                                    )
+                                )
+                                .frame(height: 1)
+                            
+                            HStack(spacing: 0) {
+                                BikeSpecCol(label: "Engine", value: bike.engine)
+                                    .frame(maxWidth: .infinity)
+                                Divider().background(KTMColors.surfaceHighlight).frame(height: 24)
+                                BikeSpecCol(label: "Power", value: bike.power)
+                                    .frame(maxWidth: .infinity)
+                                Divider().background(KTMColors.surfaceHighlight).frame(height: 24)
+                                BikeSpecCol(label: "Torque", value: bike.torque)
+                                    .frame(maxWidth: .infinity)
+                                Divider().background(KTMColors.surfaceHighlight).frame(height: 24)
+                                BikeSpecCol(label: "Weight", value: bike.weight)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 16)
+                        }
+                        .background(
+                            LinearGradient(
+                                colors: [KTMColors.orange.opacity(0.15), KTMColors.black],
+                                startPoint: .top, endPoint: .bottom
+                            )
+                        )
+                        .clipShape(KTMCutCornerShape(cutSize: 16, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 16, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [KTMColors.orangeLight, KTMColors.orange],
+                                        startPoint: .leading, endPoint: .trailing
+                                    ),
+                                    lineWidth: 1.5
+                                )
+                        )
+                        .padding(.horizontal, 24)
+                        
+                        // ─── Active Navigation Card (if running) ──────────────────────
+                        if viewModel.isNavigating, let update = viewModel.currentUpdate {
+                            KTMCard {
+                                HStack(spacing: 16) {
+                                    ZStack {
+                                        KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                            .fill(KTMColors.orange)
+                                            .frame(width: 44, height: 44)
+                                        
+                                        Image(systemName: update.turnIcon.sfSymbolName)
+                                            .font(.system(size: 22, weight: .bold))
+                                            .foregroundColor(KTMColors.black)
+                                    }
+                                    
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("ACTIVE NAVIGATION")
+                                            .font(KTMFonts.labelSmall(size: 10))
+                                            .foregroundColor(KTMColors.textTertiary)
+                                        
+                                        Text(update.turnInstruction)
+                                            .font(KTMFonts.bodyBold(size: 15))
+                                            .foregroundColor(KTMColors.textPrimary)
+                                            .lineLimit(1)
+                                        
+                                        HStack(spacing: 8) {
+                                            Text("\(update.distanceToTurnMeters) m")
+                                                .font(KTMFonts.bodyBold(size: 13))
+                                                .foregroundColor(KTMColors.orange)
+                                            Text("•")
+                                                .foregroundColor(KTMColors.textTertiary)
+                                            Text("ETA: \(update.etaMinutes)m")
+                                                .font(KTMFonts.bodyRegular(size: 12))
+                                                .foregroundColor(KTMColors.textSecondary)
+                                        }
+                                    }
+                                    Spacer()
+                                    
+                                    Image(systemName: "chevron.right")
+                                        .foregroundColor(KTMColors.textTertiary)
+                                }
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    onNavigateToNavigation()
+                                }
+                            }
+                            .padding(.horizontal, 24)
+                        }
+                        
+                        // ─── ECU Telemetry Preview (if active) ─────────────────────────
+                        if viewModel.isStreamingTelemetry {
+                            KTMCard {
+                                VStack(spacing: 16) {
+                                    HStack {
+                                        Image(systemName: "gauge.with.needle.fill")
+                                            .foregroundColor(KTMColors.orange)
+                                        Text("ECU Telemetry Stream")
+                                            .font(KTMFonts.bodyBold(size: 15))
+                                            .foregroundColor(KTMColors.textPrimary)
+                                        Spacer()
+                                    }
+                                    
+                                    HStack(spacing: 24) {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text("\(viewModel.rpm)")
+                                                .font(KTMFonts.titleLarge(size: 24))
+                                                .foregroundColor(KTMColors.textPrimary)
+                                            Text("Engine RPM")
+                                                .font(KTMFonts.labelSmall(size: 10))
+                                                .foregroundColor(KTMColors.textTertiary)
+                                        }
+                                        
+                                        Divider()
+                                            .background(KTMColors.surfaceHighlight)
+                                            .frame(height: 40)
+                                        
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(String(format: "%.1f V", viewModel.voltage))
+                                                .font(KTMFonts.titleLarge(size: 24))
+                                                .foregroundColor(KTMColors.textPrimary)
+                                            Text("Battery Voltage")
+                                                .font(KTMFonts.labelSmall(size: 10))
+                                                .foregroundColor(KTMColors.textTertiary)
+                                        }
+                                        Spacer()
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 24)
+                        }
+                        
+                        // ─── Riding Statistics ────────────────────────────────────────
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("RIDING STATISTICS")
+                                .font(KTMFonts.labelSmall(size: 11))
+                                .foregroundColor(KTMColors.textTertiary)
+                                .tracking(1.5)
+                            
+                            HStack(spacing: 12) {
+                                DashboardMiniCard(label: "Total Distance", value: String(format: "%.1f KM", viewModel.totalDistanceKm))
+                                DashboardMiniCard(label: "Total Rides", value: "\(viewModel.totalRides)")
+                                DashboardMiniCard(label: "Total Hours", value: String(format: "%.1f H", viewModel.totalHours))
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                        
+                        // ─── Recent Activities List ──────────────────────────────────
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("RECENT ACTIVITIES")
+                                .font(KTMFonts.labelSmall(size: 11))
+                                .foregroundColor(KTMColors.textTertiary)
+                                .tracking(1.5)
+                            
+                            if viewModel.recentRides.isEmpty {
+                                BoxEmptyState()
+                            } else {
+                                VStack(spacing: 8) {
+                                    ForEach(viewModel.recentRides) { ride in
+                                        RecentRideRow(ride: ride)
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 24)
+                        
+                        // ─── Start Navigation CTA ────────────────────────────────────
+                        Spacer().frame(height: 12)
+                        KTMButton(
+                            text: viewModel.isNavigating ? "VIEW NAVIGATION HUD" : "START NAVIGATION",
+                            icon: "location.fill",
+                            enabled: viewModel.connectionState.isConnected || viewModel.isNavigating
+                        ) {
+                            onNavigateToNavigation()
+                        }
+                        .padding(.horizontal, 24)
+                        
+                        if !viewModel.connectionState.isConnected && !viewModel.isNavigating {
+                            Text("CONNECT TO KTM DASHBOARD TO ENABLE")
+                                .font(KTMFonts.labelSmall(size: 9))
+                                .foregroundColor(KTMColors.textTertiary)
+                                .tracking(1.5)
+                        }
+                        
+                        Spacer().frame(height: 32)
+                    }
+                }
+            }
+            
+            // ─── FTUE First Run Dialog Overlay ───────────────────────────────
+            if !ftueShown {
+                ZStack {
+                    Color.black.opacity(0.85)
+                        .edgesIgnoringSafeArea(.all)
+                    
+                    VStack(spacing: 20) {
+                        ZStack {
+                            Circle()
+                                .fill(KTMColors.orange.opacity(0.15))
+                                .frame(width: 56, height: 56)
+                            
+                            Image(systemName: "helmet.fill")
+                                .foregroundColor(KTMColors.orange)
+                                .font(.system(size: 28))
+                        }
+                        
+                        Text("READY TO RACE")
+                            .font(.system(size: 24, weight: .black)).italic()
+                            .foregroundColor(KTMColors.orange)
+                            .tracking(1.5)
+                        
+                        Text("Your KTM companion engine is configured. Follow these brief steps to start:")
+                            .font(KTMFonts.bodyRegular(size: 14))
+                            .foregroundColor(KTMColors.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 8)
+                        
+                        VStack(spacing: 12) {
+                            FtueStepRow(number: "1", title: "Connect Your Bike", desc: "Tap the top-left Bluetooth icon to pair your dashboard screen.")
+                            
+                            FtueStepRow(number: "2", title: "Explore Navigation", desc: "Enter your destination and stream instructions to TFT dashboard.")
+                        }
+                        
+                        KTMButton(text: "START RIDE") {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                ftueShown = true
+                            }
+                        }
+                        .padding(.top, 12)
+                    }
+                    .padding(.vertical, 24)
+                    .padding(.horizontal, 20)
+                    .background(KTMColors.darkGray)
+                    .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                    .overlay(
+                        KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                            .stroke(
+                                LinearGradient(colors: [KTMColors.orangeLight, KTMColors.orange], startPoint: .leading, endPoint: .trailing),
+                                lineWidth: 2
+                            )
+                    )
+                    .padding(.horizontal, 24)
+                }
+                .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
+            }
+            
+            // ─── Dialog Popups Rendering ─────────────────────────────────────
+            if activePopup == .temperature {
+                KTMDetailDialog(
+                    title: "Ambient Temperature",
+                    iconName: "sun.max.fill",
+                    value: "\(viewModel.currentTemp ?? 24)°C",
+                    description: "Monitors ambient air temperature in real-time. Temperature readings assist in evaluating riding conditions, engine heat efficiency, and tire temperature impacts.",
+                    onDismiss: {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                            activePopup = .none
+                        }
+                    }
+                ) {
+                    EmptyView()
+                }
+                .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
+            } else if activePopup == .compass {
+                let direction = compassDirection(for: viewModel.heading)
+                KTMDetailDialog(
+                    title: "Compass Heading",
+                    iconName: "safari.fill",
+                    value: "\(viewModel.heading)° \(direction)",
+                    description: "Displays real-time compass heading derived from your phone's magnetometer. Useful for geographical orientation, route checking, and general navigation calibration.",
+                    onDismiss: {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                            activePopup = .none
+                        }
+                    }
+                ) {
+                    VisualCompass(angle: Float(viewModel.heading))
+                }
+                .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
+            } else if activePopup == .altitude {
+                KTMDetailDialog(
+                    title: "Barometric Altitude",
+                    iconName: "mountain.2.fill",
+                    value: "\(viewModel.altitude)M",
+                    description: "Displays your current elevation above sea level using phone GPS triangulation and barometric sensors. Ideal for monitoring elevation gain and pass heights during climbs.",
+                    onDismiss: {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                            activePopup = .none
+                        }
+                    }
+                ) {
+                    EmptyView()
+                }
+                .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
+            }
+        }
+        .onAppear {
+            viewModel.fetchRidesAndStats()
+        }
+        .sheet(isPresented: $showConnectionSheet) {
+            ConnectionView()
+        }
+    }
+    
+    // ─── BLE Helper Mappings ──────────────────────────────────────────
+    
+    private func bleStatusColor(for state: ConnectionState) -> Color {
+        switch state {
+        case .ready, .connected, .syncing:
+            return KTMColors.success
+        case .scanning, .connecting, .authenticating, .deviceFound:
+            return KTMColors.warning
+        case .error, .disconnected:
+            return KTMColors.error
+        }
+    }
+    
+    private func bleStatusText(for state: ConnectionState) -> String {
+        switch state {
+        case .ready, .connected, .syncing:
+            return "READY"
+        case .scanning, .connecting, .authenticating, .deviceFound:
+            return "SCANNING"
+        case .error, .disconnected:
+            return "ERROR"
+        }
+    }
+    
+    private func compassDirection(for azimuth: Int) -> String {
+        switch azimuth {
+        case 338...360, 0...22: return "N"
+        case 23...67: return "NE"
+        case 68...112: return "E"
+        case 113...157: return "SE"
+        case 158...202: return "S"
+        case 203...247: return "SW"
+        case 248...292: return "W"
+        default: return "NW"
+        }
+    }
+}
+
+// ─── Dashboard Small Helper Components ───────────────────────────────
+
+struct DashboardMiniCard: View {
+    let label: String
+    let value: String
+    
+    var body: some View {
+        VStack(spacing: 6) {
+            Text(value)
+                .font(KTMFonts.titleLarge(size: 16))
+                .foregroundColor(KTMColors.orange)
+            
+            Text(label)
+                .font(KTMFonts.labelSmall(size: 8))
+                .foregroundColor(KTMColors.textSecondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(KTMColors.darkGray)
+        .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+        .overlay(
+            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+        )
+    }
+}
+
+struct BikeSpecCol: View {
+    let label: String
+    let value: String
+    
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(label.uppercased())
+                .font(KTMFonts.labelSmall(size: 8))
+                .foregroundColor(KTMColors.textTertiary)
+                .tracking(0.5)
+                .lineLimit(1)
+            
+            Text(value)
+                .font(KTMFonts.bodyBold(size: 13))
+                .foregroundColor(KTMColors.textPrimary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+struct RecentRideRow: View {
+    let ride: RideModel
+    
+    private let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM dd, yyyy - hh:mm a"
+        return formatter
+    }()
+    
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "map")
+                .foregroundColor(KTMColors.orange)
+                .font(.system(size: 18))
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ride.name ?? "KTM Duke Ride")
+                    .font(KTMFonts.bodyBold(size: 14))
+                    .foregroundColor(KTMColors.textPrimary)
+                
+                Text(dateFormatter.string(from: ride.startTime))
+                    .font(KTMFonts.labelSmall(size: 9))
+                    .foregroundColor(KTMColors.textTertiary)
+            }
+            Spacer()
+            
+            Text(String(format: "%.2f KM", ride.totalDistanceMeters / 1000.0))
+                .font(KTMFonts.bodyBold(size: 14))
+                .foregroundColor(KTMColors.orange)
+        }
+        .padding(.all, 12)
+        .background(KTMColors.darkGray)
+        .clipShape(KTMCutCornerShape(cutSize: 8))
+        .overlay(
+            KTMCutCornerShape(cutSize: 8)
+                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+        )
+    }
+}
+
+struct BoxEmptyState: View {
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("NO RIDES RECORDED YET")
+                .font(KTMFonts.bodyBold(size: 14))
+                .foregroundColor(KTMColors.textTertiary)
+                .tracking(1.0)
+            
+            Text("Start navigating to save your first ride.")
+                .font(KTMFonts.bodyRegular(size: 12))
+                .foregroundColor(KTMColors.textTertiary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.all, 24)
+        .background(KTMColors.darkGray)
+        .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+        .overlay(
+            KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+        )
+    }
+}
+
+struct FtueStepRow: View {
+    let number: String
+    let title: String
+    let desc: String
+    
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(KTMColors.orange)
+                    .frame(width: 24, height: 24)
+                
+                Text(number)
+                    .font(KTMFonts.labelSmall(size: 12))
+                    .foregroundColor(KTMColors.black)
+            }
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(KTMFonts.bodyBold(size: 14))
+                    .foregroundColor(KTMColors.textPrimary)
+                
+                Text(desc)
+                    .font(KTMFonts.bodyRegular(size: 12))
+                    .foregroundColor(KTMColors.textSecondary)
+                    .lineSpacing(2)
+            }
+            Spacer()
+        }
+    }
+}
+
+// Bike detail specs mapping helper
+struct BikeDetails {
+    let displayName: String
+    let imageName: String
+    let engine: String
+    let power: String
+    let torque: String
+    let weight: String
+    let category: String
+}
+
+func getBikeDetails(for model: String) -> BikeDetails {
+    switch model {
+    case "DUKE_390":
+        return BikeDetails(displayName: "KTM DUKE 390", imageName: "img_ktm_duke", engine: "398.7 cc", power: "46 PS", torque: "39 Nm", weight: "168 kg", category: "Naked streetfighter")
+    case "ADVENTURE_390":
+        return BikeDetails(displayName: "KTM 390 ADVENTURE", imageName: "img_ktm_adventure", engine: "398.7 cc", power: "46 PS", torque: "39 Nm", weight: "182 kg", category: "Travel Enduro")
+    case "DUKE_250":
+        return BikeDetails(displayName: "KTM DUKE 250", imageName: "img_ktm_duke_250", engine: "249.1 cc", power: "31 PS", torque: "25 Nm", weight: "163 kg", category: "Naked streetfighter")
+    case "ADVENTURE_250":
+        return BikeDetails(displayName: "KTM 250 ADVENTURE", imageName: "img_ktm_adventure_250", engine: "249.1 cc", power: "31 PS", torque: "25 Nm", weight: "177 kg", category: "Travel Enduro")
+    default:
+        return BikeDetails(displayName: "KTM DUKE 390", imageName: "img_ktm_duke", engine: "398.7 cc", power: "46 PS", torque: "39 Nm", weight: "168 kg", category: "Naked streetfighter")
+    }
+}

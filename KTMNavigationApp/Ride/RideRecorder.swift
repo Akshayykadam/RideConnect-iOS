@@ -1,0 +1,199 @@
+import Foundation
+import CoreLocation
+import SwiftData
+import Combine
+import os.log
+
+@MainActor
+final class RideRecorder: ObservableObject {
+    static let shared = RideRecorder()
+    
+    struct RideStats {
+        let rideId: UUID
+        let durationSeconds: Int64
+        let distanceMeters: Double
+        let maxSpeedKmh: Double
+        let avgSpeedKmh: Double
+        let elevationGainMeters: Double
+        let pointCount: Int
+        let isRecording: Bool
+    }
+    
+    @Published var isRecording = false
+    @Published var currentStats: RideStats?
+    
+    private var currentRideId: UUID?
+    private var startTime: Date = Date()
+    private var totalDistance = 0.0
+    private var maxSpeed = 0.0
+    private var speedSum = 0.0
+    private var pointCount = 0
+    private var lastLat: Double?
+    private var lastLng: Double?
+    private var lastAltitude: Double?
+    private var elevationGain = 0.0
+    
+    private var timer: Timer?
+    private let context = PersistenceController.shared.containerContext
+    private let logger = Logger(subsystem: "com.ktmnav.ios", category: "RideRecorder")
+    
+    func startRecording(deviceMac: String? = nil) -> UUID {
+        let ride = RideModel(
+            startTime: Date(),
+            deviceMacAddress: deviceMac
+        )
+        context.insert(ride)
+        try? context.save()
+        
+        currentRideId = ride.id
+        startTime = ride.startTime
+        totalDistance = 0.0
+        maxSpeed = 0.0
+        speedSum = 0.0
+        pointCount = 0
+        lastLat = nil
+        lastLng = nil
+        lastAltitude = nil
+        elevationGain = 0.0
+        isRecording = true
+        
+        // Start duration timer
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            Task { @MainActor in
+                self.updateStats()
+            }
+        }
+        
+        logger.info("Started recording ride: \(ride.id.uuidString)")
+        return ride.id
+    }
+    
+    func recordPoint(latitude: Double, longitude: Double, altitude: Double = 0.0, speed: Float = 0.0, heading: Float = 0.0) {
+        guard let rideId = currentRideId else { return }
+        
+        // Fetch ride from context
+        let predicate = #Predicate<RideModel> { $0.id == rideId }
+        var descriptor = FetchDescriptor<RideModel>(predicate: predicate)
+        descriptor.fetchLimit = 1
+        
+        guard let ride = try? context.fetch(descriptor).first else { return }
+        
+        let point = GPSPointModel(
+            latitude: latitude,
+            longitude: longitude,
+            altitude: altitude,
+            speed: speed,
+            heading: heading,
+            timestamp: Date()
+        )
+        point.ride = ride
+        ride.gpsPoints.append(point)
+        context.insert(point)
+        
+        // Update stats
+        pointCount += 1
+        let speedKmh = Double(speed) * 3.6
+        speedSum += speedKmh
+        if speedKmh > maxSpeed {
+            maxSpeed = speedKmh
+        }
+        
+        if let prevLat = lastLat, let prevLng = lastLng {
+            totalDistance += haversineDistance(lat1: prevLat, lon1: prevLng, lat2: latitude, lon2: longitude)
+        }
+        lastLat = latitude
+        lastLng = longitude
+        
+        if altitude != 0.0 {
+            if let prevAlt = lastAltitude {
+                let diff = altitude - prevAlt
+                if diff > 0 {
+                    elevationGain += diff
+                }
+            }
+            lastAltitude = altitude
+        }
+        
+        try? context.save()
+        updateStats()
+    }
+    
+    func stopRecording() -> RideModel? {
+        guard let rideId = currentRideId else { return nil }
+        
+        timer?.invalidate()
+        timer = nil
+        
+        let predicate = #Predicate<RideModel> { $0.id == rideId }
+        var descriptor = FetchDescriptor<RideModel>(predicate: predicate)
+        descriptor.fetchLimit = 1
+        
+        guard let ride = try? context.fetch(descriptor).first else {
+            isRecording = false
+            currentRideId = nil
+            currentStats = nil
+            return nil
+        }
+        
+        ride.endTime = Date()
+        ride.totalDistanceMeters = totalDistance
+        ride.maxSpeedKmh = maxSpeed
+        ride.avgSpeedKmh = pointCount > 0 ? speedSum / Double(pointCount) : 0.0
+        ride.elevationGainMeters = elevationGain
+        
+        if totalDistance < 1000.0 {
+            logger.info("Discarding ride \(ride.id.uuidString) (less than 1km: \(self.totalDistance)m)")
+            context.delete(ride)
+            try? context.save()
+            
+            isRecording = false
+            currentRideId = nil
+            currentStats = nil
+            return nil
+        } else {
+            // Auto-resolve ride name based on location
+            ride.name = LocationResolver.resolveRideName(points: ride.gpsPoints, rideId: ride.id)
+            try? context.save()
+            
+            // Match segments (Phase 6)
+            Task.detached {
+                await RideAnalyzer.shared.matchSegmentsAndSave(rideId: rideId)
+            }
+            
+            isRecording = false
+            currentRideId = nil
+            currentStats = nil
+            logger.info("Stopped and saved ride: \(ride.id.uuidString)")
+            return ride
+        }
+    }
+    
+    private func updateStats() {
+        guard let rideId = currentRideId else { return }
+        let duration = Int64(Date().timeIntervalSince(startTime))
+        
+        currentStats = RideStats(
+            rideId: rideId,
+            durationSeconds: duration,
+            distanceMeters: totalDistance,
+            maxSpeedKmh: maxSpeed,
+            avgSpeedKmh: pointCount > 0 ? speedSum / Double(pointCount) : 0.0,
+            elevationGainMeters: elevationGain,
+            pointCount: pointCount,
+            isRecording: true
+        )
+    }
+    
+    private func haversineDistance(lat1: Double, lon1: Double, lat2: Double, lon2: Double) -> Double {
+        let earthRadius = 6371000.0 // meters
+        let dLat = (lat2 - lat1) * .pi / 180.0
+        let dLon = (lon2 - lon1) * .pi / 180.0
+        let a = sin(dLat / 2.0) * sin(dLat / 2.0) +
+                cos(lat1 * .pi / 180.0) * cos(lat2 * .pi / 180.0) *
+                sin(dLon / 2.0) * sin(dLon / 2.0)
+        let c = 2.0 * atan2(sqrt(a), sqrt(1.0 - a))
+        return earthRadius * c
+    }
+}

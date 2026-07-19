@@ -1,0 +1,381 @@
+import SwiftUI
+import SwiftData
+import UniformTypeIdentifiers
+
+struct RidesTabView: View {
+    @StateObject private var viewModel = RidesViewModel()
+    @State private var selectedSubTab = 0 // 0: RIDE HISTORY, 1: IMPORTED ROUTES
+    @State private var expandedRideId: UUID? = nil
+    @State private var showFileImporter = false
+    
+    @AppStorage("use_metric") private var useMetric = true
+    
+    private let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd MMM yyyy - hh:mm a"
+        return formatter
+    }()
+    
+    private let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+    
+    var body: some View {
+        ZStack {
+            KTMColors.black.edgesIgnoringSafeArea(.all)
+            
+            VStack(spacing: 0) {
+                    // ─── Header & Info Action ─────────────────────────────────────
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("RIDES & ROUTES")
+                                .font(KTMFonts.titleLarge(size: 24))
+                                .foregroundColor(KTMColors.textPrimary)
+                                .tracking(1.5)
+                            
+                            Text("Review your history, speeds, and map routes.")
+                                .font(KTMFonts.bodyRegular(size: 13))
+                                .foregroundColor(KTMColors.textSecondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.top, 16)
+                    .padding(.bottom, 16)
+                    
+                    // Technical Separator
+                    Rectangle()
+                        .fill(
+                            LinearGradient(
+                                colors: [.clear, KTMColors.surfaceHighlight, .clear],
+                                startPoint: .leading, endPoint: .trailing
+                            )
+                        )
+                        .frame(height: 1)
+                    
+                    ScrollView {
+                        VStack(spacing: 20) {
+                            Spacer().frame(height: 12)
+                            
+                            // ─── Sub-Tab Selector Switcher ───────────────────────────
+                            HStack(spacing: 0) {
+                                KTMTactileButton(action: {
+                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) { selectedSubTab = 0 }
+                                }) {
+                                    Text("RIDE HISTORY")
+                                        .font(KTMFonts.titleMedium(size: 12))
+                                        .foregroundColor(selectedSubTab == 0 ? KTMColors.black : KTMColors.textPrimary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                        .background(selectedSubTab == 0 ? KTMColors.orange : Color.clear)
+                                }
+                                .frame(maxWidth: .infinity)
+                                
+                                KTMTactileButton(action: {
+                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) { selectedSubTab = 1 }
+                                }) {
+                                    Text("IMPORTED ROUTES")
+                                        .font(KTMFonts.titleMedium(size: 12))
+                                        .foregroundColor(selectedSubTab == 1 ? KTMColors.black : KTMColors.textPrimary)
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 12)
+                                        .background(selectedSubTab == 1 ? KTMColors.orange : Color.clear)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .background(KTMColors.darkGray)
+                            .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+                            )
+                            .padding(.horizontal, 24)
+                            
+                            // ─── Statistics Header Widget ───────────────────────────
+                            if selectedSubTab == 0 {
+                                HStack(spacing: 0) {
+                                    OrangeStatCol(label: "Total", value: "\(totalRidesCount)")
+                                    
+                                    Divider()
+                                        .background(KTMColors.surfaceHighlight)
+                                        .frame(width: 1, height: 32)
+                                    
+                                    let distLabel = useMetric ? "KM" : "MI"
+                                    let distVal = String(format: "%.1f", useMetric ? totalDistanceKm : totalDistanceKm * 0.621371)
+                                    OrangeStatCol(label: distLabel, value: distVal)
+                                    
+                                    Divider()
+                                        .background(KTMColors.surfaceHighlight)
+                                        .frame(width: 1, height: 32)
+                                    
+                                    OrangeStatCol(label: "Hours", value: String(format: "%.1f", totalHoursCount))
+                                    
+                                    Divider()
+                                        .background(KTMColors.surfaceHighlight)
+                                        .frame(width: 1, height: 32)
+                                    
+                                    let speedLabel = useMetric ? "Max" : "Max MPH"
+                                    let speedVal = "\(Int(useMetric ? maxSpeedKmh : maxSpeedKmh * 0.621371))"
+                                    OrangeStatCol(label: speedLabel, value: speedVal)
+                                }
+                                .padding(.vertical, 16)
+                                .background(KTMColors.surfaceGradient)
+                                .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                                .overlay(
+                                    KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                        .stroke(
+                                            LinearGradient(
+                                                colors: [KTMColors.orange.opacity(0.35), KTMColors.orange.opacity(0.08)],
+                                                startPoint: .leading, endPoint: .trailing
+                                            ),
+                                            lineWidth: 1
+                                        )
+                                )
+                                .padding(.horizontal, 24)
+                            } else {
+                                // Import GPX Button on Routes page
+                                KTMButton(text: "IMPORT OFFLINE GPX", icon: "square.and.arrow.down.fill") {
+                                    showFileImporter = true
+                                }
+                                .padding(.horizontal, 24)
+                            }
+                            
+                            // ─── List of Rides / Routes ──────────────────────────────
+                            let filteredRides = viewModel.rides.filter {
+                                selectedSubTab == 0 ? !$0.isImported : $0.isImported
+                            }
+                            
+                            if filteredRides.isEmpty {
+                                VStack(spacing: 16) {
+                                    Spacer().frame(height: 48)
+                                    
+                                    ZStack {
+                                        KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                            .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+                                            .background(KTMColors.darkGray)
+                                            .frame(width: 80, height: 80)
+                                        
+                                        Image(systemName: "helmet")
+                                            .foregroundColor(KTMColors.orange.opacity(0.5))
+                                            .font(.system(size: 36))
+                                    }
+                                    
+                                    Text(selectedSubTab == 0 ? "NO RIDES YET" : "NO IMPORTED ROUTES")
+                                        .font(KTMFonts.titleMedium(size: 16))
+                                        .foregroundColor(KTMColors.textTertiary)
+                                        .tracking(1.0)
+                                }
+                                .padding(.horizontal, 24)
+                            } else {
+                                LazyVStack(spacing: 12) {
+                                    ForEach(filteredRides) { ride in
+                                        let isExpanded = expandedRideId == ride.id
+                                        
+                                        VStack(spacing: 0) {
+                                            // Main row header
+                                            HStack(spacing: 12) {
+                                                Image(systemName: "point.3.filled.radially.inward.left")
+                                                    .foregroundColor(KTMColors.orange)
+                                                    .font(.system(size: 16))
+                                                
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(ride.name ?? "Ride Journal")
+                                                        .font(KTMFonts.bodyBold(size: 15))
+                                                        .foregroundColor(KTMColors.textPrimary)
+                                                    
+                                                    Text(dateFormatter.string(from: ride.startTime))
+                                                        .font(KTMFonts.labelSmall(size: 9))
+                                                        .foregroundColor(KTMColors.textTertiary)
+                                                }
+                                                Spacer()
+                                                
+                                                Text(String(format: "%.1f KM", ride.totalDistanceMeters / 1000.0))
+                                                    .font(KTMFonts.bodyBold(size: 14))
+                                                    .foregroundColor(KTMColors.orange)
+                                            }
+                                            .padding(.all, 14)
+                                            .contentShape(Rectangle())
+                                            .onTapGesture {
+                                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                                    if isExpanded {
+                                                        expandedRideId = nil
+                                                    } else {
+                                                        expandedRideId = ride.id
+                                                    }
+                                                }
+                                            }
+                                            
+                                            // Expanded detail subview
+                                            if isExpanded {
+                                                Divider().background(KTMColors.surfaceHighlight)
+                                                
+                                                VStack(alignment: .leading, spacing: 14) {
+                                                    // Info stats list card
+                                                    VStack(spacing: 6) {
+                                                        DetailRowItem(iconName: "play.circle.fill", label: "Start Time", value: timeFormatter.string(from: ride.startTime))
+                                                        Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
+                                                        DetailRowItem(iconName: "stop.circle.fill", label: "End Time", value: ride.endTime != nil ? timeFormatter.string(from: ride.endTime!) : "--:--")
+                                                        Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
+                                                        DetailRowItem(iconName: "speedometer", label: "Avg Speed", value: String(format: "%.1f KM/H", ride.avgSpeedKmh))
+                                                        Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
+                                                        DetailRowItem(iconName: "mountain.2.fill", label: "Elevation Gain", value: "\(Int(ride.elevationGainMeters)) M")
+                                                    }
+                                                    .padding(.horizontal, 14)
+                                                    .padding(.vertical, 10)
+                                                    .background(KTMColors.black.opacity(0.4))
+                                                    .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                                                    .overlay(
+                                                        KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                                            .stroke(KTMColors.surfaceHighlight.opacity(0.4), lineWidth: 1)
+                                                    )
+                                                    
+                                                    // Action buttons
+                                                    HStack(spacing: 12) {
+                                                        NavigationLink(destination: RideDetailView(rideId: ride.id)) {
+                                                            Text("VIEW DETAILS")
+                                                                .font(KTMFonts.bodyBold(size: 12))
+                                                                .foregroundColor(KTMColors.orange)
+                                                                .padding(.vertical, 10)
+                                                                .frame(maxWidth: .infinity)
+                                                                .background(KTMColors.darkGray)
+                                                                .clipShape(KTMCutCornerShape(cutSize: 6))
+                                                                .overlay(
+                                                                    KTMCutCornerShape(cutSize: 6)
+                                                                        .stroke(KTMColors.orange, lineWidth: 1)
+                                                                )
+                                                        }
+                                                        
+                                                        Button(action: {
+                                                            viewModel.deleteRide(ride)
+                                                        }) {
+                                                            Text("DELETE RIDE")
+                                                                .font(KTMFonts.bodyBold(size: 12))
+                                                                .foregroundColor(KTMColors.error)
+                                                                .padding(.vertical, 10)
+                                                                .frame(maxWidth: .infinity)
+                                                                .background(KTMColors.darkGray)
+                                                                .clipShape(KTMCutCornerShape(cutSize: 6))
+                                                                .overlay(
+                                                                    KTMCutCornerShape(cutSize: 6)
+                                                                        .stroke(KTMColors.error, lineWidth: 1)
+                                                                )
+                                                        }
+                                                    }
+                                                }
+                                                .padding(.all, 14)
+                                                .background(KTMColors.surfaceGradient)
+                                            }
+                                        }
+                                        .background(KTMColors.darkGray)
+                                        .clipShape(KTMCutCornerShape(cutSize: 8))
+                                        .overlay(
+                                            KTMCutCornerShape(cutSize: 8)
+                                                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+                                        )
+                                    }
+                                }
+                                .padding(.horizontal, 24)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationBarHidden(true)
+            .fileImporter(
+                isPresented: $showFileImporter,
+                allowedContentTypes: [UTType(filenameExtension: "gpx") ?? .xml, .xml],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else { return }
+                    let _ = url.startAccessingSecurityScopedResource()
+                    defer { url.stopAccessingSecurityScopedResource() }
+                    
+                    if let data = try? Data(contentsOf: url) {
+                        Task {
+                            await viewModel.importGpx(data: data, filename: url.lastPathComponent)
+                        }
+                    }
+                case .failure(let error):
+                    print("Failed to select file: \(error.localizedDescription)")
+                }
+            }
+        .onAppear {
+            viewModel.fetchRides()
+        }
+    }
+    
+    // Stats calculation helpers
+    private var totalDistanceKm: Double {
+        viewModel.rides.filter { !$0.isImported }.reduce(0.0) { $0 + $1.totalDistanceMeters } / 1000.0
+    }
+    
+    private var totalRidesCount: Int {
+        viewModel.rides.filter { !$0.isImported }.count
+    }
+    
+    private var totalHoursCount: Double {
+        let totalSeconds = viewModel.rides.filter { !$0.isImported }.reduce(0.0) { result, ride in
+            if let end = ride.endTime {
+                return result + end.timeIntervalSince(ride.startTime)
+            }
+            return result
+        }
+        return totalSeconds / 3600.0
+    }
+    
+    private var maxSpeedKmh: Double {
+        viewModel.rides.filter { !$0.isImported }.reduce(0.0) { max($0, $1.maxSpeedKmh) }
+    }
+}
+
+// Stats Column Component
+struct OrangeStatCol: View {
+    let label: String
+    let value: String
+    
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(KTMFonts.titleLarge(size: 22))
+                .foregroundColor(KTMColors.orange)
+            
+            Text(label.uppercased())
+                .font(KTMFonts.labelSmall(size: 9))
+                .foregroundColor(KTMColors.textTertiary)
+                .tracking(1.0)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// Spec item subview
+struct DetailRowItem: View {
+    let iconName: String
+    let label: String
+    let value: String
+    
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: iconName)
+                .font(.system(size: 11))
+                .foregroundColor(KTMColors.orange)
+                .frame(width: 20, height: 20)
+            
+            Text(label.uppercased())
+                .font(KTMFonts.labelSmall(size: 8))
+                .foregroundColor(KTMColors.textTertiary)
+                .tracking(0.5)
+            
+            Spacer()
+            
+            Text(value)
+                .font(KTMFonts.titleMedium(size: 11))
+                .foregroundColor(KTMColors.textPrimary)
+        }
+        .padding(.vertical, 4)
+    }
+}

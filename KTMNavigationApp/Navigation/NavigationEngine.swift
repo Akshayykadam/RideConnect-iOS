@@ -1,0 +1,333 @@
+import Foundation
+import Combine
+import os.log
+
+/// Central navigation orchestrator.
+///
+/// Receives normalized NavigationUpdates from providers and drives
+/// the KTMProtocolEncoder to write navigation data to the TFT via BLEConnectionManager.
+///
+/// Navigation State Machine:
+///   Idle → Started → Navigating → Rerouting → Arrived
+final class NavigationEngine: ObservableObject {
+    static let shared = NavigationEngine()
+    
+    enum NavState: String {
+        case idle = "IDLE"
+        case started = "STARTED"
+        case navigating = "NAVIGATING"
+        case rerouting = "REROUTING"
+        case arrived = "ARRIVED"
+    }
+    
+    private static let minUpdateIntervalMs = 400
+    
+    @Published var navState: NavState = .idle
+    @Published var currentUpdate: NavigationUpdate?
+    
+    private var activeProvider: NavigationProvider?
+    private var handshakeSent = false
+    private var lastWriteTimeMs: Int64 = 0
+    private var pendingUpdateOnReconnect: NavigationUpdate?
+    
+    private let bleConnectionManager = BLEConnectionManager.shared
+    private let authProvider = AESChallengeAuth.shared
+    
+    private var cancellables = Set<AnyCancellable>()
+    private var providerCancellable: AnyCancellable?
+    private var trailingUpdateTimer: Timer?
+    
+    private let logger = Logger(subsystem: "com.ktmnav.ios", category: "NavigationEngine")
+    
+    // Serial dispatch queue for writing/processing to prevent concurrent writes
+    private let writeQueue = DispatchQueue(label: "com.ktmnav.ios.navengine.write", qos: .userInitiated)
+    
+    private init() {
+        // Listen for BLE reconnect events
+        bleConnectionManager.reconnectEvents
+            .receive(on: writeQueue)
+            .sink { [weak self] in
+                self?.logger.info("[NAV-ENGINE] BLE reconnected — will re-handshake on next update")
+                self?.handshakeSent = false
+                self?.lastWriteTimeMs = 0
+                
+                if let pending = self?.pendingUpdateOnReconnect {
+                    self?.pendingUpdateOnReconnect = nil
+                    self?.logger.info("[NAV-ENGINE] Replaying last navigation update after reconnect")
+                    self?.processUpdate(pending)
+                } else if let current = self?.currentUpdate {
+                    self?.logger.info("[NAV-ENGINE] Replaying current navigation update after reconnect")
+                    self?.processUpdate(current)
+                }
+            }
+            .store(in: &cancellables)
+        
+        // Listen for BLE state changes to handle disconnects
+        bleConnectionManager.$connectionState
+            .receive(on: writeQueue)
+            .sink { [weak self] state in
+                if !state.isConnected {
+                    self?.logger.info("[NAV-ENGINE] BLE disconnected — pausing nav writes")
+                    self?.handshakeSent = false
+                    if let current = self?.currentUpdate {
+                        self?.pendingUpdateOnReconnect = current
+                    }
+                }
+            }
+            .store(in: &cancellables)
+    }
+    
+    func startNavigation(provider: NavigationProvider) {
+        logger.info("Starting navigation with \(provider.name)")
+        activeProvider = provider
+        navState = .started
+        handshakeSent = false
+        
+        providerCancellable?.cancel()
+        
+        Task {
+            await provider.start()
+            await MainActor.run {
+                self.navState = .navigating
+            }
+            
+            providerCancellable = provider.navigationUpdates
+                .receive(on: writeQueue)
+                .sink { [weak self] update in
+                    self?.processUpdate(update)
+                }
+        }
+    }
+    
+    func stopNavigation() {
+        logger.info("Stopping navigation")
+        providerCancellable?.cancel()
+        providerCancellable = nil
+        
+        let provider = activeProvider
+        activeProvider = nil
+        
+        Task {
+            if let p = provider {
+                await p.stop()
+            }
+            
+            await MainActor.run {
+                self.navState = .idle
+                self.currentUpdate = nil
+                self.handshakeSent = false
+                self.pendingUpdateOnReconnect = nil
+                self.trailingUpdateTimer?.invalidate()
+                self.trailingUpdateTimer = nil
+                self.lastWriteTimeMs = 0
+                
+                // Only send idle state if BLE is connected
+                if self.bleConnectionManager.connectionState.canWrite {
+                    self.writeQueue.async {
+                        self.writeNavigationState(.idle())
+                    }
+                }
+            }
+        }
+    }
+    
+    /// Entry point for external or automatic updates (like simulators)
+    func onNotificationUpdate(_ update: NavigationUpdate) {
+        writeQueue.async { [weak self] in
+            guard let self = self else { return }
+            
+            if self.navState == .idle {
+                self.logger.info("[NAV-ENGINE] Auto-starting navigation from update")
+                DispatchQueue.main.async {
+                    self.navState = .navigating
+                }
+            }
+            
+            DispatchQueue.main.async {
+                self.currentUpdate = update
+            }
+            
+            if !self.bleConnectionManager.connectionState.canWrite {
+                self.pendingUpdateOnReconnect = update
+                return
+            }
+            
+            let now = Int64(Date().timeIntervalSince1970 * 1000)
+            let elapsed = now - self.lastWriteTimeMs
+            
+            // Cancel any pending trailing update
+            DispatchQueue.main.async {
+                self.trailingUpdateTimer?.invalidate()
+                self.trailingUpdateTimer = nil
+            }
+            
+            if elapsed >= Self.minUpdateIntervalMs {
+                self.lastWriteTimeMs = now
+                self.processUpdate(update)
+            } else {
+                let remaining = Double(Self.minUpdateIntervalMs - Int(elapsed)) / 1000.0
+                DispatchQueue.main.async {
+                    self.trailingUpdateTimer = Timer.scheduledTimer(withTimeInterval: remaining, repeats: false) { [weak self] _ in
+                        self?.writeQueue.async {
+                            self?.lastWriteTimeMs = Int64(Date().timeIntervalSince1970 * 1000)
+                            if let freshest = self?.currentUpdate {
+                                self?.processUpdate(freshest)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    private func processUpdate(_ update: NavigationUpdate) {
+        DispatchQueue.main.async {
+            self.currentUpdate = update
+        }
+        
+        // Fast path: Don't write if BLE is not ready
+        guard bleConnectionManager.connectionState.canWrite else {
+            logger.info("[NAV-ENGINE] BLE not ready — storing update for later")
+            pendingUpdateOnReconnect = update
+            return
+        }
+        
+        pendingUpdateOnReconnect = nil
+        
+        // Handshake
+        if !handshakeSent {
+            logger.info("[NAV-ENGINE] Sending TFT handshake (070C + 0703 state transitions)")
+            
+            sendTbtAccepted()
+            Thread.sleep(forTimeInterval: 0.2) // 200ms delay to let the write complete/settle
+            
+            writeNavigationState(.navigating())
+            Thread.sleep(forTimeInterval: 0.2)
+            
+            handshakeSent = true
+            logger.info("[NAV-ENGINE] TFT handshake complete — now sending nav data")
+        }
+        
+        if update.turnIcon == .end {
+            DispatchQueue.main.async {
+                self.navState = .arrived
+            }
+        }
+        
+        writeTurnIcon(update.turnIcon)
+        writeTurnDistance(update.distanceToTurnMeters)
+        writeTurnInfo(update.turnInstruction)
+        writeTurnExtraInfo(update.turnExtraInfo)
+        writeEta(update.etaMinutes)
+        writeRemainingDistance(update.remainingDistanceMeters)
+    }
+    
+    func flashTurnExtraInfo(_ info: String) {
+        writeQueue.async { [weak self] in
+            guard let self = self else { return }
+            if self.bleConnectionManager.connectionState.canWrite {
+                self.writeTurnExtraInfo(info)
+            }
+        }
+    }
+    
+    func pushSimulatedUpdate(_ update: NavigationUpdate) {
+        writeQueue.async { [weak self] in
+            guard let self = self else { return }
+            DispatchQueue.main.async {
+                self.navState = .navigating
+            }
+            self.processUpdate(update)
+        }
+    }
+    
+    // MARK: - BLE Writes (Thread-Safe on writeQueue)
+    
+    private func writeNavigationState(_ state: NavigationStateData) {
+        let raw = KTMProtocolEncoder.encodeNavigationState(state)
+        let encrypted = authProvider.encryptPayload(raw)
+        logger.debug("[NAV-HEX] 0703 NavState (Raw): \(raw.map { String(format: "%02x", $0) }.joined(separator: " "))")
+        logger.debug("[NAV-HEX] 0703 NavState (Enc): \(encrypted.map { String(format: "%02x", $0) }.joined(separator: " "))")
+        
+        Task {
+            _ = await bleConnectionManager.writeCharacteristic(
+                serviceUUID: KTMCharacteristics.mainService,
+                characteristicUUID: KTMCharacteristics.navigationState,
+                data: encrypted
+            )
+        }
+    }
+    
+    private func sendTbtAccepted() {
+        let raw = KTMProtocolEncoder.encodeTbtResponse(KTMCharacteristics.TbtResponse.accepted)
+        logger.debug("[NAV-HEX] 070C TBT Accepted: \(raw.map { String(format: "%02x", $0) }.joined(separator: " "))")
+        
+        Task {
+            _ = await bleConnectionManager.writeCharacteristic(
+                serviceUUID: KTMCharacteristics.mainService,
+                characteristicUUID: KTMCharacteristics.tbtNavigationResponse,
+                data: raw
+            )
+        }
+    }
+    
+    private func writeTurnIcon(_ icon: TurnIcon) {
+        let raw = KTMProtocolEncoder.encodeTurnIcon(icon)
+        let encrypted = authProvider.encryptPayload(raw)
+        bleConnectionManager.writeCharacteristicNoResponse(
+            serviceUUID: KTMCharacteristics.mainService,
+            characteristicUUID: KTMCharacteristics.turnIcon,
+            data: encrypted
+        )
+    }
+    
+    private func writeTurnDistance(_ meters: Int) {
+        let raw = KTMProtocolEncoder.encodeTurnDistance(meters)
+        let encrypted = authProvider.encryptPayload(raw)
+        bleConnectionManager.writeCharacteristicNoResponse(
+            serviceUUID: KTMCharacteristics.mainService,
+            characteristicUUID: KTMCharacteristics.turnDistance,
+            data: encrypted
+        )
+    }
+    
+    private func writeTurnInfo(_ info: String) {
+        let raw = KTMProtocolEncoder.encodeTurnInfo(info)
+        let encrypted = authProvider.encryptPayload(raw)
+        bleConnectionManager.writeCharacteristicNoResponse(
+            serviceUUID: KTMCharacteristics.mainService,
+            characteristicUUID: KTMCharacteristics.turnInfo,
+            data: encrypted
+        )
+    }
+    
+    private func writeTurnExtraInfo(_ info: String) {
+        let raw = KTMProtocolEncoder.encodeTurnExtraInfo(info)
+        let encrypted = authProvider.encryptPayload(raw)
+        bleConnectionManager.writeCharacteristicNoResponse(
+            serviceUUID: KTMCharacteristics.mainService,
+            characteristicUUID: KTMCharacteristics.turnExtraInfo,
+            data: encrypted
+        )
+    }
+    
+    private func writeEta(_ minutes: Int) {
+        let raw = KTMProtocolEncoder.encodeEta(minutes)
+        let encrypted = authProvider.encryptPayload(raw)
+        bleConnectionManager.writeCharacteristicNoResponse(
+            serviceUUID: KTMCharacteristics.mainService,
+            characteristicUUID: KTMCharacteristics.eta,
+            data: encrypted
+        )
+    }
+    
+    private func writeRemainingDistance(_ meters: Int) {
+        let raw = KTMProtocolEncoder.encodeRemainingDistance(meters)
+        let encrypted = authProvider.encryptPayload(raw)
+        bleConnectionManager.writeCharacteristicNoResponse(
+            serviceUUID: KTMCharacteristics.mainService,
+            characteristicUUID: KTMCharacteristics.remainingDistance,
+            data: encrypted
+        )
+    }
+}
