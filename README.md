@@ -1,6 +1,15 @@
+
 # KTM Navigation App (iOS)
 
 An iOS application designed for KTM motorcycle riders, providing turn-by-turn navigation, real-time telemetry, sensor monitoring, and BLE (Bluetooth Low Energy) connectivity to the motorcycle's dashboard or head unit.
+
+<p align="center">
+  <img
+    src="https://github.com/user-attachments/assets/3750024e-790b-497f-bbb0-9e449cc9dead"
+    alt="photo-collage"
+    width="500"
+  />
+</p>
 
 ## Features
 
