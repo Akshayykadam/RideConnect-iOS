@@ -3,8 +3,6 @@ import MapKit
 
 struct NavigationTabView: View {
     @StateObject private var viewModel = NavigationViewModel()
-    @State private var searchQuery = ""
-    @State private var isSearching = false
     @AppStorage("use_metric") private var useMetric = true
     @AppStorage("preferred_nav_provider") private var preferredProvider = "AUTO_DETECT"
     
@@ -40,89 +38,42 @@ struct NavigationTabView: View {
                     .frame(height: 1)
                 
                 if viewModel.navState == .idle {
-                    // ─── IDLE STATE (Search and Simulator) ─────────────────────
+                    // ─── IDLE STATE (Simulator) ─────────────────────
                     ScrollView {
                         VStack(spacing: 24) {
-                            // Search bar
-                            HStack {
-                                Image(systemName: "magnifyingglass")
-                                    .foregroundColor(KTMColors.textSecondary)
-                                TextField("Search destination...", text: $searchQuery)
-                                    .foregroundColor(KTMColors.textPrimary)
-                                    .onChange(of: searchQuery) { newValue in
-                                        isSearching = !newValue.isEmpty
-                                        viewModel.updateSearchQuery(newValue)
-                                    }
-                            }
-                            .padding()
-                            .background(KTMColors.darkGray)
-                            .clipShape(KTMCutCornerShape(cutSize: 6))
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 6)
-                                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                            )
+                            Spacer().frame(height: 48)
                             
-                            if isSearching {
-                                // Search Results list
-                                LazyVStack(alignment: .leading, spacing: 14) {
-                                    ForEach(viewModel.searchResults, id: \.self) { result in
-                                        Button(action: {
-                                            searchQuery = result.title
-                                            isSearching = false
-                                            viewModel.selectSearchResult(result)
-                                        }) {
-                                            VStack(alignment: .leading, spacing: 4) {
-                                                Text(result.title)
-                                                    .font(KTMFonts.bodyBold(size: 15))
-                                                    .foregroundColor(KTMColors.textPrimary)
-                                                Text(result.subtitle)
-                                                    .font(KTMFonts.bodyRegular(size: 12))
-                                                    .foregroundColor(KTMColors.textSecondary)
-                                            }
-                                            .padding(.vertical, 4)
-                                        }
-                                        Divider()
-                                            .background(KTMColors.surfaceHighlight)
-                                    }
-                                }
-                                .padding(.all, 8)
-                            } else {
-                                // Empty state icon & buttons
-                                Spacer().frame(height: 48)
+                            ZStack {
+                                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    .stroke(KTMColors.orange.opacity(0.3), lineWidth: 2)
+                                    .background(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.orange.opacity(0.1)))
+                                    .frame(width: 90, height: 90)
                                 
-                                ZStack {
-                                    KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                        .stroke(KTMColors.orange.opacity(0.3), lineWidth: 2)
-                                        .background(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.orange.opacity(0.1)))
-                                        .frame(width: 90, height: 90)
-                                    
-                                    Image(systemName: "location.fill")
-                                        .font(.system(size: 44))
-                                        .foregroundColor(KTMColors.orange)
-                                }
-                                
-                                Text("NO ACTIVE ROUTE")
-                                    .font(KTMFonts.titleLarge(size: 18))
-                                    .foregroundColor(KTMColors.textPrimary)
-                                    .tracking(2.0)
-                                
-                                Text("Search destination above or start a simulated route to test TFT dashboard streaming.")
-                                    .font(KTMFonts.bodyRegular(size: 14))
-                                    .foregroundColor(KTMColors.textSecondary)
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal, 32)
-                                    .lineSpacing(4)
-                                
-                                Spacer().frame(height: 16)
-                                
-                                KTMButton(text: "RUN TFT SIMULATOR", icon: "play.fill", outlined: true) {
-                                    viewModel.startSimulation()
-                                }
+                                Image(systemName: "location.fill")
+                                    .font(.system(size: 44))
+                                    .foregroundColor(KTMColors.orange)
+                            }
+                            
+                            Text("NO ACTIVE ROUTE")
+                                .font(KTMFonts.titleLarge(size: 18))
+                                .foregroundColor(KTMColors.textPrimary)
+                                .tracking(2.0)
+                            
+                            Text("Start a simulated route to test TFT dashboard streaming.")
+                                .font(KTMFonts.bodyRegular(size: 14))
+                                .foregroundColor(KTMColors.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 32)
+                                .lineSpacing(4)
+                            
+                            Spacer().frame(height: 16)
+                            
+                            KTMButton(text: "RUN TFT SIMULATOR", icon: "play.fill", outlined: true) {
+                                viewModel.startSimulation()
                             }
                         }
                         .padding(.all, 24)
                     }
-                    
                 } else {
                     // ─── ACTIVE NAVIGATION HUD ─────────────────────────────────
                     ZStack {
@@ -256,7 +207,7 @@ struct NavigationTabView: View {
     }
     
     private var preferredNavName: String {
-        if viewModel.currentUpdate?.turnInstruction.contains("Simulated") == true || searchQuery.contains("Simulation") {
+        if viewModel.currentUpdate?.turnInstruction.contains("Simulated") == true {
             return "SIMULATOR"
         }
         switch preferredProvider {

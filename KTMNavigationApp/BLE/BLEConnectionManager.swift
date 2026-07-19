@@ -60,17 +60,12 @@ final class BLEConnectionManager: NSObject, ObservableObject {
     // MARK: - Public API
     
     func startScan() {
-        #if targetEnvironment(simulator)
-        connectionState = .scanning
-        scanner.startScan(centralManager: centralManager)
-        #else
         guard centralManager.state == .poweredOn else {
             logger.warning("Cannot scan: Bluetooth not powered on")
             return
         }
         connectionState = .scanning
         scanner.startScan(centralManager: centralManager)
-        #endif
     }
     
     func stopScan() {
@@ -87,22 +82,7 @@ final class BLEConnectionManager: NSObject, ObservableObject {
         userWantsDisconnect = false
         diagnostics.recordConnectionAttempt()
         
-        #if targetEnvironment(simulator)
-        // Simulator Mock Connection
-        logger.info("Connecting to Mock KTM: \(scanResult.name) [\(scanResult.id)]")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self = self, self.connectionState == .connecting else { return }
-            self.connectionState = .connected
-            self.bikeModel = scanResult.name
-            self.isTelemetrySupported = true
-            self.logger.info("Successfully connected to Mock KTM: \(scanResult.name)")
-        }
-        #else
-        guard let peripheral = scanResult.peripheral else {
-            logger.error("Cannot connect: missing physical peripheral reference")
-            connectionState = .disconnected
-            return
-        }
+        let peripheral = scanResult.peripheral
         connectedPeripheral = peripheral
         peripheral.delegate = self
         
@@ -112,7 +92,6 @@ final class BLEConnectionManager: NSObject, ObservableObject {
         ])
         
         logger.info("Connecting to \(scanResult.name) [\(scanResult.id)]")
-        #endif
     }
     
     func disconnect() {
