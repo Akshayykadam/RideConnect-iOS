@@ -1,5 +1,5 @@
 import Foundation
-import CoreBluetooth
+@preconcurrency import CoreBluetooth
 import Combine
 import os.log
 
@@ -7,7 +7,7 @@ import os.log
 ///
 /// Handles: connection, service discovery, auto-reconnect, characteristic I/O,
 /// notification subscriptions, and keepalive authentication.
-final class BLEConnectionManager: NSObject, ObservableObject {
+final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendable {
     static let shared = BLEConnectionManager()
     
     private static let maxReconnectAttempts = 5
@@ -120,20 +120,21 @@ final class BLEConnectionManager: NSObject, ObservableObject {
             return false
         }
         
+        let uuidString = characteristicUUID.uuidString
+        peripheral.writeValue(data, for: characteristic, type: .withResponse)
+        self.diagnostics.recordWrite(bytes: data.count)
+        self.logger.debug("Write \(data.count) bytes to \(uuidString)")
+        
         return await withCheckedContinuation { continuation in
-            DispatchQueue(label: "com.ktmnav.ble.write", qos: .userInitiated).async { [weak self] in
-                self?.writeCompletion = continuation
-                peripheral.writeValue(data, for: characteristic, type: .withResponse)
-                self?.diagnostics.recordWrite(bytes: data.count)
-                self?.logger.debug("Write \(data.count) bytes to \(characteristicUUID)")
-                
-                // Timeout after 5 seconds
-                DispatchQueue.global().asyncAfter(deadline: .now() + 5.0) { [weak self] in
-                    if let completion = self?.writeCompletion {
-                        self?.writeCompletion = nil
-                        completion.resume(returning: false)
-                        self?.logger.warning("Write timeout for \(characteristicUUID)")
-                    }
+            self.writeCompletion = continuation
+            
+            // Timeout after 5 seconds
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) { [weak self] in
+                guard let self = self else { return }
+                if let completion = self.writeCompletion {
+                    self.writeCompletion = nil
+                    completion.resume(returning: false)
+                    self.logger.warning("Write timeout for \(uuidString)")
                 }
             }
         }

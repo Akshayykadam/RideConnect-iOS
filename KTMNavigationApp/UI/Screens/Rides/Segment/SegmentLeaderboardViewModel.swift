@@ -21,7 +21,7 @@ final class SegmentLeaderboardViewModel: ObservableObject {
             let effortPredicate = #Predicate<SegmentEffortModel> {
                 $0.segment?.id == segmentId
             }
-            var effortDesc = FetchDescriptor<SegmentEffortModel>(
+            let effortDesc = FetchDescriptor<SegmentEffortModel>(
                 predicate: effortPredicate,
                 sortBy: [SortDescriptor(\.durationMs, order: .forward)]
             )

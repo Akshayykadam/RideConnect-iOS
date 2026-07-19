@@ -1,5 +1,5 @@
 import Foundation
-import CoreBluetooth
+@preconcurrency import CoreBluetooth
 import os.log
 
 /// Sequential BLE operation queue with retry logic.

@@ -1,5 +1,5 @@
 import Foundation
-import CoreBluetooth
+@preconcurrency import CoreBluetooth
 import Combine
 import os.log
 
@@ -46,7 +46,7 @@ final class BLEScanner: NSObject, ObservableObject {
         }
         
         centralManager.scanForPeripherals(
-            withServices: [KTMCharacteristics.mainService],
+            withServices: nil,
             options: [CBCentralManagerScanOptionAllowDuplicatesKey: false]
         )
         logger.info("Started BLE scan for KTM devices")
@@ -58,11 +58,19 @@ final class BLEScanner: NSObject, ObservableObject {
         logger.info("Stopped BLE scan")
     }
     
+    private func isKtmDevice(_ name: String) -> Bool {
+        let n = name.lowercased()
+        return n.contains("ktm") || n.contains("duke") || n.contains("adventure") || n.contains("tft") || n.contains("hmi") || n.contains("my ride") || n.contains("rc")
+    }
+    
     func didDiscover(peripheral: CBPeripheral, rssi: NSNumber) {
+        let name = peripheral.name ?? ""
+        guard isKtmDevice(name) else { return }
+        
         let data = ScanResultData(
             id: peripheral.identifier.uuidString,
             peripheral: peripheral,
-            name: peripheral.name ?? "Unknown KTM",
+            name: name,
             rssi: rssi.intValue
         )
         

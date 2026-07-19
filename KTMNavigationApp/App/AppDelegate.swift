@@ -1,5 +1,5 @@
 import UIKit
-import CoreBluetooth
+@preconcurrency import CoreBluetooth
 
 /// UIKit App Delegate for background BLE state restoration.
 /// iOS requires UIApplicationDelegate for `CBCentralManager` state restoration keys.

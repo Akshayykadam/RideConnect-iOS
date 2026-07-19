@@ -72,11 +72,15 @@ final class NavigationViewModel: NSObject, ObservableObject {
 // MARK: - MKLocalSearchCompleterDelegate
 
 extension NavigationViewModel: MKLocalSearchCompleterDelegate {
-    func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
-        searchResults = completer.results
+    nonisolated func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
+        let results = completer.results
+        Task { @MainActor in
+            self.searchResults = results
+        }
     }
     
-    func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
-        print("Search completion failed: \(error.localizedDescription)")
+    nonisolated func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
+        let message = error.localizedDescription
+        print("Search completion failed: \(message)")
     }
 }

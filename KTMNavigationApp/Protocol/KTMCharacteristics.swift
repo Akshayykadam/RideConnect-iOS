@@ -1,5 +1,5 @@
 import Foundation
-import CoreBluetooth
+@preconcurrency import CoreBluetooth
 import os.log
 
 /// KTM TFT BLE Characteristic UUID constants.

@@ -9,7 +9,7 @@ import os.log
 ///
 /// Navigation State Machine:
 ///   Idle → Started → Navigating → Rerouting → Arrived
-final class NavigationEngine: ObservableObject {
+final class NavigationEngine: ObservableObject, @unchecked Sendable {
     static let shared = NavigationEngine()
     
     enum NavState: String {

@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 /// Simulator companion navigation provider for testing without GPS signals or bike hardware.
-final class SimulatorProvider: NavigationProvider {
+final class SimulatorProvider: NavigationProvider, @unchecked Sendable {
     let name = "Simulator"
     var isActive = false
     

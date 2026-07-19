@@ -165,7 +165,7 @@ struct KTMProtocolEncoder {
                 case "ç": result.append("c")
                 case "Ç": result.append("C")
                 case "—", "–": result.append("-")
-                case "'", "'", "‛": result.append("'")
+                case "'", "‛": result.append("'")
                 case "\u{00A0}", "\u{2007}", "\u{202F}", "\u{2002}", "\u{2003}", "\u{2009}":
                     result.append(" ")
                 default: result.append("?")

@@ -74,37 +74,32 @@ final class TelemetryManager: ObservableObject {
         isSubscribed = true
         
         Task {
-            do {
-                // Wait 1 second to let ready state settle
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-                
-                logger.info("Registering standard telemetry subscriptions...")
-                await subscribeToDatapoint(id: 303, intervalMs: 1000) // RPM
-                try? await Task.sleep(nanoseconds: 150_000_000)
-                await subscribeToDatapoint(id: 202, intervalMs: 5000) // Voltage
-                try? await Task.sleep(nanoseconds: 150_000_000)
-                
-                logger.info("Starting telemetry stream...")
-                let startPayload = KTMProtocolEncoder.encodePrpcStart(transactionId: transactionId)
-                transactionId &+= 1
-                let encryptedStart = authProvider.encryptPrpcPayload(startPayload)
-                
-                let result = await bleConnectionManager.writeCharacteristic(
-                    serviceUUID: KTMCharacteristics.prpcService,
-                    characteristicUUID: KTMCharacteristics.prpcRequest,
-                    data: encryptedStart
-                )
-                
-                logger.info("Start telemetry stream result: \(result)")
-                
-                await MainActor.run {
-                    self.telemetryState.isStreaming = true
-                }
-                logger.info("Telemetry session started successfully")
-            } catch {
-                logger.error("Failed to start telemetry session: \(error.localizedDescription)")
-                isSubscribed = false
+            // Wait 1 second to let ready state settle
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            
+            logger.info("Registering standard telemetry subscriptions...")
+            await subscribeToDatapoint(id: 303, intervalMs: 1000) // RPM
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            await subscribeToDatapoint(id: 202, intervalMs: 5000) // Voltage
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            
+            logger.info("Starting telemetry stream...")
+            let startPayload = KTMProtocolEncoder.encodePrpcStart(transactionId: transactionId)
+            transactionId &+= 1
+            let encryptedStart = authProvider.encryptPrpcPayload(startPayload)
+            
+            let result = await bleConnectionManager.writeCharacteristic(
+                serviceUUID: KTMCharacteristics.prpcService,
+                characteristicUUID: KTMCharacteristics.prpcRequest,
+                data: encryptedStart
+            )
+            
+            logger.info("Start telemetry stream result: \(result)")
+            
+            await MainActor.run {
+                self.telemetryState.isStreaming = true
             }
+            logger.info("Telemetry session started successfully")
         }
     }
     
@@ -132,23 +127,18 @@ final class TelemetryManager: ObservableObject {
     }
     
     private func handleTelemetryResponse(_ encryptedBytes: Data) {
-        do {
-            let decrypted = authProvider.decryptPrpcPayload(encryptedBytes)
-            logger.debug("[TELEMETRY-RESP] Decrypted: \(decrypted.count) bytes")
-            if decrypted.count >= 4 {
-                let opCode = decrypted.readLittleEndianUInt16(at: 0)
-                let sessionId = decrypted[2]
-                let payloadLength = Int(decrypted[3])
-                logger.debug("PRPC Response parsed: opCode=0x\(String(format: "%02x", opCode)), session=\(sessionId), length=\(payloadLength)")
-            }
-        } catch {
-            logger.error("Error decrypting telemetry response: \(error.localizedDescription)")
+        let decrypted = authProvider.decryptPrpcPayload(encryptedBytes)
+        logger.debug("[TELEMETRY-RESP] Decrypted: \(decrypted.count) bytes")
+        if decrypted.count >= 4 {
+            let opCode = decrypted.readLittleEndianUInt16(at: 0)
+            let sessionId = decrypted[2]
+            let payloadLength = Int(decrypted[3])
+            logger.debug("PRPC Response parsed: opCode=0x\(String(format: "%02x", opCode)), session=\(sessionId), length=\(payloadLength)")
         }
     }
     
     private func handleTelemetryNotification(_ encryptedBytes: Data) {
-        do {
-            let decrypted = authProvider.decryptPrpcPayload(encryptedBytes)
+        let decrypted = authProvider.decryptPrpcPayload(encryptedBytes)
             logger.debug("[TELEMETRY-NOTIF] Decrypted: \(decrypted.count) bytes")
             guard decrypted.count >= 4 else { return }
             
@@ -291,9 +281,6 @@ final class TelemetryManager: ObservableObject {
                     )
                 }
             }
-        } catch {
-            logger.error("Error handling telemetry notification: \(error.localizedDescription)")
-        }
     }
 }
 

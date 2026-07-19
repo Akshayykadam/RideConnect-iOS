@@ -144,10 +144,9 @@ struct KTMButton: View {
 
 struct KTMImage {
     static func bikeImage(named name: String) -> some View {
-        let basePath = "/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/KTMNavigationApp/App"
-        let fullPath = "\(basePath)/\(name).png"
         return Group {
-            if let uiImage = UIImage(contentsOfFile: fullPath) {
+            if let path = Bundle.main.path(forResource: name, ofType: "png"),
+               let uiImage = UIImage(contentsOfFile: path) {
                 Image(uiImage: uiImage)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
