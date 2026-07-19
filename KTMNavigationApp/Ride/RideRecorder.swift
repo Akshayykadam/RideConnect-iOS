@@ -153,9 +153,19 @@ final class RideRecorder: ObservableObject {
             currentStats = nil
             return nil
         } else {
-            // Auto-resolve ride name based on location
-            ride.name = LocationResolver.resolveRideName(points: ride.gpsPoints, rideId: ride.id)
+            // Auto-resolve ride name based on location asynchronously
+            let rideId = ride.id
+            let pointsCopy = ride.gpsPoints
+            ride.name = "Ride #\(rideId.uuidString.prefix(6))"
             try? context.save()
+            
+            Task {
+                let resolvedName = await LocationResolver.resolveRideName(points: pointsCopy, rideId: rideId)
+                await MainActor.run {
+                    ride.name = resolvedName
+                    try? self.context.save()
+                }
+            }
             
             // Match segments (Phase 6)
             Task.detached {

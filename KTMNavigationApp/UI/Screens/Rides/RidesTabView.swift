@@ -191,7 +191,14 @@ struct RidesTabView: View {
                                                 }
                                                 Spacer()
                                                 
-                                                Text(String(format: "%.1f KM", ride.totalDistanceMeters / 1000.0))
+                                                let distanceText: String = {
+                                                    if useMetric {
+                                                        return String(format: "%.1f KM", ride.totalDistanceMeters / 1000.0)
+                                                    } else {
+                                                        return String(format: "%.1f MI", (ride.totalDistanceMeters / 1000.0) * 0.621371)
+                                                    }
+                                                }()
+                                                Text(distanceText)
                                                     .font(KTMFonts.bodyBold(size: 14))
                                                     .foregroundColor(KTMColors.orange)
                                             }
@@ -218,9 +225,25 @@ struct RidesTabView: View {
                                                         Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
                                                         DetailRowItem(iconName: "stop.circle.fill", label: "End Time", value: ride.endTime != nil ? timeFormatter.string(from: ride.endTime!) : "--:--")
                                                         Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
-                                                        DetailRowItem(iconName: "speedometer", label: "Avg Speed", value: String(format: "%.1f KM/H", ride.avgSpeedKmh))
+                                                        
+                                                        let speedText: String = {
+                                                            if useMetric {
+                                                                return String(format: "%.1f KM/H", ride.avgSpeedKmh)
+                                                            } else {
+                                                                return String(format: "%.1f MPH", ride.avgSpeedKmh * 0.621371)
+                                                            }
+                                                        }()
+                                                        DetailRowItem(iconName: "speedometer", label: "Avg Speed", value: speedText)
                                                         Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
-                                                        DetailRowItem(iconName: "mountain.2.fill", label: "Elevation Gain", value: "\(Int(ride.elevationGainMeters)) M")
+                                                        
+                                                        let elevationText: String = {
+                                                            if useMetric {
+                                                                return "\(Int(ride.elevationGainMeters)) M"
+                                                            } else {
+                                                                return "\(Int(ride.elevationGainMeters * 3.28084)) FT"
+                                                            }
+                                                        }()
+                                                        DetailRowItem(iconName: "mountain.2.fill", label: "Elevation Gain", value: elevationText)
                                                     }
                                                     .padding(.horizontal, 14)
                                                     .padding(.vertical, 10)

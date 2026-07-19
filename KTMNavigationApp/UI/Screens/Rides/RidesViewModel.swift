@@ -90,7 +90,7 @@ final class RidesViewModel: ObservableObject {
         }
         
         // Resolve start and end geocoded place names
-        let resolvedName = LocationResolver.resolveRideName(points: pointsModels, rideId: ride.id)
+        let resolvedName = await LocationResolver.resolveRideName(points: pointsModels, rideId: ride.id)
         ride.name = resolvedName
         
         try? context.save()

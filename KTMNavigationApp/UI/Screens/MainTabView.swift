@@ -127,12 +127,18 @@ struct MainTabView: View {
         KTMTactileButton(action: {
             selectedTab = type
         }) {
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
+                // Active State Indicator Pill at the top
+                Capsule()
+                    .fill(isSelected ? KTMColors.orange : Color.clear)
+                    .frame(width: 24, height: 3.5)
+                    .padding(.bottom, 2)
+                
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: systemImage)
-                        .font(.system(size: 20))
+                        .font(.system(size: 19))
                         .foregroundColor(activeColor)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 28, height: 24)
                     
                     if showBadge {
                         PulsingBadge(color: badgeColor)
@@ -146,9 +152,10 @@ struct MainTabView: View {
                     .tracking(0.5)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            .padding(.top, 4)
+            .padding(.bottom, 6)
             .background(
-                isSelected ? KTMColors.orange.opacity(0.12) : Color.clear
+                isSelected ? KTMColors.orange.opacity(0.08) : Color.clear
             )
             .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: true, topTrailing: true, bottomLeading: true, bottomTrailing: true))
         }

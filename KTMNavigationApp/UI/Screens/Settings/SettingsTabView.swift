@@ -21,9 +21,8 @@ struct SettingsTabView: View {
     @ObservedObject private var logCollector = KTMLogCollector.shared
     
     var body: some View {
-        NavigationView {
-            ZStack {
-                KTMColors.black.edgesIgnoringSafeArea(.all)
+        ZStack {
+            KTMColors.black.edgesIgnoringSafeArea(.all)
                 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
@@ -322,7 +321,6 @@ struct SettingsTabView: View {
                     dismissButton: .default(Text("OK"))
                 )
             }
-        }
     }
     
     // Sub-component for Settings Section

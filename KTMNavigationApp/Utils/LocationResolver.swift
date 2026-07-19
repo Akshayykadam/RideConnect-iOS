@@ -22,38 +22,29 @@ final class LocationResolver {
         }
     }
     
-    static func resolveRideName(points: [GPSPointModel], rideId: UUID) -> String {
+    static func resolveRideName(points: [GPSPointModel], rideId: UUID) async -> String {
         guard !points.isEmpty else {
             return "Ride #\(rideId.uuidString.prefix(6))"
         }
         
-        // Use detached task to run geocoding asynchronously
         let startPoint = points.first!
         let endPoint = points.last!
         
-        var name = "Ride #\(rideId.uuidString.prefix(6))"
+        let startName = await getPlaceName(latitude: startPoint.latitude, longitude: startPoint.longitude)
+        let endName = await getPlaceName(latitude: endPoint.latitude, longitude: endPoint.longitude)
         
-        let semaphore = DispatchSemaphore(value: 0)
-        
-        Task {
-            let startName = await getPlaceName(latitude: startPoint.latitude, longitude: startPoint.longitude)
-            let endName = await getPlaceName(latitude: endPoint.latitude, longitude: endPoint.longitude)
-            
-            if startName != nil || endName != nil {
-                if let start = startName, let end = endName, start != end {
-                    name = "\(start) to \(end)"
-                } else if let start = startName, let end = endName, start == end {
-                    name = "\(start) Loop"
-                } else if let start = startName {
-                    name = "Ride from \(start)"
-                } else if let end = endName {
-                    name = "Ride to \(end)"
-                }
+        if startName != nil || endName != nil {
+            if let start = startName, let end = endName, start != end {
+                return "\(start) to \(end)"
+            } else if let start = startName, let end = endName, start == end {
+                return "\(start) Loop"
+            } else if let start = startName {
+                return "Ride from \(start)"
+            } else if let end = endName {
+                return "Ride to \(end)"
             }
-            semaphore.signal()
         }
         
-        _ = semaphore.wait(timeout: .now() + 4.0) // Safe boundary timeout
-        return name
+        return "Ride #\(rideId.uuidString.prefix(6))"
     }
 }
