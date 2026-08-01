@@ -84,10 +84,7 @@ struct SettingsTabView: View {
                             }
                         }
                         
-                        // ─── Experimental Section ─────────────────────────────────
-                        SettingsSection(title: "EXPERIMENTAL") {
-                            SettingsToggleRow(iconName: "gauge.with.needle", title: "Vehicle Telemetry", subtitle: "Live dashboard and sensor details (Labs)", isOn: $isTelemetryEnabled)
-                        }
+                        // Vehicle Telemetry toggle hidden for now while telemetry remains in experimental phase
                         // ─── About Section ────────────────────────────────────────
                         SettingsSection(title: "ABOUT") {
                             SettingsItemRow(iconName: "questionmark.circle", title: "Help & Support", subtitle: "FAQ and troubleshooting details") {
@@ -305,6 +302,7 @@ struct SettingsTabView: View {
             }
             .navigationBarHidden(true)
             .onAppear {
+                isTelemetryEnabled = false
                 checkNotificationPermission()
             }
             .alert(isPresented: $showResetAlert) {

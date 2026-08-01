@@ -37,6 +37,20 @@ final class RideRecorder: ObservableObject {
     private let context = PersistenceController.shared.containerContext
     private let logger = Logger(subsystem: "com.ktmnav.ios", category: "RideRecorder")
     
+    private init() {
+        // Clean up historical short/fake rides (< 200m) from DB on app startup
+        Task {
+            let predicate = #Predicate<RideModel> { $0.totalDistanceMeters < 200.0 }
+            let descriptor = FetchDescriptor<RideModel>(predicate: predicate)
+            if let shortRides = try? context.fetch(descriptor) {
+                for ride in shortRides {
+                    context.delete(ride)
+                }
+                try? context.save()
+            }
+        }
+    }
+    
     func startRecording(deviceMac: String? = nil) -> UUID {
         let ride = RideModel(
             startTime: Date(),
@@ -94,15 +108,25 @@ final class RideRecorder: ObservableObject {
         
         // Update stats
         pointCount += 1
-        let speedKmh = Double(speed) * 3.6
+        var effectiveSpeed = speed
+        
+        if let prevLat = lastLat, let prevLng = lastLng {
+            let deltaDist = haversineDistance(lat1: prevLat, lon1: prevLng, lat2: latitude, lon2: longitude)
+            if effectiveSpeed <= 0 && deltaDist >= 3.0 {
+                effectiveSpeed = Float(deltaDist)
+            }
+            let isStationaryNoise = effectiveSpeed < 0.8 && deltaDist < 3.0
+            if !isStationaryNoise {
+                totalDistance += deltaDist
+            }
+        }
+        
+        let speedKmh = Double(effectiveSpeed) * 3.6
         speedSum += speedKmh
         if speedKmh > maxSpeed {
             maxSpeed = speedKmh
         }
         
-        if let prevLat = lastLat, let prevLng = lastLng {
-            totalDistance += haversineDistance(lat1: prevLat, lon1: prevLng, lat2: latitude, lon2: longitude)
-        }
         lastLat = latitude
         lastLng = longitude
         
@@ -143,8 +167,8 @@ final class RideRecorder: ObservableObject {
         ride.avgSpeedKmh = pointCount > 0 ? speedSum / Double(pointCount) : 0.0
         ride.elevationGainMeters = elevationGain
         
-        if totalDistance < 1000.0 {
-            logger.info("Discarding ride \(ride.id.uuidString) (less than 1km: \(self.totalDistance)m)")
+        if totalDistance < 200.0 || pointCount < 2 {
+            logger.info("Discarding ride \(ride.id.uuidString) (less than 200m: \(self.totalDistance)m)")
             context.delete(ride)
             try? context.save()
             

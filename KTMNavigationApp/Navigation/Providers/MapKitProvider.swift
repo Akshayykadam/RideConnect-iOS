@@ -31,7 +31,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
-        locationManager.distanceFilter = 10 // Update every 10 meters
+        locationManager.distanceFilter = 5 // Update every 5 meters for tight turn tracking
     }
     
     func setDestination(_ coordinate: CLLocationCoordinate2D) {
@@ -154,6 +154,22 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         updateSubject.send(update)
     }
     
+    private func isLeftHandTraffic() -> Bool {
+        let lhtCountries: Set<String> = [
+            "IN", "GB", "UK", "AU", "NZ", "JP", "ZA", "IE", "TH", "ID", "MY", "SG", "PK", "BD", "LK", "NP", "CY", "MT", "KE", "JM", "BS"
+        ]
+        if let country = Locale.current.region?.identifier.uppercased(), lhtCountries.contains(country) {
+            return true
+        }
+        for lang in Locale.preferredLanguages {
+            let components = lang.components(separatedBy: "-")
+            if components.count > 1, lhtCountries.contains(components.last!.uppercased()) {
+                return true
+            }
+        }
+        return false
+    }
+
     private func parseTurnDirection(_ instruction: String) -> TurnIcon {
         let lower = instruction.lowercased()
         
@@ -162,22 +178,28 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             return .uturnRight
         }
         
-        if lower.contains("roundabout") {
-            // Find exit number: e.g. "at the roundabout, take the 2nd exit"
-            let pattern = "(\\d+)(?:st|nd|rd|th)\\s+exit"
-            if let regex = try? NSRegularExpression(pattern: pattern),
-               let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
-               let range = Range(match.range(at: 1), in: lower),
-               let exitNumber = Int(lower[range]) {
+        let isRoundabout = lower.contains("roundabout") || lower.range(of: "(?:\\b\\d+(?:st|nd|rd|th)?\\s+exit\\b|\\bexit\\s+\\d+\\b)", options: .regularExpression) != nil
+        if isRoundabout {
+            // Find exit number: e.g. "at the roundabout, take the 2nd exit" or "take exit 2" or "take 1 exit"
+            let pattern = "(?:(\\d+)(?:st|nd|rd|th)?\\s+exit|exit\\s+(\\d+))"
+            if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+                let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)) {
                 
-                // Mapped exit sector
-                let sector = exitNumber == 1 ? 4 : (exitNumber == 2 ? 8 : (exitNumber == 3 ? 12 : 16))
+                var exitStr: String?
+                if let r1 = Range(match.range(at: 1), in: lower), !lower[r1].isEmpty {
+                    exitStr = String(lower[r1])
+                } else if let r2 = Range(match.range(at: 2), in: lower), !lower[r2].isEmpty {
+                    exitStr = String(lower[r2])
+                }
                 
-                // Guess Left-Hand Traffic based on locale
-                let isLht = Locale.current.region?.identifier == "IN" || Locale.current.region?.identifier == "GB"
-                return TurnIcon.fromCode(isLht ? (41 + sector) : (25 + sector))
+                if let rawExit = exitStr.flatMap(Int.init) {
+                    let clampedExit = min(max(rawExit, 1), 16)
+                    let isLht = isLeftHandTraffic()
+                    return TurnIcon.fromCode(isLht ? (41 + clampedExit) : (25 + clampedExit))
+                }
             }
-            return .roundaboutRhtExit1
+            let isLht = isLeftHandTraffic()
+            return isLht ? .roundaboutLhtExit1 : .roundaboutRhtExit1
         }
         
         if lower.contains("arrive") || lower.contains("destination") {

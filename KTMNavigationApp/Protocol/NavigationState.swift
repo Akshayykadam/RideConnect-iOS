@@ -2,66 +2,92 @@ import Foundation
 
 /// 2-byte navigation state written to characteristic 0703.
 ///
-/// Byte layout:
-///   Byte 0 = Navigation state (enum value)
-///   Byte 1 = Source
-///
-/// States: Idle(0), Navigating(1), Arrived(2), Rerouting(3), RouteStarted(4), RouteStopped(5)
-struct NavigationStateData {
-    enum State: UInt8 {
-        case idle = 0
-        case navigating = 1
-        case arrived = 2
-        case rerouting = 3
-        case routeStarted = 4
-        case routeStopped = 5
-    }
-    
-    enum Source: UInt8 {
-        case none = 0
-        case phone = 1
-        case tft = 2
-    }
-    
-    let state: State
-    let source: Source
-    
+/// Payload: 2 bytes
+///   Byte 0: bit0 = navigation active, bit1 = visibility flag
+///   Byte 1: ASCII state code ('0'=Idle, '1'=RouteStarted, '2'=Navigating, '3'=Rerouting, '4'=Arrived)
+struct NavigationState: Equatable {
+    static let stateIdle = 0
+    static let stateRouteStarted = 1
+    static let stateNavigating = 2
+    static let stateRerouting = 3
+    static let stateArrived = 4
+
+    let isActive: Bool
+    let isVisible: Bool
+    let stateCode: Int
+
     var data: Data {
-        Data([state.rawValue, source.rawValue])
+        encode()
     }
-    
+
+    func encode() -> Data {
+        let byte0: UInt8 = (isActive ? 1 : 0) | (isVisible ? 2 : 0)
+        let byte1: UInt8
+        switch stateCode {
+        case Self.stateIdle:
+            byte1 = 48 // '0'
+        case Self.stateRouteStarted:
+            byte1 = 49 // '1'
+        case Self.stateNavigating:
+            byte1 = 50 // '2'
+        case Self.stateRerouting:
+            byte1 = 51 // '3'
+        case Self.stateArrived:
+            byte1 = 52 // '4'
+        default:
+            byte1 = 48
+        }
+        return Data([byte0, byte1])
+    }
+
     // ─── Factory Methods ─────────────────────────────────────────────
-    
-    static func idle() -> NavigationStateData {
-        NavigationStateData(state: .idle, source: .none)
+
+    static func idle() -> NavigationState {
+        NavigationState(isActive: false, isVisible: false, stateCode: stateIdle)
     }
-    
-    static func navigating() -> NavigationStateData {
-        NavigationStateData(state: .navigating, source: .phone)
+
+    static func routeStarted() -> NavigationState {
+        NavigationState(isActive: true, isVisible: true, stateCode: stateRouteStarted)
     }
-    
-    static func arrived() -> NavigationStateData {
-        NavigationStateData(state: .arrived, source: .phone)
+
+    static func navigating() -> NavigationState {
+        NavigationState(isActive: true, isVisible: true, stateCode: stateNavigating)
     }
-    
-    static func rerouting() -> NavigationStateData {
-        NavigationStateData(state: .rerouting, source: .phone)
+
+    static func rerouting() -> NavigationState {
+        NavigationState(isActive: true, isVisible: true, stateCode: stateRerouting)
     }
-    
-    static func routeStarted() -> NavigationStateData {
-        NavigationStateData(state: .routeStarted, source: .phone)
+
+    static func arrived() -> NavigationState {
+        NavigationState(isActive: true, isVisible: true, stateCode: stateArrived)
     }
-    
-    static func routeStopped() -> NavigationStateData {
-        NavigationStateData(state: .routeStopped, source: .phone)
+
+    static func routeStopped() -> NavigationState {
+        idle()
     }
-    
+
     // ─── Decode from received bytes ──────────────────────────────────
-    
-    static func decode(from data: Data) -> NavigationStateData? {
-        guard data.count >= 2,
-              let state = State(rawValue: data[0]),
-              let source = Source(rawValue: data[1]) else { return nil }
-        return NavigationStateData(state: state, source: source)
+
+    static func decode(from data: Data) -> NavigationState? {
+        guard data.count >= 2 else { return nil }
+        let byte0 = data[0]
+        let isActive = (byte0 & 0x01) != 0
+        let isVisible = (byte0 & 0x02) != 0
+        let byte1 = data[1]
+
+        let stateCode: Int
+        switch byte1 {
+        case 48: stateCode = stateIdle
+        case 49: stateCode = stateRouteStarted
+        case 50: stateCode = stateNavigating
+        case 51: stateCode = stateRerouting
+        case 52: stateCode = stateArrived
+        default: stateCode = isActive ? stateNavigating : stateIdle
+        }
+
+        return NavigationState(isActive: isActive, isVisible: isVisible, stateCode: stateCode)
     }
 }
+
+typealias NavigationStateData = NavigationState
+

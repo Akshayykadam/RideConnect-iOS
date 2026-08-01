@@ -196,13 +196,19 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         
         // Handshake
         if !handshakeSent {
-            logger.info("[NAV-ENGINE] Sending TFT handshake (070C + 0703 state transitions)")
+            logger.info("[NAV-ENGINE] Enforcing TFT handshake sequence (070C ACCEPTED -> 0703 ROUTE_STARTED -> 0703 NAVIGATING)")
             
+            // Step 1: Send TBT handshake (070C) — tell TFT we're ready to provide navigation (best-effort)
             sendTbtAccepted()
-            Thread.sleep(forTimeInterval: 0.2) // 200ms delay to let the write complete/settle
+            Thread.sleep(forTimeInterval: 0.1)
             
+            // Step 2: Transition TFT state machine to ROUTE_STARTED (0703 code 1)
+            writeNavigationState(.routeStarted())
+            Thread.sleep(forTimeInterval: 0.1)
+            
+            // Step 3: Transition TFT state machine to NAVIGATING (0703 code 2)
             writeNavigationState(.navigating())
-            Thread.sleep(forTimeInterval: 0.2)
+            Thread.sleep(forTimeInterval: 0.1)
             
             handshakeSent = true
             logger.info("[NAV-ENGINE] TFT handshake complete — now sending nav data")
