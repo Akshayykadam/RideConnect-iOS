@@ -35,24 +35,26 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         locationManager.distanceFilter = 5 // Update every 5 meters for tight turn tracking
+        locationManager.allowsBackgroundLocationUpdates = true
+        locationManager.pausesLocationUpdatesAutomatically = false
+        locationManager.startUpdatingLocation()
     }
     
     func setDestination(_ coordinate: CLLocationCoordinate2D) {
         self.destinationCoordinate = coordinate
     }
     
-    func start() async {
-        guard let dest = destinationCoordinate else { return }
+    @discardableResult
+    func calculateRoute() async -> MKRoute? {
+        guard let dest = destinationCoordinate else { return nil }
         
-        await MainActor.run {
-            self.isActive = true
-        }
-        
-        locationManager.requestWhenInUseAuthorization()
-        
-        // Calculate route
         let request = MKDirections.Request()
-        request.source = MKMapItem.forCurrentLocation()
+        if let currentLoc = locationManager.location {
+            let sourcePlacemark = MKPlacemark(coordinate: currentLoc.coordinate)
+            request.source = MKMapItem(placemark: sourcePlacemark)
+        } else {
+            request.source = MKMapItem.forCurrentLocation()
+        }
         
         let destPlacemark = MKPlacemark(coordinate: dest)
         request.destination = MKMapItem(placemark: destPlacemark)
@@ -74,29 +76,52 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                     self.routePolylineCoordinates = coords
                     self.remainingPolylineCoordinates = coords
                 }
-                
-                locationManager.startUpdatingLocation()
-                
-                // Send initial update immediately so navigation cards display on Map & Dashboard
-                let firstMeaningfulStep = route.steps.first(where: { !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) ?? route.steps.first
-                let firstInstruction = (firstMeaningfulStep?.instructions.isEmpty == false) ? firstMeaningfulStep!.instructions : "Follow motorcycle route"
-                let firstDist = firstMeaningfulStep.map { Int($0.distance) } ?? Int(route.distance)
-                let initialTurnIcon = firstMeaningfulStep.map { self.parseTurnDirection($0.instructions) } ?? TurnIcon.goStraight
-                
-                let initialUpdate = NavigationUpdate(
-                    turnIcon: initialTurnIcon,
-                    distanceToTurnMeters: firstDist > 0 ? firstDist : Int(route.distance),
-                    turnInstruction: firstInstruction,
-                    turnExtraInfo: route.name,
-                    etaMinutes: self.etaMinutes,
-                    remainingDistanceMeters: self.remainingDistanceMeters,
-                    isActive: true,
-                    providerName: self.name
-                )
-                self.updateSubject.send(initialUpdate)
+                return route
             }
         } catch {
             print("Failed to calculate route: \(error.localizedDescription)")
+        }
+        return nil
+    }
+    
+    func start() async {
+        guard destinationCoordinate != nil else { return }
+        
+        await MainActor.run {
+            self.isActive = true
+        }
+        
+        locationManager.requestWhenInUseAuthorization()
+        
+        // Use existing activeRoute if pre-calculated, or calculate immediately
+        let route: MKRoute?
+        if let existing = activeRoute {
+            route = existing
+        } else {
+            route = await calculateRoute()
+        }
+        
+        if let route = route {
+            locationManager.startUpdatingLocation()
+            
+            // Send initial update immediately so navigation cards display on Map & Dashboard
+            let firstMeaningfulStep = route.steps.first(where: { !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) ?? route.steps.first
+            let firstInstruction = (firstMeaningfulStep?.instructions.isEmpty == false) ? firstMeaningfulStep!.instructions : "Follow motorcycle route"
+            let firstDist = firstMeaningfulStep.map { Int($0.distance) } ?? Int(route.distance)
+            let initialTurnIcon = firstMeaningfulStep.map { self.parseTurnDirection($0.instructions) } ?? TurnIcon.goStraight
+            
+            let initialUpdate = NavigationUpdate(
+                turnIcon: initialTurnIcon,
+                distanceToTurnMeters: firstDist > 0 ? firstDist : Int(route.distance),
+                turnInstruction: firstInstruction,
+                turnExtraInfo: route.name,
+                etaMinutes: self.etaMinutes,
+                remainingDistanceMeters: self.remainingDistanceMeters,
+                isActive: true,
+                providerName: self.name
+            )
+            self.updateSubject.send(initialUpdate)
+        } else {
             await stop()
         }
     }

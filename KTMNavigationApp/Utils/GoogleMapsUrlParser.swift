@@ -144,10 +144,28 @@ enum GoogleMapsUrlParser {
             }
             
             if let html = String(data: data, encoding: .utf8) {
-                // Try center=lat%2Clon inside meta staticmap tag
+                // 1. Canonical URL in link tag
+                let canonicalPattern = #"href="(https://www\.google\.[a-z\.]+/maps/[^"]+)""#
+                if let regex = try? NSRegularExpression(pattern: canonicalPattern, options: .caseInsensitive),
+                   let match = regex.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
+                   let range = Range(match.range(at: 1), in: html) {
+                    let canonicalUrl = String(html[range])
+                    if let coords = extractDirectCoords(from: canonicalUrl) {
+                        let title = extractPlaceNameFromUrl(canonicalUrl)
+                        return .location(ParsedLocation(coordinate: coords, title: title))
+                    }
+                }
+                
+                // 2. Try center=lat%2Clon inside meta staticmap tag
                 let metaPattern = #"center=([-+]?\d{1,3}\.\d{4,15})%2C([-+]?\d{1,3}\.\d{4,15})"#
                 if let coords = matchRegexCoords(pattern: metaPattern, text: html) {
                     return .location(ParsedLocation(coordinate: coords, title: "Shared Destination"))
+                }
+                
+                // 3. Try !3d!4d protobuf inside html source
+                let protoPattern = #"!3d([-+]?\d{1,3}\.\d{3,15})!4d([-+]?\d{1,3}\.\d{3,15})"#
+                if let coords = matchRegexCoords(pattern: protoPattern, text: html) {
+                    return .location(ParsedLocation(coordinate: coords, title: "Google Maps Destination"))
                 }
             }
         } catch {

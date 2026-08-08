@@ -14,6 +14,7 @@ struct MapKitMapView: UIViewRepresentable {
     func makeUIView(context: Context) -> MKMapView {
         let mapView = MKMapView()
         mapView.delegate = context.coordinator
+        context.coordinator.mapView = mapView
         mapView.showsUserLocation = true
         mapView.userTrackingMode = .followWithHeading
         mapView.showsCompass = false
@@ -39,6 +40,7 @@ struct MapKitMapView: UIViewRepresentable {
     
     func updateUIView(_ mapView: MKMapView, context: Context) {
         context.coordinator.parent = self
+        context.coordinator.mapView = mapView
         
         // 1. Update Map Type & Traffic Overlays
         mapView.mapType = isSatellite ? .hybrid : .standard
@@ -67,19 +69,8 @@ struct MapKitMapView: UIViewRepresentable {
             mapView.addAnnotation(annotation)
         }
         
-        // 4. Update Route Polyline (Trimming support)
-        mapView.removeOverlays(mapView.overlays)
-        if !routePolylineCoordinates.isEmpty {
-            let polyline = MKPolyline(coordinates: routePolylineCoordinates, count: routePolylineCoordinates.count)
-            mapView.addOverlay(polyline)
-            
-            // Adjust camera to show full route initially
-            if context.coordinator.lastRouteCount != routePolylineCoordinates.count {
-                context.coordinator.lastRouteCount = routePolylineCoordinates.count
-                let rect = polyline.boundingMapRect
-                mapView.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 80, left: 40, bottom: 120, right: 40), animated: true)
-            }
-        }
+        // 4. Update Route Polyline (Trimming support & Foreground restore)
+        context.coordinator.refreshPolylineOverlay(on: mapView)
         
         // 5. Single Pin Camera Focus
         if let dest = destinationCoordinate, routePolylineCoordinates.isEmpty {
@@ -94,11 +85,39 @@ struct MapKitMapView: UIViewRepresentable {
     
     class Coordinator: NSObject, MKMapViewDelegate {
         var parent: MapKitMapView
+        weak var mapView: MKMapView?
         var lastRecenterTrigger: Int = 0
         var lastRouteCount: Int = 0
         
         init(_ parent: MapKitMapView) {
             self.parent = parent
+            super.init()
+            NotificationCenter.default.addObserver(self, selector: #selector(handleForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        }
+        
+        deinit {
+            NotificationCenter.default.removeObserver(self)
+        }
+        
+        @objc func handleForeground() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self, let mv = self.mapView else { return }
+                self.refreshPolylineOverlay(on: mv)
+            }
+        }
+        
+        func refreshPolylineOverlay(on mapView: MKMapView) {
+            mapView.removeOverlays(mapView.overlays)
+            if !parent.routePolylineCoordinates.isEmpty {
+                let polyline = MKPolyline(coordinates: parent.routePolylineCoordinates, count: parent.routePolylineCoordinates.count)
+                mapView.addOverlay(polyline)
+                
+                if lastRouteCount != parent.routePolylineCoordinates.count {
+                    lastRouteCount = parent.routePolylineCoordinates.count
+                    let rect = polyline.boundingMapRect
+                    mapView.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 80, left: 40, bottom: 120, right: 40), animated: true)
+                }
+            }
         }
         
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {

@@ -15,6 +15,10 @@ struct KTMNavigationApp: App {
     }
 }
 
+extension Notification.Name {
+    static let didReceiveSharedLocationUrl = Notification.Name("didReceiveSharedLocationUrl")
+}
+
 struct ContentView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @State private var showSplash = true
@@ -45,11 +49,8 @@ struct ContentView: View {
             defer { url.stopAccessingSecurityScopedResource() }
             
             let urlString = url.absoluteString
-            if urlString.contains("http") || urlString.contains("geo:") {
-                Task { @MainActor in
-                    let navViewModel = NavigationViewModel()
-                    await navViewModel.handleSharedUrlOrText(urlString)
-                }
+            if urlString.contains("http") || urlString.contains("geo:") || urlString.contains("maps") {
+                NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: urlString)
             } else if let data = try? Data(contentsOf: url) {
                 Task { @MainActor in
                     let ridesViewModel = RidesViewModel()

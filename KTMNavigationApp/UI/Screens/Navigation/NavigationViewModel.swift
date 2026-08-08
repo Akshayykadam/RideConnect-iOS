@@ -54,6 +54,17 @@ final class NavigationViewModel: NSObject, ObservableObject {
             
         searchCompleter.delegate = self
         searchCompleter.resultTypes = [.address, .pointOfInterest]
+        
+        NotificationCenter.default.publisher(for: .didReceiveSharedLocationUrl)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] notification in
+                if let urlString = notification.object as? String {
+                    Task {
+                        await self?.handleSharedUrlOrText(urlString)
+                    }
+                }
+            }
+            .store(in: &cancellables)
     }
     
     func updateSearchQuery(_ query: String) {
@@ -123,6 +134,10 @@ final class NavigationViewModel: NSObject, ObservableObject {
         provider.$remainingPolylineCoordinates
             .receive(on: RunLoop.main)
             .assign(to: &$remainingRouteCoordinates)
+        
+        Task {
+            await provider.calculateRoute()
+        }
     }
     
     func startSelectedDestinationNavigation() {
