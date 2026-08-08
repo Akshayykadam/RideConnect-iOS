@@ -28,7 +28,6 @@ final class DashboardViewModel: ObservableObject {
     @Published var totalHours = 0.0
     
     private let bleConnectionManager = BLEConnectionManager.shared
-    private let telemetryManager = TelemetryManager.shared
     private let weatherEngine = WeatherEngine.shared
     private let navigationEngine = NavigationEngine.shared
     private let rideRecorder = RideRecorder.shared
@@ -45,17 +44,7 @@ final class DashboardViewModel: ObservableObject {
         bleConnectionManager.$bikeModel
             .receive(on: RunLoop.main)
             .assign(to: &$bikeModel)
-        
-        // Monitor telemetry
-        telemetryManager.$telemetryState
-            .receive(on: RunLoop.main)
-            .sink { [weak self] state in
-                self?.isStreamingTelemetry = state.isStreaming
-                self?.rpm = state.rpm
-                self?.voltage = state.voltage
-            }
-            .store(in: &cancellables)
-        
+            
         // Monitor weather
         weatherEngine.$currentWeatherTemp
             .receive(on: RunLoop.main)

@@ -12,6 +12,9 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     
     @Published var isActive = false
     
+    @Published var routePolylineCoordinates: [CLLocationCoordinate2D] = []
+    @Published var remainingPolylineCoordinates: [CLLocationCoordinate2D] = []
+    
     private let updateSubject = PassthroughSubject<NavigationUpdate, Never>()
     var navigationUpdates: AnyPublisher<NavigationUpdate, Never> {
         updateSubject.eraseToAnyPublisher()
@@ -63,6 +66,14 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 self.currentStepIndex = 0
                 self.remainingDistanceMeters = Int(route.distance)
                 self.etaMinutes = Int(route.expectedTravelTime / 60)
+                
+                var coords = [CLLocationCoordinate2D](repeating: kCLLocationCoordinate2DInvalid, count: route.polyline.pointCount)
+                route.polyline.getCoordinates(&coords, range: NSRange(location: 0, length: route.polyline.pointCount))
+                
+                await MainActor.run {
+                    self.routePolylineCoordinates = coords
+                    self.remainingPolylineCoordinates = coords
+                }
                 
                 locationManager.startUpdatingLocation()
                 
@@ -128,10 +139,44 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             distanceToTurn = location.distance(from: nextStepLoc)
         }
         
+        // Dynamic polyline trimming: Find closest coordinate index along the full route polyline
+        if !routePolylineCoordinates.isEmpty {
+            var closestIdx = 0
+            var minDist = Double.greatestFiniteMagnitude
+            for (idx, coord) in routePolylineCoordinates.enumerated() {
+                let ptLoc = CLLocation(latitude: coord.latitude, longitude: coord.longitude)
+                let d = location.distance(from: ptLoc)
+                if d < minDist {
+                    minDist = d
+                    closestIdx = idx
+                }
+            }
+            let remainingCoords = Array(routePolylineCoordinates[closestIdx...])
+            Task { @MainActor in
+                self.remainingPolylineCoordinates = remainingCoords
+            }
+        }
+        
         // 4. Update ETA
         // Basic: scale original travel time by remaining distance ratio
         let progressRatio = remaining / route.distance
         let eta = Int((route.expectedTravelTime * progressRatio) / 60)
+        
+        // Destination check: within 50m
+        if remaining <= 50 || (currentStepIndex >= route.steps.count - 1 && distanceToTurn <= 50) {
+            let update = NavigationUpdate(
+                turnIcon: .end,
+                distanceToTurnMeters: Int(remaining),
+                turnInstruction: "Arrived at destination",
+                turnExtraInfo: "Destination Reached",
+                etaMinutes: 0,
+                remainingDistanceMeters: 0,
+                isActive: true,
+                providerName: name
+            )
+            updateSubject.send(update)
+            return
+        }
         
         sendUpdate(for: currentStep, distance: Int(distanceToTurn), remaining: Int(remaining), eta: eta)
     }

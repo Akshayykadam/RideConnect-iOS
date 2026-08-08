@@ -1,0 +1,99 @@
+import SwiftUI
+import MapKit
+
+struct MapKitMapView: UIViewRepresentable {
+    let destinationCoordinate: CLLocationCoordinate2D?
+    let destinationTitle: String?
+    let routePolylineCoordinates: [CLLocationCoordinate2D]
+    let isPickingDestination: Bool
+    let onSelectCoordinate: (CLLocationCoordinate2D) -> Void
+    
+    func makeUIView(context: Context) -> MKMapView {
+        let mapView = MKMapView()
+        mapView.delegate = context.coordinator
+        mapView.showsUserLocation = true
+        mapView.userTrackingMode = .followWithHeading
+        mapView.showsCompass = true
+        mapView.showsScale = true
+        
+        let tapGesture = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
+        mapView.addGestureRecognizer(tapGesture)
+        
+        return mapView
+    }
+    
+    func updateUIView(_ mapView: MKMapView, context: Context) {
+        context.coordinator.parent = self
+        
+        // 1. Update Annotations (Destination Pin)
+        let currentAnnotations = mapView.annotations.filter { !($0 is MKUserLocation) }
+        mapView.removeAnnotations(currentAnnotations)
+        
+        if let dest = destinationCoordinate {
+            let annotation = MKPointAnnotation()
+            annotation.coordinate = dest
+            annotation.title = destinationTitle ?? "Destination"
+            mapView.addAnnotation(annotation)
+        }
+        
+        // 2. Update Route Polyline (Trimming support)
+        mapView.removeOverlays(mapView.overlays)
+        if !routePolylineCoordinates.isEmpty {
+            let polyline = MKPolyline(coordinates: routePolylineCoordinates, count: routePolylineCoordinates.count)
+            mapView.addOverlay(polyline)
+        }
+        
+        // 3. Camera Adjustments
+        if let dest = destinationCoordinate, routePolylineCoordinates.isEmpty {
+            let region = MKCoordinateRegion(center: dest, span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02))
+            mapView.setRegion(region, animated: true)
+        }
+    }
+    
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+    
+    class Coordinator: NSObject, MKMapViewDelegate {
+        var parent: MapKitMapView
+        
+        init(_ parent: MapKitMapView) {
+            self.parent = parent
+        }
+        
+        @objc func handleTap(_ gesture: UITapGestureRecognizer) {
+            guard parent.isPickingDestination, let mapView = gesture.view as? MKMapView else { return }
+            let point = gesture.location(in: mapView)
+            let coord = mapView.convert(point, toCoordinateFrom: mapView)
+            parent.onSelectCoordinate(coord)
+        }
+        
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let polyline = overlay as? MKPolyline {
+                let renderer = MKPolylineRenderer(polyline: polyline)
+                renderer.strokeColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 0.9) // KTM Orange
+                renderer.lineWidth = 6.0
+                renderer.lineCap = .round
+                renderer.lineJoin = .round
+                return renderer
+            }
+            return MKOverlayRenderer(overlay: overlay)
+        }
+        
+        func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            guard !(annotation is MKUserLocation) else { return nil }
+            
+            let reuseId = "DestinationPin"
+            var pinView = mapView.dequeueReusableAnnotationView(withIdentifier: reuseId) as? MKMarkerAnnotationView
+            if pinView == nil {
+                pinView = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: reuseId)
+                pinView?.canShowCallout = true
+            } else {
+                pinView?.annotation = annotation
+            }
+            pinView?.markerTintColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0) // KTM Orange
+            pinView?.glyphImage = UIImage(systemName: "flag.fill")
+            return pinView
+        }
+    }
+}

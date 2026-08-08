@@ -41,11 +41,10 @@ class KTMLogCollector: ObservableObject {
         }
     }
     
-    func shareLogs() -> Bool {
+    func sendLog() -> Bool {
         let logsText = queue.sync {
             self.logs.joined(separator: "\n")
         }
-        guard !logsText.isEmpty else { return false }
         
         DispatchQueue.main.async {
             guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
@@ -53,14 +52,29 @@ class KTMLogCollector: ObservableObject {
                 return
             }
             
+            let systemVersion = UIDevice.current.systemVersion
+            let deviceModel = UIDevice.current.model
+            let subject = "KTM Navigation App Diagnostic Logs"
+            let bodyPrefix = "Diagnostic logs from KTM Companion iOS (v1.0.0, iOS \(systemVersion), \(deviceModel))\nSupport: asksoftlabs@gmail.com\n\n--- Logs ---\n\n"
+            let fullBody = bodyPrefix + logsText
+            
+            // Try mailto URL scheme first for direct email app targeting
+            if let encodedSubject = subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+               let encodedBody = fullBody.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+               let mailUrl = URL(string: "mailto:asksoftlabs@gmail.com?subject=\(encodedSubject)&body=\(encodedBody)"),
+               UIApplication.shared.canOpenURL(mailUrl) {
+                UIApplication.shared.open(mailUrl)
+                return
+            }
+            
+            // Fallback to UIActivityViewController share sheet with log file attachment
             let tempDir = FileManager.default.temporaryDirectory
             let fileURL = tempDir.appendingPathComponent("ktm_diagnostic_logs.txt")
             
             do {
-                try logsText.write(to: fileURL, atomically: true, encoding: .utf8)
-                let activityVC = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+                try fullBody.write(to: fileURL, atomically: true, encoding: .utf8)
+                let activityVC = UIActivityViewController(activityItems: [fullBody, fileURL], applicationActivities: nil)
                 
-                // For iPads, support popovers
                 if let popover = activityVC.popoverPresentationController {
                     popover.sourceView = rootVC.view
                     popover.sourceRect = CGRect(x: rootVC.view.bounds.midX, y: rootVC.view.bounds.midY, width: 0, height: 0)
@@ -73,5 +87,9 @@ class KTMLogCollector: ObservableObject {
             }
         }
         return true
+    }
+    
+    func shareLogs() -> Bool {
+        return sendLog()
     }
 }

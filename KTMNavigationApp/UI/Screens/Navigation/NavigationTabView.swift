@@ -25,9 +25,9 @@ struct NavigationTabView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
-                .padding(.bottom, 16)
+                .padding(.bottom, 12)
                 
-                // Divider line
+                // Technical Separator
                 Rectangle()
                     .fill(
                         LinearGradient(
@@ -37,132 +37,248 @@ struct NavigationTabView: View {
                     )
                     .frame(height: 1)
                 
-                if viewModel.navState == .idle {
-                    // ─── IDLE STATE (Simulator) ─────────────────────
-                    ScrollView {
-                        VStack(spacing: 24) {
-                            Spacer().frame(height: 48)
+                // ─── Search & Controls Bar ────────────────────────────────────
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                                .foregroundColor(KTMColors.orange)
                             
-                            ZStack {
-                                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                    .stroke(KTMColors.orange.opacity(0.3), lineWidth: 2)
-                                    .background(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.orange.opacity(0.1)))
-                                    .frame(width: 90, height: 90)
-                                
-                                Image(systemName: "location.fill")
-                                    .font(.system(size: 44))
-                                    .foregroundColor(KTMColors.orange)
-                            }
+                            TextField("Search destination...", text: Binding(
+                                get: { viewModel.searchQuery },
+                                set: { viewModel.updateSearchQuery($0) }
+                            ))
+                            .foregroundColor(KTMColors.textPrimary)
+                            .autocapitalization(.none)
+                            .disableAutocorrection(true)
                             
-                            Text("NO ACTIVE ROUTE")
-                                .font(KTMFonts.titleLarge(size: 18))
-                                .foregroundColor(KTMColors.textPrimary)
-                                .tracking(2.0)
-                            
-                            Text("Start a simulated route to test TFT dashboard streaming.")
-                                .font(KTMFonts.bodyRegular(size: 14))
-                                .foregroundColor(KTMColors.textSecondary)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 32)
-                                .lineSpacing(4)
-                            
-                            Spacer().frame(height: 16)
-                            
-                            KTMButton(text: "RUN TFT SIMULATOR", icon: "play.fill", outlined: true) {
-                                viewModel.startSimulation()
+                            if !viewModel.searchQuery.isEmpty {
+                                Button(action: { viewModel.updateSearchQuery("") }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundColor(KTMColors.textTertiary)
+                                }
                             }
                         }
-                        .padding(.all, 24)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(KTMColors.darkGray)
+                        .clipShape(KTMCutCornerShape(cutSize: 8))
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 8)
+                                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+                        )
+                        
+                        // Pin Mode Toggle Button
+                        Button(action: {
+                            viewModel.isPickingDestinationOnMap.toggle()
+                        }) {
+                            Image(systemName: viewModel.isPickingDestinationOnMap ? "mappin.and.ellipse.circle.fill" : "mappin.and.ellipse")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundColor(viewModel.isPickingDestinationOnMap ? KTMColors.black : KTMColors.orange)
+                                .padding(10)
+                                .background(viewModel.isPickingDestinationOnMap ? KTMColors.orange : KTMColors.darkGray)
+                                .clipShape(KTMCutCornerShape(cutSize: 8))
+                                .overlay(
+                                    KTMCutCornerShape(cutSize: 8)
+                                        .stroke(KTMColors.orange, lineWidth: 1)
+                                )
+                        }
                     }
-                } else {
-                    // ─── ACTIVE NAVIGATION HUD ─────────────────────────────────
-                    ZStack {
-                        if let update = viewModel.currentUpdate {
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                    
+                    // Search Predictions Dropdown Overlay
+                    if !viewModel.searchResults.isEmpty {
+                        ScrollView {
                             VStack(spacing: 0) {
-                                Spacer()
-                                
-                                // Turn Symbol Icon Box
+                                ForEach(viewModel.searchResults, id: \.self) { result in
+                                    Button(action: {
+                                        viewModel.selectSearchResult(result)
+                                    }) {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: "mappin.circle.fill")
+                                                .foregroundColor(KTMColors.orange)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(result.title)
+                                                    .font(KTMFonts.bodyBold(size: 14))
+                                                    .foregroundColor(KTMColors.textPrimary)
+                                                Text(result.subtitle)
+                                                    .font(KTMFonts.labelSmall(size: 10))
+                                                    .foregroundColor(KTMColors.textSecondary)
+                                                    .lineLimit(1)
+                                            }
+                                            Spacer()
+                                        }
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 10)
+                                        .contentShape(Rectangle())
+                                    }
+                                    Divider().background(KTMColors.surfaceHighlight.opacity(0.3))
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 180)
+                        .background(KTMColors.darkGray)
+                        .clipShape(KTMCutCornerShape(cutSize: 8))
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 8)
+                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 1)
+                        )
+                        .padding(.horizontal, 24)
+                    }
+                }
+                
+                // ─── Main Map Content Layer ───────────────────────────────────
+                ZStack(alignment: .top) {
+                    MapKitMapView(
+                        destinationCoordinate: viewModel.selectedDestination,
+                        destinationTitle: viewModel.selectedDestinationTitle,
+                        routePolylineCoordinates: viewModel.remainingRouteCoordinates,
+                        isPickingDestination: viewModel.isPickingDestinationOnMap,
+                        onSelectCoordinate: { coord in
+                            viewModel.isPickingDestinationOnMap = false
+                            viewModel.selectMapCoordinate(coord, title: "Pinned Destination")
+                        }
+                    )
+                    .edgesIgnoringSafeArea(.all)
+                    
+                    // Tap on map notification banner when in picking mode
+                    if viewModel.isPickingDestinationOnMap {
+                        HStack(spacing: 8) {
+                            Image(systemName: "hand.tap.fill")
+                                .foregroundColor(KTMColors.black)
+                            Text("TAP ANYWHERE ON MAP TO SET DESTINATION")
+                                .font(KTMFonts.labelSmall(size: 10))
+                                .foregroundColor(KTMColors.black)
+                                .bold()
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(KTMColors.orange)
+                        .clipShape(Capsule())
+                        .padding(.top, 12)
+                    }
+                    
+                    // ─── Active Turn Navigation HUD Banner Overlay ────────────
+                    if viewModel.navState != .idle, let update = viewModel.currentUpdate {
+                        VStack(spacing: 0) {
+                            HStack(spacing: 16) {
                                 ZStack {
-                                    KTMCutCornerShape(cutSize: 16, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
                                         .fill(KTMColors.orange)
-                                        .frame(width: 130, height: 130)
+                                        .frame(width: 52, height: 52)
                                     
                                     Image(systemName: update.turnIcon.sfSymbolName)
-                                        .font(.system(size: 64, weight: .black))
+                                        .font(.system(size: 26, weight: .black))
                                         .foregroundColor(KTMColors.black)
                                 }
-                                .padding(.bottom, 24)
                                 
-                                // Distance Text
-                                Text(formatDistance(meters: update.distanceToTurnMeters))
-                                    .font(.system(size: 56, weight: .black))
-                                    .foregroundColor(KTMColors.textPrimary)
-                                    .tracking(-1)
-                                
-                                Spacer().frame(height: 12)
-                                
-                                // Instruction Text
-                                Text(update.turnInstruction.uppercased())
-                                    .font(KTMFonts.titleLarge(size: 20))
-                                    .foregroundColor(KTMColors.orange)
-                                    .multilineTextAlignment(.center)
-                                    .lineLimit(3)
-                                    .padding(.horizontal, 32)
-                                
-                                Spacer()
-                                
-                                // Technical divider line
-                                Rectangle()
-                                    .fill(KTMColors.orange)
-                                    .frame(height: 2)
-                                
-                                // Trip Info bottom panel card
-                                VStack(spacing: 16) {
-                                    HStack(spacing: 12) {
-                                        NavStatItem(iconName: "clock.fill", label: "ETA", value: "\(update.etaMinutes) MIN")
-                                        
-                                        Spacer()
-                                        Divider().background(KTMColors.surfaceHighlight).frame(height: 36)
-                                        Spacer()
-                                        
-                                        let remainingStr = formatDistance(meters: update.remainingDistanceMeters)
-                                        NavStatItem(iconName: "arrow.triangle.turn.up.right.diamond.fill", label: "LEFT", value: remainingStr)
-                                        
-                                        Spacer()
-                                        Divider().background(KTMColors.surfaceHighlight).frame(height: 36)
-                                        Spacer()
-                                        
-                                        NavStatItem(iconName: "map.fill", label: "VIA", value: preferredNavName)
-                                    }
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 16)
-                                    .background(KTMColors.darkGray)
-                                    .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                                    .overlay(
-                                        KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                            .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                                    )
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(formatDistance(meters: update.distanceToTurnMeters))
+                                        .font(KTMFonts.titleLarge(size: 20))
+                                        .foregroundColor(KTMColors.orange)
+                                        .bold()
                                     
-                                    KTMButton(text: "STOP NAVIGATION", icon: "stop.fill") {
-                                        viewModel.stopNavigation()
-                                    }
+                                    Text(update.turnInstruction.uppercased())
+                                        .font(KTMFonts.bodyBold(size: 13))
+                                        .foregroundColor(KTMColors.textPrimary)
+                                        .lineLimit(2)
                                 }
-                                .padding(.all, 24)
-                                .background(KTMColors.darkGray)
+                                Spacer()
                             }
-                        } else {
+                            .padding(14)
+                            .background(KTMColors.darkGray.opacity(0.95))
+                            .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    .stroke(KTMColors.orange, lineWidth: 1.5)
+                            )
+                            .padding(.horizontal, 16)
+                            .padding(.top, 12)
+                            
+                            Spacer()
+                            
+                            // Bottom Trip Stats Overlay Card
                             VStack(spacing: 12) {
-                                ProgressView()
-                                    .tint(KTMColors.orange)
-                                    .scaleEffect(1.5)
-                                Text("Preparing route...")
-                                    .font(KTMFonts.bodyRegular(size: 14))
-                                    .foregroundColor(KTMColors.textSecondary)
+                                HStack(spacing: 12) {
+                                    NavStatItem(iconName: "clock.fill", label: "ETA", value: "\(update.etaMinutes) MIN")
+                                    
+                                    Spacer()
+                                    Divider().background(KTMColors.surfaceHighlight).frame(height: 28)
+                                    Spacer()
+                                    
+                                    let remainingStr = formatDistance(meters: update.remainingDistanceMeters)
+                                    NavStatItem(iconName: "arrow.triangle.turn.up.right.diamond.fill", label: "LEFT", value: remainingStr)
+                                    
+                                    Spacer()
+                                    Divider().background(KTMColors.surfaceHighlight).frame(height: 28)
+                                    Spacer()
+                                    
+                                    NavStatItem(iconName: "map.fill", label: "VIA", value: preferredNavName)
+                                }
+                                
+                                KTMButton(text: "STOP NAVIGATION", icon: "stop.fill") {
+                                    viewModel.stopNavigation()
+                                }
                             }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(16)
+                            .background(KTMColors.darkGray.opacity(0.95))
+                            .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+                            )
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 16)
                         }
                     }
                 }
+            }
+            
+            // ─── DESTINATION REACHED MODAL DIALOG POPUP ─────────────────────
+            if viewModel.showArrivalDialog {
+                ZStack {
+                    Color.black.opacity(0.85)
+                        .edgesIgnoringSafeArea(.all)
+                    
+                    VStack(spacing: 16) {
+                        ZStack {
+                            Circle()
+                                .fill(KTMColors.success.opacity(0.15))
+                                .frame(width: 64, height: 64)
+                            
+                            Image(systemName: "flag.checkered.circle.fill")
+                                .foregroundColor(KTMColors.success)
+                                .font(.system(size: 36))
+                        }
+                        
+                        Text("DESTINATION REACHED!")
+                            .font(.system(size: 20, weight: .black)).italic()
+                            .foregroundColor(KTMColors.success)
+                            .tracking(1.5)
+                        
+                        Text("You have safely arrived at your destination: \(viewModel.selectedDestinationTitle ?? "Pinned Location").")
+                            .font(KTMFonts.bodyRegular(size: 14))
+                            .foregroundColor(KTMColors.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 12)
+                            .lineSpacing(4)
+                        
+                        KTMButton(text: "DISMISS & STOP", icon: "checkmark.circle.fill") {
+                            viewModel.dismissArrivalDialog()
+                        }
+                        .padding(.top, 8)
+                    }
+                    .padding(.all, 24)
+                    .background(KTMColors.darkGray)
+                    .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                    .overlay(
+                        KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                            .stroke(KTMColors.success, lineWidth: 2)
+                    )
+                    .padding(.horizontal, 24)
+                }
+                .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
             }
         }
     }
@@ -170,17 +286,17 @@ struct NavigationTabView: View {
     // Sub-component for nav stats items
     @ViewBuilder
     private func NavStatItem(iconName: String, label: String, value: String) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             Image(systemName: iconName)
                 .foregroundColor(KTMColors.orange)
-                .font(.system(size: 16))
+                .font(.system(size: 14))
             
             Text(value)
-                .font(KTMFonts.titleLarge(size: 15))
+                .font(KTMFonts.titleLarge(size: 14))
                 .foregroundColor(KTMColors.textPrimary)
             
             Text(label)
-                .font(KTMFonts.labelSmall(size: 9))
+                .font(KTMFonts.labelSmall(size: 8))
                 .foregroundColor(KTMColors.textTertiary)
         }
         .frame(maxWidth: .infinity)

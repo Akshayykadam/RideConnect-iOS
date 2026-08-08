@@ -55,7 +55,7 @@ struct MainTabView: View {
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
     
     enum Tab {
-        case dashboard, navigation, rides, telemetry, settings
+        case dashboard, navigation, rides, settings
     }
     
     var body: some View {
@@ -75,8 +75,6 @@ struct MainTabView: View {
                     NavigationTabView()
                 case .rides:
                     RidesTabView()
-                case .telemetry:
-                    TelemetryTabView()
                 case .settings:
                     SettingsTabView()
                 }
@@ -102,10 +100,6 @@ struct MainTabView: View {
                     TabButton(type: .navigation, label: "NAVIGATION", systemImage: "location.fill", showBadge: viewModel.isNavigating, badgeColor: KTMColors.orange)
                     
                     TabButton(type: .rides, label: "RIDES", systemImage: "clock.arrow.circlepath", showBadge: viewModel.isRecording, badgeColor: KTMColors.error)
-                    
-                    if isTelemetryEnabled {
-                        TabButton(type: .telemetry, label: "TELEMETRY", systemImage: "gauge.with.needle", showBadge: false, badgeColor: .clear)
-                    }
                     
                     TabButton(type: .settings, label: "SETTINGS", systemImage: "gearshape.fill", showBadge: false, badgeColor: .clear)
                 }

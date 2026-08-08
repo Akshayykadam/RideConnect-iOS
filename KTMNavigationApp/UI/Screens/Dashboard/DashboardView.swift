@@ -180,6 +180,7 @@ struct KTMDetailDialog<Content: View>: View {
 struct DashboardView: View {
     @StateObject private var viewModel = DashboardViewModel()
     @State private var showConnectionSheet = false
+    @State private var showSetupGuide = false
     @State private var activePopup: PopupType = .none
     
     @AppStorage("ftue_shown") private var ftueShown = false
@@ -235,16 +236,20 @@ struct DashboardView: View {
                     }
                     Spacer()
                     
-                    // Right: Quick Navigation Tab Switcher
-                    KTMTactileButton(action: onNavigateToNavigation) {
+                    // Right: Setup Guide Info button
+                    KTMTactileButton(action: {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                            showSetupGuide = true
+                        }
+                    }) {
                         ZStack {
                             KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(viewModel.isNavigating ? KTMColors.orange.opacity(0.5) : KTMColors.surfaceHighlight, lineWidth: 1)
+                                .stroke(KTMColors.orange.opacity(0.4), lineWidth: 1)
                                 .background(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.surfaceGradient))
-                                .frame(width: 48, height: 48)
+                                .frame(width: 44, height: 44)
                             
-                            Image(systemName: "location.fill")
-                                .foregroundColor(viewModel.isNavigating ? KTMColors.orange : KTMColors.textSecondary)
+                            Image(systemName: "info.circle")
+                                .foregroundColor(KTMColors.orange)
                                 .font(.system(size: 20, weight: .bold))
                         }
                     }
@@ -565,9 +570,18 @@ struct DashboardView: View {
                             FtueStepRow(number: "2", title: "Explore Navigation", desc: "Enter your destination and stream instructions to TFT dashboard.")
                         }
                         
-                        KTMButton(text: "START RIDE") {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                ftueShown = true
+                        VStack(spacing: 10) {
+                            KTMButton(text: "VIEW SETUP GUIDE", icon: "info.circle") {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    ftueShown = true
+                                    showSetupGuide = true
+                                }
+                            }
+                            
+                            KTMButton(text: "START RIDE", outlined: true) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    ftueShown = true
+                                }
                             }
                         }
                         .padding(.top, 12)
@@ -586,6 +600,15 @@ struct DashboardView: View {
                     .padding(.horizontal, 24)
                 }
                 .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
+            }
+            
+            // ─── Setup Guide Dialog popup ─────────────────────────────────────
+            if showSetupGuide {
+                SetupGuideDialog(initialSectionIndex: 0) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                        showSetupGuide = false
+                    }
+                }
             }
             
             // ─── Dialog Popups Rendering ─────────────────────────────────────

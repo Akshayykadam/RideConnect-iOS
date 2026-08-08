@@ -9,12 +9,19 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var currentUpdate: NavigationUpdate?
     @Published var isBluetoothConnected = false
     
-    // Address Search
+    // Address Search & Destination Selection
+    @Published var searchQuery = ""
     @Published var searchResults: [MKLocalSearchCompletion] = []
+    @Published var selectedDestination: CLLocationCoordinate2D?
+    @Published var selectedDestinationTitle: String?
+    @Published var remainingRouteCoordinates: [CLLocationCoordinate2D] = []
+    @Published var showArrivalDialog = false
+    @Published var isPickingDestinationOnMap = false
     
     private let navigationEngine = NavigationEngine.shared
     private let bleConnectionManager = BLEConnectionManager.shared
     private var searchCompleter = MKLocalSearchCompleter()
+    private var activeProvider: MapKitProvider?
     
     private var cancellables = Set<AnyCancellable>()
     
@@ -22,11 +29,23 @@ final class NavigationViewModel: NSObject, ObservableObject {
         super.init()
         navigationEngine.$navState
             .receive(on: RunLoop.main)
-            .assign(to: &$navState)
+            .sink { [weak self] state in
+                self?.navState = state
+                if state == .arrived {
+                    self?.showArrivalDialog = true
+                }
+            }
+            .store(in: &cancellables)
             
         navigationEngine.$currentUpdate
             .receive(on: RunLoop.main)
-            .assign(to: &$currentUpdate)
+            .sink { [weak self] update in
+                self?.currentUpdate = update
+                if update?.turnIcon == .end {
+                    self?.showArrivalDialog = true
+                }
+            }
+            .store(in: &cancellables)
             
         bleConnectionManager.$connectionState
             .receive(on: RunLoop.main)
@@ -34,36 +53,89 @@ final class NavigationViewModel: NSObject, ObservableObject {
             .assign(to: &$isBluetoothConnected)
             
         searchCompleter.delegate = self
-        searchCompleter.resultTypes = .address
+        searchCompleter.resultTypes = [.address, .pointOfInterest]
     }
     
     func updateSearchQuery(_ query: String) {
+        searchQuery = query
         searchCompleter.queryFragment = query
+        
+        // If query looks like a shared URL or coordinate, parse directly
+        if query.contains("http") || query.contains("geo:") || query.contains(",") {
+            Task {
+                await handleSharedUrlOrText(query)
+            }
+        }
+    }
+    
+    func handleSharedUrlOrText(_ text: String) async {
+        let result = await GoogleMapsUrlParser.parseSharedText(text)
+        switch result {
+        case .location(let location):
+            self.searchQuery = ""
+            self.searchResults = []
+            self.selectMapCoordinate(location.coordinate, title: location.title)
+        case .searchQuery(let cleanQuery):
+            self.searchCompleter.queryFragment = cleanQuery
+        case .notFound:
+            break
+        }
     }
     
     func selectSearchResult(_ completion: MKLocalSearchCompletion) {
+        searchQuery = ""
+        searchResults = []
         let searchRequest = MKLocalSearch.Request(completion: completion)
         let search = MKLocalSearch(request: searchRequest)
         
         search.start { [weak self] response, error in
             guard let self = self,
-                  let coordinate = response?.mapItems.first?.placemark.coordinate else { return }
+                  let item = response?.mapItems.first else { return }
             
-            self.startMapKitNavigation(to: coordinate)
+            let coordinate = item.placemark.coordinate
+            let title = item.name ?? completion.title
+            
+            self.selectedDestination = coordinate
+            self.selectedDestinationTitle = title
+            self.startMapKitNavigation(to: coordinate, title: title)
         }
     }
     
-    func startMapKitNavigation(to coordinate: CLLocationCoordinate2D) {
+    func selectMapCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Selected Location") {
+        self.selectedDestination = coordinate
+        self.selectedDestinationTitle = title
+        self.startMapKitNavigation(to: coordinate, title: title)
+    }
+    
+    func startMapKitNavigation(to coordinate: CLLocationCoordinate2D, title: String? = nil) {
+        self.selectedDestination = coordinate
+        self.selectedDestinationTitle = title ?? "Destination"
+        
         let provider = MapKitProvider(destination: coordinate)
+        self.activeProvider = provider
+        
+        provider.$remainingPolylineCoordinates
+            .receive(on: RunLoop.main)
+            .assign(to: &$remainingRouteCoordinates)
+            
         navigationEngine.startNavigation(provider: provider)
     }
     
     func stopNavigation() {
+        activeProvider = nil
+        remainingRouteCoordinates = []
+        selectedDestination = nil
+        selectedDestinationTitle = nil
+        showArrivalDialog = false
         navigationEngine.stopNavigation()
     }
     
+    func dismissArrivalDialog() {
+        showArrivalDialog = false
+        stopNavigation()
+    }
+    
     func startSimulation() {
-        // Trigger simulated route
         let provider = SimulatorProvider()
         navigationEngine.startNavigation(provider: provider)
     }

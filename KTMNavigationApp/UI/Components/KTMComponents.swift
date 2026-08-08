@@ -170,7 +170,6 @@ struct KTMImage {
                 Image(systemName: "poweroutlet.type.k")
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .foregroundColor(KTMColors.orange)
             }
         }
     }
@@ -218,6 +217,161 @@ struct KTMRpmGauge: View {
 }
 
 // ─── Bluetooth Custom Vector Icon ─────────────────────────────────────
+
+// ─── Haptic Generator Helper ──────────────────────────────────────────
+
+struct KTMHaptics {
+    static func light() {
+        let generator = UIImpactFeedbackGenerator(style: .light)
+        generator.impactOccurred()
+    }
+    
+    static func medium() {
+        let generator = UIImpactFeedbackGenerator(style: .medium)
+        generator.impactOccurred()
+    }
+    
+    static func heavy() {
+        let generator = UIImpactFeedbackGenerator(style: .heavy)
+        generator.impactOccurred()
+    }
+    
+    static func success() {
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.success)
+    }
+    
+    static func warning() {
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.warning)
+    }
+    
+    static func error() {
+        let generator = UINotificationFeedbackGenerator()
+        generator.notificationOccurred(.error)
+    }
+}
+
+// ─── Status Badge Component ──────────────────────────────────────────
+
+struct KTMStatusBadge: View {
+    let title: String
+    let color: Color
+    var pulse: Bool = false
+    
+    @State private var isPulsing = false
+    
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
+                .scaleEffect(pulse && isPulsing ? 1.3 : 1.0)
+                .opacity(pulse && isPulsing ? 0.7 : 1.0)
+            
+            Text(title.uppercased())
+                .font(KTMFonts.labelSmall(size: 9))
+                .foregroundColor(KTMColors.black)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(color)
+        .clipShape(Capsule())
+        .onAppear {
+            if pulse {
+                withAnimation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true)) {
+                    isPulsing = true
+                }
+            }
+        }
+    }
+}
+
+// ─── Empty State View Component ───────────────────────────────────────
+
+struct KTMEmptyStateView: View {
+    let iconName: String
+    let title: String
+    let description: String
+    var actionTitle: String? = nil
+    var action: (() -> Void)? = nil
+    
+    var body: some View {
+        VStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .fill(KTMColors.darkGray)
+                    .frame(width: 80, height: 80)
+                
+                Image(systemName: iconName)
+                    .font(.system(size: 32, weight: .semibold))
+                    .foregroundColor(KTMColors.orange)
+            }
+            
+            VStack(spacing: 6) {
+                Text(title)
+                    .font(KTMFonts.titleLarge(size: 18))
+                    .foregroundColor(KTMColors.textPrimary)
+                
+                Text(description)
+                    .font(KTMFonts.bodyRegular(size: 14))
+                    .foregroundColor(KTMColors.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
+            }
+            
+            if let actionTitle = actionTitle, let action = action {
+                KTMButton(text: actionTitle, outlined: true) {
+                    KTMHaptics.medium()
+                    action()
+                }
+                .frame(maxWidth: 220)
+                .padding(.top, 8)
+            }
+        }
+        .padding(.vertical, 40)
+    }
+}
+
+// ─── Top Notification Banner Alert ───────────────────────────────────
+
+struct KTMBannerAlert: View {
+    let message: String
+    let iconName: String
+    let color: Color
+    let onDismiss: () -> Void
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: iconName)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(color)
+            
+            Text(message)
+                .font(KTMFonts.bodyMedium(size: 13))
+                .foregroundColor(KTMColors.textPrimary)
+                .lineLimit(2)
+            
+            Spacer()
+            
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(KTMColors.textTertiary)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(KTMColors.darkGray)
+        .clipShape(KTMCutCornerShape(cutSize: 10))
+        .overlay(
+            KTMCutCornerShape(cutSize: 10)
+                .stroke(color.opacity(0.6), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.4), radius: 8, x: 0, y: 4)
+        .padding(.horizontal, 16)
+    }
+}
 
 struct KTMBluetoothIcon: View {
     var body: some View {

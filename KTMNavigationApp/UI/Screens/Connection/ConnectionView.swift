@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConnectionView: View {
     @StateObject private var viewModel = ConnectionViewModel()
+    @State private var showSetupGuide = false
     @Environment(\.presentationMode) var presentationMode
     
     var body: some View {
@@ -12,30 +13,50 @@ struct ConnectionView: View {
                 VStack(spacing: 20) {
                     
                     // ─── Header & Diagnostics Info ───────────────────────────────
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("BLE CONNECTIVITY")
-                            .font(KTMFonts.titleLarge(size: 24))
-                            .foregroundColor(KTMColors.textPrimary)
+                    HStack {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("BLE CONNECTIVITY")
+                                .font(KTMFonts.titleLarge(size: 24))
+                                .foregroundColor(KTMColors.textPrimary)
+                            
+                            Text("Connect your iPhone with the KTM TFT dashboard.")
+                                .font(KTMFonts.bodyRegular(size: 14))
+                                .foregroundColor(KTMColors.textSecondary)
+                        }
                         
-                        Text("Connect your iPhone with the KTM TFT dashboard.")
-                            .font(KTMFonts.bodyRegular(size: 14))
-                            .foregroundColor(KTMColors.textSecondary)
+                        Spacer()
                         
-                        if viewModel.connectionState.isConnected {
-                            HStack(spacing: 16) {
-                                Text("Tx: \(viewModel.totalBytesWritten) bytes")
-                                    .font(KTMFonts.labelSmall(size: 10))
-                                    .foregroundColor(KTMColors.textTertiary)
-                                Text("Rx: \(viewModel.totalBytesRead) bytes")
-                                    .font(KTMFonts.labelSmall(size: 10))
-                                    .foregroundColor(KTMColors.textTertiary)
+                        KTMTactileButton(action: {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                showSetupGuide = true
                             }
-                            .padding(.top, 4)
+                        }) {
+                            ZStack {
+                                KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    .stroke(KTMColors.orange.opacity(0.4), lineWidth: 1)
+                                    .background(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.surfaceGradient))
+                                    .frame(width: 40, height: 40)
+                                
+                                Image(systemName: "info.circle")
+                                    .foregroundColor(KTMColors.orange)
+                                    .font(.system(size: 18, weight: .bold))
+                            }
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal)
                     .padding(.top, 16)
+                    
+                    if viewModel.connectionState.isConnected {
+                        HStack(spacing: 16) {
+                            Text("Tx: \(viewModel.totalBytesWritten) bytes")
+                                .font(KTMFonts.labelSmall(size: 10))
+                                .foregroundColor(KTMColors.textTertiary)
+                            Text("Rx: \(viewModel.totalBytesRead) bytes")
+                                .font(KTMFonts.labelSmall(size: 10))
+                                .foregroundColor(KTMColors.textTertiary)
+                        }
+                        .padding(.horizontal)
+                    }
                     
                     // ─── Connection Control Button ───────────────────────────────
                     if viewModel.connectionState.isConnected {
@@ -97,15 +118,16 @@ struct ConnectionView: View {
                         ScrollView {
                             LazyVStack(spacing: 12) {
                                 if viewModel.discoveredDevices.isEmpty {
-                                    VStack(spacing: 12) {
-                                        Image(systemName: "dot.radiowaves.left.and.right")
-                                            .font(.system(size: 40))
-                                            .foregroundColor(KTMColors.surfaceHighlight)
-                                        Text(viewModel.isScanning ? "Scanning for KTM screens..." : "No scan active")
-                                            .font(KTMFonts.bodyRegular(size: 14))
-                                            .foregroundColor(KTMColors.textSecondary)
-                                    }
-                                    .padding(.top, 48)
+                                    KTMEmptyStateView(
+                                        iconName: "dot.radiowaves.left.and.right",
+                                        title: viewModel.isScanning ? "Scanning for KTM screens..." : "No scan active",
+                                        description: viewModel.isScanning ? "Bring your iPhone close to your KTM TFT dashboard with Bluetooth turned on." : "Tap the start scanning button above to search for nearby motorcycle screens.",
+                                        actionTitle: viewModel.isScanning ? nil : "START SCANNING",
+                                        action: viewModel.isScanning ? nil : {
+                                            viewModel.startScanning()
+                                        }
+                                    )
+                                    .padding(.top, 20)
                                 } else {
                                     ForEach(viewModel.discoveredDevices) { device in
                                         KTMCard {
@@ -158,6 +180,17 @@ struct ConnectionView: View {
                 viewModel.stopScanning()
                 presentationMode.wrappedValue.dismiss()
             }.foregroundColor(KTMColors.orange))
+            .overlay(
+                Group {
+                    if showSetupGuide {
+                        SetupGuideDialog(initialSectionIndex: 1) {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                showSetupGuide = false
+                            }
+                        }
+                    }
+                }
+            )
         }
     }
 }

@@ -149,26 +149,17 @@ struct RidesTabView: View {
                             }
                             
                             if filteredRides.isEmpty {
-                                VStack(spacing: 16) {
-                                    Spacer().frame(height: 48)
-                                    
-                                    ZStack {
-                                        KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                            .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                                            .background(KTMColors.darkGray)
-                                            .frame(width: 80, height: 80)
-                                        
-                                        Image(systemName: "helmet")
-                                            .foregroundColor(KTMColors.orange.opacity(0.5))
-                                            .font(.system(size: 36))
+                                KTMEmptyStateView(
+                                    iconName: selectedSubTab == 0 ? "helmet" : "square.and.arrow.down",
+                                    title: selectedSubTab == 0 ? "NO RIDES RECORDED YET" : "NO IMPORTED GPX ROUTES",
+                                    description: selectedSubTab == 0 ? "Start a ride from the dashboard or tap record to log your GPS telemetry, speed, and route." : "Import GPX route files to view trackpoints, elevation profiles, and stream navigation to your KTM TFT screen.",
+                                    actionTitle: selectedSubTab == 0 ? nil : "IMPORT GPX FILE",
+                                    action: selectedSubTab == 0 ? nil : {
+                                        showFileImporter = true
                                     }
-                                    
-                                    Text(selectedSubTab == 0 ? "NO RIDES YET" : "NO IMPORTED ROUTES")
-                                        .font(KTMFonts.titleMedium(size: 16))
-                                        .foregroundColor(KTMColors.textTertiary)
-                                        .tracking(1.0)
-                                }
+                                )
                                 .padding(.horizontal, 24)
+                                .padding(.top, 20)
                             } else {
                                 LazyVStack(spacing: 12) {
                                     ForEach(filteredRides) { ride in

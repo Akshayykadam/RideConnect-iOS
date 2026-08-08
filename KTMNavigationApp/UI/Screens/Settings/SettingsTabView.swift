@@ -12,6 +12,7 @@ struct SettingsTabView: View {
     @State private var showProviderDialog = false
     @State private var showResetAlert = false
     @State private var showFaqDialog = false
+    @State private var showSetupGuide = false
     @State private var notificationsEnabled = false
     
     @State private var checkingForUpdates = false
@@ -87,6 +88,12 @@ struct SettingsTabView: View {
                         // Vehicle Telemetry toggle hidden for now while telemetry remains in experimental phase
                         // ─── About Section ────────────────────────────────────────
                         SettingsSection(title: "ABOUT") {
+                            SettingsItemRow(iconName: "info.circle", title: "iOS Setup Guide", subtitle: "4-step minimal iOS setup walkthrough") {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    showSetupGuide = true
+                                }
+                            }
+                            
                             SettingsItemRow(iconName: "questionmark.circle", title: "Help & Support", subtitle: "FAQ and troubleshooting details") {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showFaqDialog = true
@@ -101,8 +108,8 @@ struct SettingsTabView: View {
                             }
                             
                             VStack(spacing: 12) {
-                                KTMButton(text: "SHARE DIAGNOSTIC LOGS", icon: "square.and.arrow.up") {
-                                    _ = logCollector.shareLogs()
+                                KTMButton(text: "SEND LOG", icon: "envelope.fill") {
+                                    _ = logCollector.sendLog()
                                 }
                                 
                                 KTMButton(text: "CLEAR LOGS", icon: "trash", outlined: true) {
@@ -113,13 +120,18 @@ struct SettingsTabView: View {
                                 KTMButton(text: "CLEAR PERSISTED BLE KEYS", icon: "key", outlined: true) {
                                     showResetAlert = true
                                 }
+                                
+                                Text("Support: asksoftlabs@gmail.com")
+                                    .font(KTMFonts.bodyRegular(size: 11))
+                                    .foregroundColor(KTMColors.textTertiary)
+                                    .padding(.top, 4)
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
                         }
                         
                         // Footer
-                        VStack(alignment: .center, spacing: 8) {
+                        VStack(alignment: .center, spacing: 6) {
                             KTMImage.appLogo()
                                 .frame(height: 36)
                                 .opacity(0.6)
@@ -127,6 +139,9 @@ struct SettingsTabView: View {
                             Text("Developed by Akshay Kadam")
                                 .font(KTMFonts.bodyRegular(size: 12))
                                 .foregroundColor(KTMColors.textTertiary)
+                            Text("Contact: asksoftlabs@gmail.com")
+                                .font(KTMFonts.labelSmall(size: 11))
+                                .foregroundColor(KTMColors.textTertiary.opacity(0.8))
                             Text("v1.0.0 (Native iOS)")
                                 .font(KTMFonts.labelSmall(size: 10))
                                 .foregroundColor(KTMColors.textTertiary.opacity(0.6))
@@ -263,16 +278,18 @@ struct SettingsTabView: View {
                                 }
                             }
                         }
-                        .padding(.all, 24)
-                        .background(KTMColors.darkGray)
-                        .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 2)
-                        )
                         .padding(.horizontal, 24)
                     }
                     .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
+                }
+                
+                // ─── Setup Guide Dialog popup ───────────────────────────────────
+                if showSetupGuide {
+                    SetupGuideDialog(initialSectionIndex: 0) {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                            showSetupGuide = false
+                        }
+                    }
                 }
                 
                 // ─── Loading Overlay ─────────────────────────────────────────────

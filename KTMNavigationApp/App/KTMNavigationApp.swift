@@ -40,5 +40,22 @@ struct ContentView: View {
             }
         }
         .background(KTMColors.black)
+        .onOpenURL { url in
+            let _ = url.startAccessingSecurityScopedResource()
+            defer { url.stopAccessingSecurityScopedResource() }
+            
+            let urlString = url.absoluteString
+            if urlString.contains("http") || urlString.contains("geo:") {
+                Task { @MainActor in
+                    let navViewModel = NavigationViewModel()
+                    await navViewModel.handleSharedUrlOrText(urlString)
+                }
+            } else if let data = try? Data(contentsOf: url) {
+                Task { @MainActor in
+                    let ridesViewModel = RidesViewModel()
+                    await ridesViewModel.importGpx(data: data, filename: url.lastPathComponent)
+                }
+            }
+        }
     }
 }

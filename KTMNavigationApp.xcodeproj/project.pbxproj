@@ -60,12 +60,12 @@
 		B1F0021E2A2EAE2F0000002C /* RideMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0021D2A2EAE2F0000002C /* RideMapView.swift */; };
 		B1F002202A2EAE2F0000002D /* SegmentLeaderboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0021F2A2EAE2F0000002D /* SegmentLeaderboardViewModel.swift */; };
 		B1F002222A2EAE2F0000002E /* SegmentLeaderboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002212A2EAE2F0000002E /* SegmentLeaderboardView.swift */; };
-		B1F002242A2EAE2F0000002F /* TelemetryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002232A2EAE2F0000002F /* TelemetryViewModel.swift */; };
-		B1F002262A2EAE2F00000030 /* TelemetryTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002252A2EAE2F00000030 /* TelemetryTabView.swift */; };
 		B1F002282A2EAE2F00000031 /* SettingsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002272A2EAE2F00000031 /* SettingsTabView.swift */; };
 		B1F0022A2A2EAE2F00000032 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002292A2EAE2F00000032 /* Models.swift */; };
+		B1F0029A2A2EAE2F00000099 /* SetupGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002992A2EAE2F00000099 /* SetupGuideView.swift */; };
+		B1F0029B2A2EAE2F0000009A /* MapKitMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */; };
+		B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */; };
 		B1F0022C2A2EAE2F00000033 /* PersistenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0022B2A2EAE2F00000033 /* PersistenceController.swift */; };
-		B1F0022E2A2EAE2F00000034 /* TelemetryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0022D2A2EAE2F00000034 /* TelemetryManager.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -123,12 +123,12 @@
 		F1F0021D2A2EAE2F0000002C /* RideMapView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RideMapView.swift; sourceTree = "<group>"; };
 		F1F0021F2A2EAE2F0000002D /* SegmentLeaderboardViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SegmentLeaderboardViewModel.swift; sourceTree = "<group>"; };
 		F1F002212A2EAE2F0000002E /* SegmentLeaderboardView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SegmentLeaderboardView.swift; sourceTree = "<group>"; };
-		F1F002232A2EAE2F0000002F /* TelemetryViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TelemetryViewModel.swift; sourceTree = "<group>"; };
-		F1F002252A2EAE2F00000030 /* TelemetryTabView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TelemetryTabView.swift; sourceTree = "<group>"; };
 		F1F002272A2EAE2F00000031 /* SettingsTabView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SettingsTabView.swift; sourceTree = "<group>"; };
 		F1F002292A2EAE2F00000032 /* Models.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		F1F002992A2EAE2F00000099 /* SetupGuideView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Guide/SetupGuideView.swift; sourceTree = "<group>"; };
+		F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MapKitMapView.swift; sourceTree = "<group>"; };
+		F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GoogleMapsUrlParser.swift; sourceTree = "<group>"; };
 		F1F0022B2A2EAE2F00000033 /* PersistenceController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PersistenceController.swift; sourceTree = "<group>"; };
-		F1F0022D2A2EAE2F00000034 /* TelemetryManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TelemetryManager.swift; sourceTree = "<group>"; };
 		F1F0022F2A2EAE2F00000035 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -219,7 +219,6 @@
 				F1F001112A2EAE2F00000000 /* Navigation */,
 				F1F001C22A2EAE2F00000001 /* Ride */,
 				F1F001C22A2EAE2F00000002 /* Data */,
-				F1F001C22A2EAE2F00000003 /* Telemetry */,
 				F1F001C22A2EAE2F00000004 /* Sensor */,
 				F1F001C22A2EAE2F00000005 /* Weather */,
 				F1F001C22A2EAE2F00000006 /* Services */,
@@ -296,6 +295,7 @@
 			children = (
 				F1F001F32A2EAE2F00000017 /* GPXParser.swift */,
 				F1F001F52A2EAE2F00000018 /* LocationResolver.swift */,
+				F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -398,6 +398,7 @@
 				F1F002032A2EAE2F0000001F /* SplashView.swift */,
 				F1F002052A2EAE2F00000020 /* OnboardingView.swift */,
 				F1F002072A2EAE2F00000021 /* MainTabView.swift */,
+				F1F002992A2EAE2F00000099 /* SetupGuideView.swift */,
 				F1F001ED2A2EAE2F000000F0 /* Dashboard */,
 				F1F001ED2A2EAE2F000000F1 /* Connection */,
 				F1F001ED2A2EAE2F000000F2 /* Navigation */,
@@ -431,6 +432,7 @@
 			children = (
 				F1F002112A2EAE2F00000026 /* NavigationViewModel.swift */,
 				F1F002132A2EAE2F00000027 /* NavigationTabView.swift */,
+				F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */,
 			);
 			path = Navigation;
 			sourceTree = "<group>";
@@ -445,15 +447,6 @@
 				F1F001ED2A2EAE2F000000FC /* Segment */,
 			);
 			path = Rides;
-			sourceTree = "<group>";
-		};
-		F1F001ED2A2EAE2F000000F4 /* Telemetry */ = {
-			isa = PBXGroup;
-			children = (
-				F1F002232A2EAE2F0000002F /* TelemetryViewModel.swift */,
-				F1F002252A2EAE2F00000030 /* TelemetryTabView.swift */,
-			);
-			path = Telemetry;
 			sourceTree = "<group>";
 		};
 		F1F001ED2A2EAE2F000000F9 /* Settings */ = {
@@ -610,12 +603,12 @@
 				B1F0021E2A2EAE2F0000002C /* RideMapView.swift in Sources */,
 				B1F002202A2EAE2F0000002D /* SegmentLeaderboardViewModel.swift in Sources */,
 				B1F002222A2EAE2F0000002E /* SegmentLeaderboardView.swift in Sources */,
-				B1F002242A2EAE2F0000002F /* TelemetryViewModel.swift in Sources */,
-				B1F002262A2EAE2F00000030 /* TelemetryTabView.swift in Sources */,
 				B1F002282A2EAE2F00000031 /* SettingsTabView.swift in Sources */,
+				B1F0029A2A2EAE2F00000099 /* SetupGuideView.swift in Sources */,
+				B1F0029B2A2EAE2F0000009A /* MapKitMapView.swift in Sources */,
+				B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */,
 				B1F0022A2A2EAE2F00000032 /* Models.swift in Sources */,
 				B1F0022C2A2EAE2F00000033 /* PersistenceController.swift in Sources */,
-				B1F0022E2A2EAE2F00000034 /* TelemetryManager.swift in Sources */,
 				7B7309A2A91DBF96EB27A8F1 /* KTMLogCollector.swift in Sources */,
 				AB8DE05EE69D24003A7C0143 /* ProfileChartView.swift in Sources */,
 			);

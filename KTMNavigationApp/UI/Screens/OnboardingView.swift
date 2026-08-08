@@ -1,6 +1,6 @@
 import SwiftUI
 
-// ─── Slide 0: Welcome Slide Particles ─────────────────────────────────
+// ─── Slide 0: Welcome Speed Line Particles ─────────────────────────────
 
 struct WelcomeSpeedParticles: View {
     struct Particle: Identifiable {
@@ -74,7 +74,7 @@ struct WelcomeSpeedParticles: View {
     }
 }
 
-// ─── Slide 1 & 2: Radar Underlay Background ───────────────────────────
+// ─── Radar Underlay Background ─────────────────────────────────────────
 
 struct HudRadarUnderlay: View {
     var body: some View {
@@ -99,28 +99,11 @@ struct HudRadarUnderlay: View {
             crosshair.move(to: CGPoint(x: cx, y: cy - maxRadius))
             crosshair.addLine(to: CGPoint(x: cx, y: cy + maxRadius))
             context.stroke(crosshair, with: .color(KTMColors.orange.opacity(0.05)), lineWidth: 1)
-            
-            let tickCount = 8
-            for i in 0..<tickCount {
-                let angle = CGFloat(i) * (2 * .pi / CGFloat(tickCount))
-                let startR = maxRadius * 0.9
-                let endR = maxRadius * 0.95
-                
-                let startX = cx + startR * cos(angle)
-                let startY = cy + startR * sin(angle)
-                let endX = cx + endR * cos(angle)
-                let endY = cy + endR * sin(angle)
-                
-                var tick = Path()
-                tick.move(to: CGPoint(x: startX, y: startY))
-                tick.addLine(to: CGPoint(x: endX, y: endY))
-                context.stroke(tick, with: .color(KTMColors.orange.opacity(0.08)), lineWidth: 1.5)
-            }
         }
     }
 }
 
-// ─── Slide 1: Bluetooth Orbital Icon ─────────────────────────────────
+// ─── Bluetooth Orbital Icon ───────────────────────────────────────────
 
 struct BluetoothOrbitalIcon: View {
     @State private var angle1: Double = 0
@@ -134,7 +117,7 @@ struct BluetoothOrbitalIcon: View {
             let cy = h / 2
             let baseRadius = w * 0.22
             
-            context.fill(Path(ellipseIn: CGRect(x: cx - baseRadius * 1.5, y: cy - baseRadius * 1.5, width: baseRadius * 3, height: baseRadius * 3)), with: .radialGradient(Gradient(colors: [KTMColors.orange.opacity(0.15), .clear]), center: CGPoint(x: cx, y: cy), startRadius: 0, endRadius: baseRadius * 1.5))
+            context.fill(Path(ellipseIn: CGRect(x: cx - baseRadius * 1.5, y: cy - baseRadius * 1.5, width: baseRadius * 3, height: baseRadius * 3)), with: .radialGradient(Gradient(colors: [KTMColors.orange.opacity(0.18), .clear]), center: CGPoint(x: cx, y: cy), startRadius: 0, endRadius: baseRadius * 1.5))
             
             var hexPath = Path()
             hexPath.move(to: CGPoint(x: cx, y: cy - baseRadius))
@@ -165,7 +148,6 @@ struct BluetoothOrbitalIcon: View {
             
             let r1 = baseRadius * 1.4
             let r2 = baseRadius * 1.8
-            let r3 = baseRadius * 2.2
             
             context.stroke(Path(ellipseIn: CGRect(x: cx - r1, y: cy - r1, width: r1 * 2, height: r1 * 2)), with: .color(KTMColors.orange.opacity(0.18)), lineWidth: 1)
             
@@ -173,24 +155,10 @@ struct BluetoothOrbitalIcon: View {
             let dot1X = cx + r1 * cos(rad1)
             let dot1Y = cy + r1 * sin(rad1)
             context.fill(Path(ellipseIn: CGRect(x: dot1X - 5, y: dot1Y - 5, width: 10, height: 10)), with: .color(KTMColors.orange))
-            context.stroke(Path(ellipseIn: CGRect(x: dot1X - 9, y: dot1Y - 9, width: 18, height: 18)), with: .color(KTMColors.orange.opacity(0.3)), lineWidth: 2)
             
             var dashedOrbit2 = Path()
             dashedOrbit2.addEllipse(in: CGRect(x: cx - r2, y: cy - r2, width: r2 * 2, height: r2 * 2))
             context.stroke(dashedOrbit2, with: .color(KTMColors.orange.opacity(0.12)), style: StrokeStyle(lineWidth: 1, dash: [12, 15]))
-            
-            let rad2 = angle2 * .pi / 180
-            let dot2X = cx + r2 * cos(rad2)
-            let dot2Y = cy + r2 * sin(rad2)
-            context.fill(Path(ellipseIn: CGRect(x: dot2X - 4, y: dot2Y - 4, width: 8, height: 8)), with: .color(KTMColors.orangeLight))
-            
-            var arc1 = Path()
-            arc1.addArc(center: CGPoint(x: cx, y: cy), radius: r3, startAngle: .degrees(angle1), endAngle: .degrees(angle1 + 100), clockwise: false)
-            context.stroke(arc1, with: .color(KTMColors.orangeSubtle.opacity(0.15)), style: StrokeStyle(lineWidth: 1.5, dash: [6, 12]))
-            
-            var arc2 = Path()
-            arc2.addArc(center: CGPoint(x: cx, y: cy), radius: r3, startAngle: .degrees(angle2), endAngle: .degrees(angle2 + 60), clockwise: false)
-            context.stroke(arc2, with: .color(KTMColors.orangeSubtle.opacity(0.15)), style: StrokeStyle(lineWidth: 1.5))
         }
         .onAppear {
             withAnimation(.linear(duration: 2.5).repeatForever(autoreverses: false)) {
@@ -203,7 +171,7 @@ struct BluetoothOrbitalIcon: View {
     }
 }
 
-// ─── Slide 2: Smart Navigation Icon ─────────────────────────────────
+// ─── Smart Navigation Animated Icon ─────────────────────────────────
 
 struct SmartNavigationIcon: View {
     @State private var progress: CGFloat = 0
@@ -243,12 +211,10 @@ struct SmartNavigationIcon: View {
             for i in 1..<nodes.count {
                 routePath.addLine(to: nodes[i])
             }
-            context.stroke(routePath, with: .color(KTMColors.orange.opacity(0.18)), style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
             context.stroke(routePath, with: .color(KTMColors.orange.opacity(0.20)), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             
             let lastNode = nodes.last!
             context.fill(Path(ellipseIn: CGRect(x: lastNode.x - 6, y: lastNode.y - 6, width: 12, height: 12)), with: .color(KTMColors.orange))
-            context.stroke(Path(ellipseIn: CGRect(x: lastNode.x - 12, y: lastNode.y - 12, width: 24, height: 24)), with: .color(KTMColors.orange.opacity(0.25)), lineWidth: 2)
             
             let totalSegments = nodes.count - 1
             let segmentProgress = progress * CGFloat(totalSegments)
@@ -272,25 +238,6 @@ struct SmartNavigationIcon: View {
             }
             completedPath.addLine(to: currentPos)
             context.stroke(completedPath, with: .color(KTMColors.orange), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-            
-            let dx = pEnd.x - pStart.x
-            let dy = pEnd.y - pStart.y
-            let angleRad = atan2(dy, dx)
-            
-            let chevronSize: CGFloat = 9
-            var chevronPath = Path()
-            chevronPath.move(to: CGPoint(x: chevronSize * 1.3, y: 0))
-            chevronPath.addLine(to: CGPoint(x: -chevronSize * 0.8, y: -chevronSize * 0.8))
-            chevronPath.addLine(to: CGPoint(x: -chevronSize * 0.3, y: 0))
-            chevronPath.addLine(to: CGPoint(x: -chevronSize * 0.8, y: chevronSize * 0.8))
-            chevronPath.closeSubpath()
-            
-            var transform = CGAffineTransform.identity
-            transform = transform.translatedBy(x: currentPos.x, y: currentPos.y)
-            transform = transform.rotated(by: angleRad)
-            
-            let transformedChevron = chevronPath.applying(transform)
-            context.fill(transformedChevron, with: .color(KTMColors.orange))
         }
         .onAppear {
             withAnimation(.linear(duration: 4.0).repeatForever(autoreverses: false)) {
@@ -300,19 +247,21 @@ struct SmartNavigationIcon: View {
     }
 }
 
-// ─── OnboardingView Main Screen ──────────────────────────────────────
+// ─── Main Onboarding Screen ──────────────────────────────────────────
 
 struct OnboardingView: View {
     let onComplete: () -> Void
     
     @State private var currentPage = 0
+    @State private var showSetupGuide = false
+    @State private var isAnimatingIn = false
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
     
     var body: some View {
         ZStack {
             KTMColors.black.edgesIgnoringSafeArea(.all)
             
-            // Background overlays based on slide
+            // Dynamic Background Layers
             if currentPage == 0 {
                 WelcomeSpeedParticles()
                     .edgesIgnoringSafeArea(.all)
@@ -322,72 +271,117 @@ struct OnboardingView: View {
             }
             
             VStack(spacing: 0) {
-                // Header (Skip button on slides 0, 1, 2)
+                // Header (Top Controls)
                 HStack {
-                    Spacer()
-                    if currentPage < 3 {
-                        Button("Skip") {
-                            onComplete()
+                    Button(action: {
+                        KTMHaptics.light()
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                            showSetupGuide = true
                         }
-                        .font(KTMFonts.bodyBold(size: 14))
-                        .foregroundColor(KTMColors.textSecondary)
-                        .padding()
-                    } else {
-                        Spacer().frame(height: 52)
+                    }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "info.circle.fill")
+                                .font(.system(size: 14, weight: .bold))
+                            Text("iOS Setup Guide")
+                                .font(KTMFonts.bodyBold(size: 13))
+                        }
+                        .foregroundColor(KTMColors.orange)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(KTMColors.darkGray.opacity(0.8))
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(KTMColors.orange.opacity(0.4), lineWidth: 1))
+                    }
+                    .padding(.leading, 20)
+                    .padding(.top, 12)
+                    
+                    Spacer()
+                    
+                    if currentPage < 3 {
+                        Button(action: {
+                            KTMHaptics.light()
+                            onComplete()
+                        }) {
+                            Text("SKIP")
+                                .font(KTMFonts.labelSmall(size: 11))
+                                .foregroundColor(KTMColors.textSecondary)
+                                .tracking(1.5)
+                                .padding(.trailing, 20)
+                                .padding(.top, 12)
+                        }
                     }
                 }
                 
-                // Pager Area
+                // Pager Content
                 TabView(selection: $currentPage) {
-                    // Slide 0: Welcome Slide
+                    // Slide 0: Hero Welcome
                     VStack(spacing: 0) {
                         Spacer()
                         
-                        // Logo
-                        VStack(spacing: 12) {
-                            KTMImage.appLogo()
-                                .frame(height: 120)
+                        // Hero Logo & Badge
+                        VStack(spacing: 16) {
+                            ZStack {
+                                Circle()
+                                    .fill(KTMColors.orange.opacity(0.12))
+                                    .frame(width: 140, height: 140)
+                                    .blur(radius: 20)
+                                
+                                KTMImage.appLogo()
+                                    .frame(height: 120)
+                            }
+                            .scaleEffect(isAnimatingIn ? 1.0 : 0.88)
+                            .opacity(isAnimatingIn ? 1.0 : 0.0)
                             
-                            Text("/ FOR KTM")
-                                .font(KTMFonts.titleMedium(size: 16)).italic()
-                                .foregroundColor(KTMColors.textSecondary)
-                                .tracking(1.0)
+                            VStack(spacing: 6) {
+                                Text("READY TO RACE")
+                                    .font(KTMFonts.labelSmall(size: 11))
+                                    .foregroundColor(KTMColors.orange)
+                                    .tracking(2.5)
+                                    .bold()
+                                
+                                Text("KTM CONNECTIVITY")
+                                    .font(KTMFonts.titleLarge(size: 26)).italic()
+                                    .foregroundColor(KTMColors.textPrimary)
+                                    .tracking(1.0)
+                            }
+                            .offset(y: isAnimatingIn ? 0 : 15)
+                            .opacity(isAnimatingIn ? 1.0 : 0.0)
                         }
                         
                         Spacer()
                         
-                        // Features List
+                        // Feature Highlights Grid
                         VStack(spacing: 12) {
-                            WelcomeFeatureRow(icon: "bluetooth", title: "CONNECT.", subtitle: "Pair your bike seamlessly.")
-                            WelcomeFeatureRow(icon: "mappin.and.ellipse", title: "NAVIGATE.", subtitle: "Find your way with confidence.")
-                            WelcomeFeatureRow(icon: "gauge.with.needle", title: "RIDE.", subtitle: "Track, analyze and elevate every ride.")
+                            WelcomeFeatureRow(icon: "bluetooth", title: "BLE TFT LINK", subtitle: "Pairs seamlessly with KTM motorcycle dashboard.")
+                            WelcomeFeatureRow(icon: "location.fill", title: "SMART NAVIGATION", subtitle: "Streams turn icons, distance, & ETA directly to screen.")
+                            WelcomeFeatureRow(icon: "map.fill", title: "GPX ROUTE TRACKER", subtitle: "Import offline GPX routes & record your rides.")
                         }
                         .padding(.horizontal, 24)
+                        .offset(y: isAnimatingIn ? 0 : 25)
+                        .opacity(isAnimatingIn ? 1.0 : 0.0)
                         
                         Spacer()
                     }
                     .tag(0)
                     
-                    // Slide 1: Connection Slide
+                    // Slide 1: Connection
                     VStack(spacing: 32) {
                         Spacer()
                         
                         BluetoothOrbitalIcon()
-                            .frame(width: 280, height: 280)
+                            .frame(width: 260, height: 260)
                         
-                        VStack(spacing: 12) {
+                        VStack(spacing: 10) {
                             HStack(spacing: 8) {
-                                Text("SEAMLESS")
+                                Text("BLE")
                                     .font(KTMFonts.titleLarge(size: 26)).italic()
                                     .foregroundColor(KTMColors.textPrimary)
-                                    .tracking(-0.2)
-                                Text("CONNECTION")
+                                Text("CONNECTIVITY")
                                     .font(KTMFonts.titleLarge(size: 26)).italic()
                                     .foregroundColor(KTMColors.orange)
-                                    .tracking(-0.2)
                             }
                             
-                            Text("Connect your KTM Dashboard instantly via Bluetooth and stay in sync on every ride.")
+                            Text("Connect your iPhone with the KTM TFT screen via Bluetooth Low Energy for real-time navigation updates while riding.")
                                 .font(KTMFonts.bodyRegular(size: 14))
                                 .foregroundColor(KTMColors.textSecondary)
                                 .multilineTextAlignment(.center)
@@ -399,29 +393,26 @@ struct OnboardingView: View {
                     }
                     .tag(1)
                     
-                    // Slide 2: Navigation Slide
+                    // Slide 2: Navigation
                     VStack(spacing: 32) {
                         Spacer()
                         
                         SmartNavigationIcon()
-                            .frame(width: 250, height: 250)
-                            .rotation3DEffect(.degrees(35), axis: (x: 1, y: 0, z: 0))
-                            .rotation3DEffect(.degrees(-22), axis: (x: 0, y: 0, z: 1))
-                            .padding(.bottom, 24)
+                            .frame(width: 240, height: 240)
+                            .rotation3DEffect(.degrees(30), axis: (x: 1, y: 0, z: 0))
+                            .rotation3DEffect(.degrees(-20), axis: (x: 0, y: 0, z: 1))
                         
-                        VStack(spacing: 12) {
+                        VStack(spacing: 10) {
                             HStack(spacing: 8) {
                                 Text("SMART")
                                     .font(KTMFonts.titleLarge(size: 26)).italic()
                                     .foregroundColor(KTMColors.textPrimary)
-                                    .tracking(-0.2)
                                 Text("NAVIGATION")
                                     .font(KTMFonts.titleLarge(size: 26)).italic()
                                     .foregroundColor(KTMColors.orange)
-                                    .tracking(-0.2)
                             }
                             
-                            Text("Get turn-by-turn directions, live traffic updates, and ETA right on your dashboard.")
+                            Text("Get turn-by-turn direction arrows, remaining distance, and estimated arrival time on your motorcycle display.")
                                 .font(KTMFonts.bodyRegular(size: 14))
                                 .foregroundColor(KTMColors.textSecondary)
                                 .multilineTextAlignment(.center)
@@ -433,7 +424,7 @@ struct OnboardingView: View {
                     }
                     .tag(2)
                     
-                    // Slide 3: Bike Selection Slide
+                    // Slide 3: Motorcycle Selection
                     ScrollView {
                         VStack(spacing: 24) {
                             VStack(spacing: 8) {
@@ -441,14 +432,12 @@ struct OnboardingView: View {
                                     Text("SELECT YOUR")
                                         .font(KTMFonts.titleLarge(size: 24)).italic()
                                         .foregroundColor(KTMColors.textPrimary)
-                                        .tracking(-0.2)
-                                    Text("MOTORCYCLE")
+                                    Text("KTM MOTORCYCLE")
                                         .font(KTMFonts.titleLarge(size: 24)).italic()
                                         .foregroundColor(KTMColors.orange)
-                                        .tracking(-0.2)
                                 }
                                 
-                                Text("Choose your KTM to personalize the experience.")
+                                Text("Choose your model to customize RideConnect for your motorcycle.")
                                     .font(KTMFonts.bodyRegular(size: 14))
                                     .foregroundColor(KTMColors.textSecondary)
                                     .multilineTextAlignment(.center)
@@ -456,20 +445,24 @@ struct OnboardingView: View {
                             .padding(.top, 16)
                             .padding(.horizontal, 24)
                             
-                            VStack(spacing: 16) {
+                            VStack(spacing: 14) {
                                 BikeSelectionCard(id: "DUKE_390", title: "DUKE 390", subtitle: "Naked streetfighter", image: "img_ktm_duke", isSelected: selectedBike == "DUKE_390") {
+                                    KTMHaptics.medium()
                                     selectedBike = "DUKE_390"
                                 }
                                 
                                 BikeSelectionCard(id: "ADVENTURE_390", title: "390 ADVENTURE", subtitle: "Travel Enduro", image: "img_ktm_adventure", isSelected: selectedBike == "ADVENTURE_390") {
+                                    KTMHaptics.medium()
                                     selectedBike = "ADVENTURE_390"
                                 }
                                 
                                 BikeSelectionCard(id: "DUKE_250", title: "DUKE 250", subtitle: "Naked streetfighter", image: "img_ktm_duke_250", isSelected: selectedBike == "DUKE_250") {
+                                    KTMHaptics.medium()
                                     selectedBike = "DUKE_250"
                                 }
                                 
                                 BikeSelectionCard(id: "ADVENTURE_250", title: "250 ADVENTURE", subtitle: "Travel Enduro", image: "img_ktm_adventure_250", isSelected: selectedBike == "ADVENTURE_250") {
+                                    KTMHaptics.medium()
                                     selectedBike = "ADVENTURE_250"
                                 }
                             }
@@ -482,23 +475,22 @@ struct OnboardingView: View {
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 
                 // Indicators & Next Button
-                VStack(spacing: 24) {
-                    // Custom Capsule Indicator
+                VStack(spacing: 20) {
                     HStack(spacing: 8) {
                         ForEach(0..<4, id: \.self) { idx in
                             let isSelected = currentPage == idx
                             Capsule()
                                 .fill(isSelected ? KTMColors.orange : KTMColors.surfaceHighlight)
-                                .frame(width: isSelected ? 20 : 8, height: 8)
-                                .animation(.spring(response: 0.4, dampingFraction: 0.6), value: currentPage)
+                                .frame(width: isSelected ? 22 : 8, height: 8)
+                                .animation(.spring(response: 0.35, dampingFraction: 0.65), value: currentPage)
                         }
                     }
                     
-                    // Orange Styled CTA Button
                     KTMButton(
-                        text: currentPage == 3 ? "GET STARTED" : "NEXT",
-                        icon: currentPage == 3 ? nil : "chevron.right"
+                        text: currentPage == 3 ? "START RIDING" : "CONTINUE",
+                        icon: currentPage == 3 ? "arrow.right.circle.fill" : "chevron.right"
                     ) {
+                        KTMHaptics.medium()
                         if currentPage < 3 {
                             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                                 currentPage += 1
@@ -511,11 +503,24 @@ struct OnboardingView: View {
                 }
                 .padding(.bottom, 32)
             }
+            
+            if showSetupGuide {
+                SetupGuideDialog(initialSectionIndex: 0) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                        showSetupGuide = false
+                    }
+                }
+            }
+        }
+        .onAppear {
+            withAnimation(.spring(response: 0.6, dampingFraction: 0.75).delay(0.1)) {
+                isAnimatingIn = true
+            }
         }
     }
 }
 
-// ─── Custom UI Helper Rows & Cards for Onboarding ────────────────────
+// ─── Custom UI Helpers ────────────────────────────────────────────────
 
 struct WelcomeFeatureRow: View {
     let icon: String
@@ -523,8 +528,7 @@ struct WelcomeFeatureRow: View {
     let subtitle: String
     
     var body: some View {
-        HStack(spacing: 16) {
-            // Cut-corner border icon container
+        HStack(spacing: 14) {
             ZStack {
                 KTMCutCornerShape(cutSize: 6)
                     .stroke(KTMColors.orange.opacity(0.4), lineWidth: 1)
@@ -544,10 +548,10 @@ struct WelcomeFeatureRow: View {
             
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(KTMFonts.titleLarge(size: 15))
+                    .font(KTMFonts.titleLarge(size: 14))
                     .foregroundColor(KTMColors.textPrimary)
                 Text(subtitle)
-                    .font(KTMFonts.bodyRegular(size: 13))
+                    .font(KTMFonts.bodyRegular(size: 12))
                     .foregroundColor(KTMColors.textSecondary)
             }
             Spacer()
