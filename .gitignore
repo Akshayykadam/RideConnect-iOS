@@ -1,43 +1,60 @@
 # Xcode
 #
-# Reference: https://help.github.com/articles/ignoring-files/
-
-# User settings
-xcuserdata/
-
-# Compatibility with Xcode 8 and earlier
-*.xcuserstate
-
-# Xcode Server
-# If you are using Xcode Server, Xcode will create a 'build' directory at the root of the project
-# containing the built products.
 build/
 DerivedData/
-
-# Project packaging
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata/
+*.xccheckout
+*.moved-aside
+*.xcuserstate
+*.xcscmblueprint
+*.hmap
 *.ipa
 *.dSYM.zip
 *.dSYM
+
+# Xcode User Data & Workspace Settings
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcworkspace/xcuserdata/
+*.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings
+
+# Swift Package Manager
+.build/
+.swiftpm/
 
 # Playgrounds
 timeline.xctimeline
 playground.xcworkspace
 
-# Swift Package Manager
-#
-# Add this line if you want to avoid checking in values from Xcode's shared cache
-.build/
-
 # Carthage
-#
-# Add this line if you want to avoid checking in Carthage's build artifacts
 Carthage/Build/
 
 # Fastlane
-#
-# It is recommended to not store the screenshots in the git repo.
 fastlane/screenshots/
 fastlane/test_output/
 
-# macOS
+# macOS & System Files
 .DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+Files.plist
+.AppleDB
+.AppleDesktop
+
+# IDEs & Editors
+.idea/
+.vscode/
+*.swp
+*~

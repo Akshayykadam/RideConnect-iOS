@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E2A000042A2EAE2F00000004 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2A000012A2EAE2F00000001 /* ShareViewController.swift */; };
+		E2A000052A2EAE2F00000005 /* RideConnectShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = E2A000032A2EAE2F00000003 /* RideConnectShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+
 		7B7309A2A91DBF96EB27A8F1 /* KTMLogCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 856D472C05F38B8D31817FD8 /* KTMLogCollector.swift */; };
 		AB8DE05EE69D24003A7C0143 /* ProfileChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B66A3CA2A879B47EA52D4CBD /* ProfileChartView.swift */; };
 		B1F001C82A2EAE2F00000001 /* KTMNavigationApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001C72A2EAE2F00000001 /* KTMNavigationApp.swift */; };
@@ -72,6 +75,10 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		E2A000012A2EAE2F00000001 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KTMNavigationApp/ShareExtension/ShareViewController.swift"; sourceTree = SOURCE_ROOT; };
+		E2A000022A2EAE2F00000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "KTMNavigationApp/ShareExtension/Info.plist"; sourceTree = SOURCE_ROOT; };
+		E2A000032A2EAE2F00000003 /* RideConnectShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RideConnectShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+
 		856D472C05F38B8D31817FD8 /* KTMLogCollector.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; name = KTMLogCollector.swift; path = ../../Services/KTMLogCollector.swift; sourceTree = "<group>"; };
 		B66A3CA2A879B47EA52D4CBD /* ProfileChartView.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; name = ProfileChartView.swift; path = ../../../../../UI/Screens/Rides/Detail/ProfileChartView.swift; sourceTree = "<group>"; };
 		F1F001C22A2EAE2F00000000 /* KTMNavigationApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KTMNavigationApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -139,6 +146,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		E2A000072A2EAE2F00000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
 		F1F001BF2A2EAE2F00000000 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -149,6 +164,16 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		E2A0000D2A2EAE2F0000000D /* ShareExtension */ = {
+			isa = PBXGroup;
+			children = (
+				E2A000012A2EAE2F00000001 /* ShareViewController.swift */,
+				E2A000022A2EAE2F00000002 /* Info.plist */,
+			);
+			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+
 		00C0D586BF0C6D539BCA19FE /* Services */ = {
 			isa = PBXGroup;
 			children = (
@@ -302,6 +327,7 @@
 			isa = PBXGroup;
 			children = (
 				F1F001C22A2EAE2F00000000 /* KTMNavigationApp.app */,
+				E2A000032A2EAE2F00000003 /* RideConnectShareExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -486,6 +512,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		E2A0000A2A2EAE2F0000000A /* RideConnectShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E2A000102A2EAE2F00000010 /* Build configuration list for PBXNativeTarget "RideConnectShareExtension" */;
+			buildPhases = (
+				E2A000062A2EAE2F00000006 /* Sources */,
+				E2A000072A2EAE2F00000007 /* Frameworks */,
+				E2A000082A2EAE2F00000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = RideConnectShareExtension;
+			productName = RideConnectShareExtension;
+			productReference = E2A000032A2EAE2F00000003 /* RideConnectShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+
 		F1F001C12A2EAE2F00000000 /* KTMNavigationApp */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F1F001E52A2EAE2F00000000 /* Build configuration list for PBXNativeTarget "KTMNavigationApp" */;
@@ -493,10 +537,12 @@
 				F1F001BE2A2EAE2F00000000 /* Sources */,
 				F1F001BF2A2EAE2F00000000 /* Frameworks */,
 				F1F001C02A2EAE2F00000000 /* Resources */,
+				E2A000092A2EAE2F00000009 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				E2A0000C2A2EAE2F0000000C /* PBXTargetDependency */,
 			);
 			name = KTMNavigationApp;
 			productName = KTMNavigationApp;
@@ -505,6 +551,18 @@
 		};
 /* End PBXNativeTarget section */
 
+		E2A0000B2A2EAE2F0000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F1F001B62A2EAE2F00000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E2A0000A2A2EAE2F0000000A;
+			remoteInfo = RideConnectShareExtension;
+		};
+		E2A0000C2A2EAE2F0000000C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E2A0000A2A2EAE2F0000000A /* RideConnectShareExtension */;
+			targetProxy = E2A0000B2A2EAE2F0000000B /* PBXContainerItemProxy */;
+		};
 /* Begin PBXProject section */
 		F1F001B62A2EAE2F00000000 /* Project object */ = {
 			isa = PBXProject;
@@ -533,11 +591,31 @@
 			projectRoot = "";
 			targets = (
 				F1F001C12A2EAE2F00000000 /* KTMNavigationApp */,
+				E2A0000A2A2EAE2F0000000A /* RideConnectShareExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		E2A000082A2EAE2F00000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E2A000092A2EAE2F00000009 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E2A000052A2EAE2F00000005 /* RideConnectShareExtension.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
 		F1F001C02A2EAE2F00000000 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -555,6 +633,15 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		E2A000062A2EAE2F00000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E2A000042A2EAE2F00000004 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
 		F1F001BE2A2EAE2F00000000 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -620,6 +707,60 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		E2A0000E2A2EAE2F0000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = A3XSATPZS9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KTMNavigationApp/ShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.akshayysk.rideconnect.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E2A0000F2A2EAE2F0000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = A3XSATPZS9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KTMNavigationApp/ShareExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.akshayysk.rideconnect.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		E2A000102A2EAE2F00000010 /* Build configuration list for PBXNativeTarget "RideConnectShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E2A0000E2A2EAE2F0000000E /* Debug */,
+				E2A0000F2A2EAE2F0000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+
 		F1F001E12A2EAE2F00000000 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {

@@ -112,6 +112,11 @@ struct MainTabView: View {
             }
         }
         .edgesIgnoringSafeArea(.bottom)
+        .onReceive(NotificationCenter.default.publisher(for: .didReceiveSharedLocationUrl)) { _ in
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                selectedTab = .navigation
+            }
+        }
     }
     
     // Tab Button Subview

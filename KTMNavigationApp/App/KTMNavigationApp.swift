@@ -49,7 +49,11 @@ struct ContentView: View {
             defer { url.stopAccessingSecurityScopedResource() }
             
             let urlString = url.absoluteString
-            if urlString.contains("http") || urlString.contains("geo:") || urlString.contains("maps") {
+            if url.scheme == "ktmnav",
+               let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
+               let sharedUrl = components.queryItems?.first(where: { $0.name == "url" })?.value {
+                NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: sharedUrl)
+            } else if urlString.contains("http") || urlString.contains("geo:") || urlString.contains("maps") {
                 NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: urlString)
             } else if let data = try? Data(contentsOf: url) {
                 Task { @MainActor in
