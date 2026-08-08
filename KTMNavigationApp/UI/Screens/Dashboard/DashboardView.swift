@@ -676,7 +676,9 @@ struct DashboardView: View {
             return KTMColors.success
         case .scanning, .connecting, .authenticating, .deviceFound:
             return KTMColors.warning
-        case .error, .disconnected:
+        case .disconnected:
+            return KTMColors.surfaceHighlight
+        case .error:
             return KTMColors.error
         }
     }
@@ -684,10 +686,12 @@ struct DashboardView: View {
     private func bleStatusText(for state: ConnectionState) -> String {
         switch state {
         case .ready, .connected, .syncing:
-            return "READY"
+            return "CONNECTED"
         case .scanning, .connecting, .authenticating, .deviceFound:
-            return "SCANNING"
-        case .error, .disconnected:
+            return "CONNECTING"
+        case .disconnected:
+            return "NOT CONNECTED"
+        case .error:
             return "ERROR"
         }
     }

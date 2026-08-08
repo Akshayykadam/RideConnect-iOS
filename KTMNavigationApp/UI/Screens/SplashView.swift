@@ -3,50 +3,61 @@ import SwiftUI
 struct SplashView: View {
     let onFinished: () -> Void
     
-    @State private var scale: CGFloat = 0.8
+    @State private var scale: CGFloat = 0.92
     @State private var opacity: Double = 0.0
-    @State private var textOffset: CGFloat = 20
+    @State private var textOffset: CGFloat = 12
     
     var body: some View {
         ZStack {
+            // Pure Deep Dark KTM Background
             KTMColors.black.edgesIgnoringSafeArea(.all)
             
-            VStack(spacing: 24) {
+            VStack(spacing: 28) {
                 Spacer()
                 
-                // Glowing KTM Icon / Text
+                // ─── Refined Industrial App Logo ─────────────────────────────
                 ZStack {
+                    // Subtle Precision Glow
                     Circle()
-                        .fill(KTMColors.orange)
+                        .fill(KTMColors.orange.opacity(0.22))
                         .frame(width: 140, height: 140)
-                        .blur(radius: 40)
-                        .opacity(opacity * 0.4)
+                        .blur(radius: 30)
                     
                     KTMImage.appLogo()
-                        .frame(width: 140, height: 140)
+                        .frame(width: 110, height: 110)
+                        .shadow(color: Color.black.opacity(0.6), radius: 12, x: 0, y: 6)
                 }
                 .scaleEffect(scale)
+                .opacity(opacity)
                 
-                Spacer()
-                
+                // ─── Precision Technical Typography ─────────────────────────
                 VStack(spacing: 6) {
                     Text("RIDECONNECT")
-                        .font(KTMFonts.titleLarge(size: 16))
+                        .font(KTMFonts.titleLarge(size: 22))
                         .foregroundColor(KTMColors.textPrimary)
-                        .tracking(3)
-                        .bold()
-                    Text("KTM MOTORCYCLE COMPANION")
+                        .tracking(4.0)
+                    
+                    Text("KTM TFT COMPANION")
                         .font(KTMFonts.labelSmall(size: 10))
                         .foregroundColor(KTMColors.orange)
-                        .tracking(2)
+                        .tracking(3.0)
                 }
                 .offset(y: textOffset)
                 .opacity(opacity)
-                .padding(.bottom, 48)
+                
+                Spacer()
+                
+                // ─── Subtle Technical Build Line ─────────────────────────────
+                Text("READY TO RACE")
+                    .font(KTMFonts.labelSmall(size: 9))
+                    .foregroundColor(KTMColors.textTertiary)
+                    .tracking(3.5)
+                    .opacity(opacity * 0.6)
+                    .padding(.bottom, 40)
             }
         }
         .onAppear {
-            withAnimation(.easeOut(duration: 0.8)) {
+            withAnimation(.easeOut(duration: 0.6)) {
                 self.scale = 1.0
                 self.opacity = 1.0
                 self.textOffset = 0
