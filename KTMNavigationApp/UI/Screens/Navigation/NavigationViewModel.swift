@@ -19,11 +19,6 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var showArrivalDialog = false
     @Published var isPickingDestinationOnMap = false
     
-    // Google Maps Clipboard Link Detection
-    @Published var detectedClipboardUrl: String?
-    @Published var detectedClipboardTitle: String?
-    private var lastCheckedClipboard: String?
-    
     private let navigationEngine = NavigationEngine.shared
     private let bleConnectionManager = BLEConnectionManager.shared
     private var searchCompleter = MKLocalSearchCompleter()
@@ -111,41 +106,14 @@ final class NavigationViewModel: NSObject, ObservableObject {
         }
     }
     
-    func checkClipboard() {
+    func pasteFromClipboard() {
         guard UIPasteboard.general.hasStrings,
               let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !text.isEmpty,
-              text != lastCheckedClipboard else { return }
+              !text.isEmpty else { return }
         
-        if text.contains("http") || text.contains("geo:") || text.contains("maps") {
-            Task {
-                let result = await GoogleMapsUrlParser.parseSharedText(text)
-                if case .location(let loc) = result {
-                    await MainActor.run {
-                        self.detectedClipboardUrl = text
-                        self.detectedClipboardTitle = loc.title
-                    }
-                }
-            }
-        }
-    }
-    
-    func useDetectedClipboardLocation() {
-        guard let url = detectedClipboardUrl else { return }
-        lastCheckedClipboard = url
-        detectedClipboardUrl = nil
-        detectedClipboardTitle = nil
         Task {
-            await handleSharedUrlOrText(url)
+            await handleSharedUrlOrText(text)
         }
-    }
-    
-    func dismissClipboardBanner() {
-        if let url = detectedClipboardUrl {
-            lastCheckedClipboard = url
-        }
-        detectedClipboardUrl = nil
-        detectedClipboardTitle = nil
     }
     
     private func dismissKeyboard() {

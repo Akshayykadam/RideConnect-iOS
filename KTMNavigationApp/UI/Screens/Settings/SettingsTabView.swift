@@ -101,6 +101,8 @@ struct SettingsTabView: View {
                             }
                         }
                         
+                        // Diagnostics section hidden for production build
+                        /*
                         // ─── Diagnostics Section ──────────────────────────────────
                         SettingsSection(title: "DIAGNOSTICS") {
                             SettingsItemRow(iconName: "ladybug", title: "Log Entries", subtitle: "\(logCollector.logCount) entries captured") {
@@ -129,6 +131,7 @@ struct SettingsTabView: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
                         }
+                        */
                         
                         // Footer
                         VStack(alignment: .center, spacing: 6) {

@@ -206,29 +206,37 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
     
     // MARK: - Private Helpers
     
+    private var subscribedCharacteristics = Set<CBUUID>()
+    
     private func setupNotifications(for peripheral: CBPeripheral) {
         // Subscribe to authentication challenges (0701 - Indication)
-        if let authChar = discoveredCharacteristics[KTMCharacteristics.authenticationRequest] {
+        if let authChar = discoveredCharacteristics[KTMCharacteristics.authenticationRequest],
+           !subscribedCharacteristics.contains(authChar.uuid) {
+            subscribedCharacteristics.insert(authChar.uuid)
             peripheral.setNotifyValue(true, for: authChar)
             logger.info("Subscribed to AUTH_REQUEST (0701)")
             KTMLogCollector.shared.add("[BLE] ✅ Subscribed to AUTH_REQUEST (0701) — waiting for auth challenge")
-        } else {
-            KTMLogCollector.shared.add("[BLE] ⚠️ AUTH_REQUEST (0701) NOT found — auth may not be available")
         }
         
         // Subscribe to TBT navigation requests (070B - Indication)
-        if let tbtChar = discoveredCharacteristics[KTMCharacteristics.tbtNavigationRequest] {
+        if let tbtChar = discoveredCharacteristics[KTMCharacteristics.tbtNavigationRequest],
+           !subscribedCharacteristics.contains(tbtChar.uuid) {
+            subscribedCharacteristics.insert(tbtChar.uuid)
             peripheral.setNotifyValue(true, for: tbtChar)
             logger.info("Subscribed to TBT_NAV_REQUEST (070B)")
             KTMLogCollector.shared.add("[BLE] ✅ Subscribed to TBT_NAV_REQUEST (070B)")
         }
         
         // Subscribe to PRPC telemetry notifications
-        if let prpcNotif = discoveredCharacteristics[KTMCharacteristics.prpcNotification] {
+        if let prpcNotif = discoveredCharacteristics[KTMCharacteristics.prpcNotification],
+           !subscribedCharacteristics.contains(prpcNotif.uuid) {
+            subscribedCharacteristics.insert(prpcNotif.uuid)
             peripheral.setNotifyValue(true, for: prpcNotif)
             logger.info("Subscribed to PRPC_NOTIFICATION")
         }
-        if let prpcResp = discoveredCharacteristics[KTMCharacteristics.prpcResponse] {
+        if let prpcResp = discoveredCharacteristics[KTMCharacteristics.prpcResponse],
+           !subscribedCharacteristics.contains(prpcResp.uuid) {
+            subscribedCharacteristics.insert(prpcResp.uuid)
             peripheral.setNotifyValue(true, for: prpcResp)
             logger.info("Subscribed to PRPC_RESPONSE")
         }
@@ -487,6 +495,7 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
         
         authProvider.reset()
         discoveredCharacteristics.removeAll()
+        subscribedCharacteristics.removeAll()
         
         DispatchQueue.main.async {
             self.connectionState = .disconnected

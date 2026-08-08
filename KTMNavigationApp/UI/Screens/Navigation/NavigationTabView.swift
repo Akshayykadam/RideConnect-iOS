@@ -80,22 +80,20 @@ struct NavigationTabView: View {
                                 .background(Color.white.opacity(0.15))
                                 .frame(height: 20)
                             
-                            // Drop Pin Mode Button
+                            // Paste Link/Address Button
                             Button(action: {
                                 KTMHaptics.medium()
                                 dismissKeyboard()
-                                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                                    viewModel.isPickingDestinationOnMap.toggle()
-                                }
+                                viewModel.pasteFromClipboard()
                             }) {
                                 ZStack {
                                     KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                        .fill(viewModel.isPickingDestinationOnMap ? KTMColors.orange : Color.white.opacity(0.08))
+                                        .fill(KTMColors.orange.opacity(0.18))
                                         .frame(width: 32, height: 32)
                                     
-                                    Image(systemName: "mappin.and.ellipse")
+                                    Image(systemName: "doc.on.clipboard")
                                         .font(.system(size: 14, weight: .bold))
-                                        .foregroundColor(viewModel.isPickingDestinationOnMap ? .black : Color.white.opacity(0.8))
+                                        .foregroundColor(KTMColors.orange)
                                 }
                             }
                         }
@@ -156,64 +154,6 @@ struct NavigationTabView: View {
                             .padding(.top, 6)
                             .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
                         }
-                        
-                        // Google Maps Copied Link Banner (Corner Cut)
-                        if let title = viewModel.detectedClipboardTitle {
-                            HStack(spacing: 10) {
-                                Image(systemName: "link.circle.fill")
-                                    .foregroundColor(KTMColors.orange)
-                                    .font(.system(size: 16, weight: .bold))
-                                
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("GOOGLE MAPS LINK DETECTED")
-                                        .font(.system(size: 9, weight: .bold))
-                                        .foregroundColor(KTMColors.orange)
-                                        .tracking(0.6)
-                                    Text(title)
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .foregroundColor(.white)
-                                        .lineLimit(1)
-                                }
-                                
-                                Spacer()
-                                
-                                Button(action: {
-                                    KTMHaptics.medium()
-                                    viewModel.useDetectedClipboardLocation()
-                                }) {
-                                    Text("NAVIGATE")
-                                        .font(.system(size: 11, weight: .bold))
-                                        .foregroundColor(.black)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 6)
-                                        .background(KTMColors.orange)
-                                        .clipShape(KTMCutCornerShape(cutSize: 5))
-                                }
-                                
-                                Button(action: {
-                                    KTMHaptics.light()
-                                    viewModel.dismissClipboardBanner()
-                                }) {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .font(.system(size: 18))
-                                        .foregroundColor(Color.white.opacity(0.4))
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .background(
-                                KTMCutCornerShape(cutSize: 10)
-                                    .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
-                            )
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 10)
-                                    .stroke(KTMColors.orange, lineWidth: 1.5)
-                            )
-                            .padding(.horizontal, 14)
-                            .padding(.top, 6)
-                            .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
-                            .transition(.move(edge: .top).combined(with: .opacity))
-                        }
                     }
                 }
             }
@@ -223,6 +163,14 @@ struct NavigationTabView: View {
                 Spacer()
                 
                 VStack(spacing: 12) {
+                    // Drop Pin / Pick Destination on Map Button
+                    PremiumMapButton(icon: "mappin.and.ellipse", isActive: viewModel.isPickingDestinationOnMap) {
+                        KTMHaptics.medium()
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                            viewModel.isPickingDestinationOnMap.toggle()
+                        }
+                    }
+                    
                     // Recenter to Current Location
                     PremiumMapButton(icon: "location.fill", isActive: false) {
                         KTMHaptics.light()
@@ -260,7 +208,7 @@ struct NavigationTabView: View {
                     .padding(.vertical, 9)
                     .background(KTMColors.orange)
                     .clipShape(KTMCutCornerShape(cutSize: 8))
-                    .padding(.bottom, 82)
+                    .padding(.bottom, 125)
                     .shadow(color: Color.black.opacity(0.4), radius: 8, x: 0, y: 4)
                 }
                 
@@ -449,12 +397,6 @@ struct NavigationTabView: View {
                 }
                 .transition(.opacity)
             }
-        }
-        .onAppear {
-            viewModel.checkClipboard()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
-            viewModel.checkClipboard()
         }
     }
     

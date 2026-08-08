@@ -16,6 +16,7 @@ class KTMLogCollector: ObservableObject {
     }
     
     func add(_ message: String) {
+        #if DEBUG
         queue.async(flags: .barrier) {
             let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
             let entry = "[\(timestamp)] \(message)"
@@ -24,6 +25,7 @@ class KTMLogCollector: ObservableObject {
                 self.logCount = self.logs.count
             }
         }
+        #endif
     }
     
     func getLogCount() -> Int {
