@@ -25,6 +25,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     private var currentStepIndex = 0
     private var remainingDistanceMeters = 0
     private var etaMinutes = 0
+    private var lastClosestPolylineIndex = 0
     
     private let locationManager = CLLocationManager()
     private var cancellables = Set<AnyCancellable>()
@@ -68,6 +69,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             if let route = response.routes.first {
                 self.activeRoute = route
                 self.currentStepIndex = 0
+                self.lastClosestPolylineIndex = 0
                 self.remainingDistanceMeters = Int(route.distance)
                 self.etaMinutes = Int(route.expectedTravelTime / 60)
                 
@@ -179,21 +181,50 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             distanceToTurn = location.distance(from: nextStepLoc)
         }
         
-        // Dynamic polyline trimming: Find closest coordinate index along the full route polyline
+        // Dynamic polyline trimming: Find closest coordinate index using fast squared distance
         if !routePolylineCoordinates.isEmpty {
-            var closestIdx = 0
-            var minDist = Double.greatestFiniteMagnitude
-            for (idx, coord) in routePolylineCoordinates.enumerated() {
-                let ptLoc = CLLocation(latitude: coord.latitude, longitude: coord.longitude)
-                let d = location.distance(from: ptLoc)
-                if d < minDist {
-                    minDist = d
+            let locLat = location.coordinate.latitude
+            let locLon = location.coordinate.longitude
+            let totalCount = routePolylineCoordinates.count
+            
+            // Search window starting around last known index
+            let searchStart = max(0, lastClosestPolylineIndex - 5)
+            let searchEnd = min(totalCount - 1, lastClosestPolylineIndex + 150)
+            
+            var closestIdx = lastClosestPolylineIndex
+            var minSqDist = Double.greatestFiniteMagnitude
+            
+            for idx in searchStart...searchEnd {
+                let coord = routePolylineCoordinates[idx]
+                let dLat = coord.latitude - locLat
+                let dLon = coord.longitude - locLon
+                let sqDist = dLat * dLat + dLon * dLon
+                if sqDist < minSqDist {
+                    minSqDist = sqDist
                     closestIdx = idx
                 }
             }
-            let remainingCoords = Array(routePolylineCoordinates[closestIdx...])
-            Task { @MainActor in
-                self.remainingPolylineCoordinates = remainingCoords
+            
+            // Fallback: If minimum distance is unusually large, do full search
+            if minSqDist > 0.0001 { // ~100m squared threshold in degrees
+                for (idx, coord) in routePolylineCoordinates.enumerated() {
+                    let dLat = coord.latitude - locLat
+                    let dLon = coord.longitude - locLon
+                    let sqDist = dLat * dLat + dLon * dLon
+                    if sqDist < minSqDist {
+                        minSqDist = sqDist
+                        closestIdx = idx
+                    }
+                }
+            }
+            
+            // Only trigger @Published update if closest index advanced meaningfully
+            if abs(closestIdx - lastClosestPolylineIndex) >= 3 || remainingPolylineCoordinates.isEmpty {
+                lastClosestPolylineIndex = closestIdx
+                let remainingCoords = Array(routePolylineCoordinates[closestIdx...])
+                Task { @MainActor in
+                    self.remainingPolylineCoordinates = remainingCoords
+                }
             }
         }
         

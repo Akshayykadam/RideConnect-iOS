@@ -112,12 +112,15 @@ final class DashboardViewModel: ObservableObject {
         do {
             let allRides = try context.fetch(descriptor)
             self.recentRides = Array(allRides.prefix(5))
-            self.totalRides = allRides.count
             
-            let totalMeters = allRides.reduce(0.0) { $0 + $1.totalDistanceMeters }
+            // Filter out imported GPX routes from Riding Statistics
+            let recordedRides = allRides.filter { !$0.isImported }
+            self.totalRides = recordedRides.count
+            
+            let totalMeters = recordedRides.reduce(0.0) { $0 + $1.totalDistanceMeters }
             self.totalDistanceKm = totalMeters / 1000.0
             
-            let totalDurationSeconds = allRides.reduce(0.0) { result, ride in
+            let totalDurationSeconds = recordedRides.reduce(0.0) { result, ride in
                 if let end = ride.endTime {
                     return result + end.timeIntervalSince(ride.startTime)
                 }

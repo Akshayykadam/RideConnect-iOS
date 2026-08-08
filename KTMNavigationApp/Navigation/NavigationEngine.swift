@@ -222,24 +222,22 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         
         // Handshake
         if !handshakeSent {
+            handshakeSent = true
             logger.info("[NAV-ENGINE] Enforcing TFT handshake sequence (070C ACCEPTED -> 0703 ROUTE_STARTED -> 0703 NAVIGATING)")
             KTMLogCollector.shared.add("[NAV-ENGINE] 🤝 Starting TFT handshake (070C→0703:1→0703:2)")
             
             // Step 1: Send TBT handshake (070C) — tell TFT we're ready to provide navigation (best-effort)
             sendTbtAccepted()
-            Thread.sleep(forTimeInterval: 0.1)
             
-            // Step 2: Transition TFT state machine to ROUTE_STARTED (0703 code 1)
-            writeNavigationState(.routeStarted())
-            Thread.sleep(forTimeInterval: 0.1)
-            
-            // Step 3: Transition TFT state machine to NAVIGATING (0703 code 2)
-            writeNavigationState(.navigating())
-            Thread.sleep(forTimeInterval: 0.1)
-            
-            handshakeSent = true
-            logger.info("[NAV-ENGINE] TFT handshake complete — now sending nav data")
-            KTMLogCollector.shared.add("[NAV-ENGINE] ✅ TFT handshake complete — streaming nav data to TFT")
+            // Step 2 & 3: Scheduled non-blocking state transitions
+            writeQueue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                self?.writeNavigationState(.routeStarted())
+                self?.writeQueue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                    self?.writeNavigationState(.navigating())
+                    self?.logger.info("[NAV-ENGINE] TFT handshake complete — now sending nav data")
+                    KTMLogCollector.shared.add("[NAV-ENGINE] ✅ TFT handshake complete — streaming nav data to TFT")
+                }
+            }
         }
         
         if update.turnIcon == .end {

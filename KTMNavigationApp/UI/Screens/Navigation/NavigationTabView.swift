@@ -150,13 +150,100 @@ struct NavigationTabView: View {
                                 KTMCutCornerShape(cutSize: 10)
                                     .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
                             )
-                            .padding(.horizontal, 16)
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 10)
+                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                            )
+                            .padding(.horizontal, 14)
+                            .padding(.top, 6)
+                            .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
+                        } else if isSearchFocused && !viewModel.searchHistory.isEmpty {
+                            // Recent Search History Dropdown (max 3 items, single delete, clear all)
+                            VStack(spacing: 0) {
+                                HStack {
+                                    Text("RECENT SEARCHES")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(KTMColors.orange)
+                                        .tracking(0.8)
+                                    Spacer()
+                                    Button(action: {
+                                        KTMHaptics.light()
+                                        viewModel.clearAllSearchHistory()
+                                    }) {
+                                        Text("CLEAR ALL")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundColor(Color.white.opacity(0.5))
+                                            .tracking(0.5)
+                                    }
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.top, 12)
+                                .padding(.bottom, 8)
+                                
+                                Divider().background(Color.white.opacity(0.12))
+                                
+                                ForEach(viewModel.searchHistory.prefix(3)) { item in
+                                    HStack(spacing: 12) {
+                                        Button(action: {
+                                            KTMHaptics.medium()
+                                            dismissKeyboard()
+                                            viewModel.selectMapCoordinate(item.coordinate, title: item.title)
+                                            viewModel.startSelectedDestinationNavigation()
+                                        }) {
+                                            HStack(spacing: 12) {
+                                                Image(systemName: "clock.arrow.circlepath")
+                                                    .foregroundColor(KTMColors.orange)
+                                                    .font(.system(size: 16))
+                                                
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text(item.title)
+                                                        .font(.system(size: 13, weight: .semibold))
+                                                        .foregroundColor(.white)
+                                                        .lineLimit(1)
+                                                    if !item.subtitle.isEmpty {
+                                                        Text(item.subtitle)
+                                                            .font(.system(size: 11, weight: .regular))
+                                                            .foregroundColor(Color.white.opacity(0.5))
+                                                            .lineLimit(1)
+                                                    }
+                                                }
+                                                Spacer()
+                                            }
+                                            .contentShape(Rectangle())
+                                        }
+                                        
+                                        Button(action: {
+                                            KTMHaptics.light()
+                                            viewModel.removeSearchHistoryItem(item)
+                                        }) {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.system(size: 16))
+                                                .foregroundColor(Color.white.opacity(0.35))
+                                                .padding(6)
+                                        }
+                                    }
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 10)
+                                    
+                                    Divider().background(Color.white.opacity(0.06))
+                                }
+                            }
+                            .background(
+                                KTMCutCornerShape(cutSize: 10)
+                                    .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
+                            )
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 10)
+                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                            )
+                            .padding(.horizontal, 14)
                             .padding(.top, 6)
                             .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
                         }
                     }
                 }
             }
+            .zIndex(10)
             
             // ─── 3. Right Floating Map Controls (Corner Cut) ─────────────
             HStack {
@@ -187,6 +274,7 @@ struct NavigationTabView: View {
                 }
                 .padding(.trailing, 16)
                 .padding(.top, viewModel.navState != .idle ? 120 : 72)
+                .opacity((isSearchFocused || !viewModel.searchResults.isEmpty) ? 0 : 1)
             }
             
             // ─── 4. Bottom Floating Action Sheets ─────────────────────────
@@ -289,7 +377,7 @@ struct NavigationTabView: View {
                             .stroke(KTMColors.orange, lineWidth: 1.5)
                     )
                     .padding(.horizontal, 14)
-                    .padding(.bottom, 100)
+                    .padding(.bottom, 130)
                     .shadow(color: Color.black.opacity(0.6), radius: 16, x: 0, y: 8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
@@ -341,7 +429,7 @@ struct NavigationTabView: View {
                             .stroke(KTMColors.orange.opacity(0.8), lineWidth: 1.5)
                     )
                     .padding(.horizontal, 14)
-                    .padding(.bottom, 100)
+                    .padding(.bottom, 130)
                     .shadow(color: Color.black.opacity(0.6), radius: 14, x: 0, y: 6)
                 }
             }

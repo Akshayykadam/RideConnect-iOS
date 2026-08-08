@@ -19,11 +19,13 @@ struct MapKitMapView: UIViewRepresentable {
         mapView.userTrackingMode = .followWithHeading
         mapView.showsCompass = false
         mapView.showsScale = true
+        mapView.showsBuildings = false // Disable 3D building triangulation log spam
         mapView.isPitchEnabled = false // Strictly 2D mode for motorcycle navigation
         
         let tapGesture = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         mapView.addGestureRecognizer(tapGesture)
         
+        hideAttributionSubviews(in: mapView)
         return mapView
     }
     
@@ -39,16 +41,18 @@ struct MapKitMapView: UIViewRepresentable {
     }
     
     func updateUIView(_ mapView: MKMapView, context: Context) {
+        guard mapView.bounds.width > 0 && mapView.bounds.height > 0 else { return }
+        
         context.coordinator.parent = self
         context.coordinator.mapView = mapView
         
         // 1. Update Map Type & Traffic Overlays
-        mapView.mapType = isSatellite ? .hybrid : .standard
-        mapView.showsTraffic = showsTraffic
-        mapView.isPitchEnabled = false // Enforce 2D view
-        
-        // Hide Apple Maps attribution logo & legal subviews
-        hideAttributionSubviews(in: mapView)
+        if mapView.mapType != (isSatellite ? .hybrid : .standard) {
+            mapView.mapType = isSatellite ? .hybrid : .standard
+        }
+        if mapView.showsTraffic != showsTraffic {
+            mapView.showsTraffic = showsTraffic
+        }
         
         // 2. Handle Recenter Trigger
         if context.coordinator.lastRecenterTrigger != recenterTrigger {
@@ -58,24 +62,23 @@ struct MapKitMapView: UIViewRepresentable {
             }
         }
         
-        // 3. Update Annotations (Destination Pin)
-        let currentAnnotations = mapView.annotations.filter { !($0 is MKUserLocation) }
-        mapView.removeAnnotations(currentAnnotations)
+        // 3. Update Annotations (Destination Pin) — Diffing check
+        context.coordinator.updateDestinationAnnotation(on: mapView, coordinate: destinationCoordinate, title: destinationTitle)
         
-        if let dest = destinationCoordinate {
-            let annotation = MKPointAnnotation()
-            annotation.coordinate = dest
-            annotation.title = destinationTitle ?? "Destination"
-            mapView.addAnnotation(annotation)
-        }
-        
-        // 4. Update Route Polyline (Trimming support & Foreground restore)
-        context.coordinator.refreshPolylineOverlay(on: mapView)
+        // 4. Update Route Polyline — Diffing check
+        context.coordinator.refreshPolylineOverlayIfNeeded(on: mapView)
         
         // 5. Single Pin Camera Focus
         if let dest = destinationCoordinate, routePolylineCoordinates.isEmpty {
-            let region = MKCoordinateRegion(center: dest, span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02))
-            mapView.setRegion(region, animated: true)
+            if context.coordinator.lastFocusedDestination == nil ||
+                context.coordinator.lastFocusedDestination?.latitude != dest.latitude ||
+                context.coordinator.lastFocusedDestination?.longitude != dest.longitude {
+                context.coordinator.lastFocusedDestination = dest
+                let region = MKCoordinateRegion(center: dest, span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02))
+                mapView.setRegion(region, animated: true)
+            }
+        } else if routePolylineCoordinates.isEmpty {
+            context.coordinator.lastFocusedDestination = nil
         }
     }
     
@@ -88,6 +91,11 @@ struct MapKitMapView: UIViewRepresentable {
         weak var mapView: MKMapView?
         var lastRecenterTrigger: Int = 0
         var lastRouteCount: Int = 0
+        var lastFirstCoord: CLLocationCoordinate2D?
+        var lastLastCoord: CLLocationCoordinate2D?
+        var lastAnnotationCoord: CLLocationCoordinate2D?
+        var lastAnnotationTitle: String?
+        var lastFocusedDestination: CLLocationCoordinate2D?
         
         init(_ parent: MapKitMapView) {
             self.parent = parent
@@ -102,18 +110,69 @@ struct MapKitMapView: UIViewRepresentable {
         @objc func handleForeground() {
             DispatchQueue.main.async { [weak self] in
                 guard let self = self, let mv = self.mapView else { return }
-                self.refreshPolylineOverlay(on: mv)
+                self.forceRefreshPolylineOverlay(on: mv)
             }
         }
         
-        func refreshPolylineOverlay(on mapView: MKMapView) {
+        func updateDestinationAnnotation(on mapView: MKMapView, coordinate: CLLocationCoordinate2D?, title: String?) {
+            let coordChanged = (lastAnnotationCoord?.latitude != coordinate?.latitude || lastAnnotationCoord?.longitude != coordinate?.longitude)
+            let titleChanged = (lastAnnotationTitle != title)
+            
+            guard coordChanged || titleChanged else { return }
+            
+            lastAnnotationCoord = coordinate
+            lastAnnotationTitle = title
+            
+            let currentAnnotations = mapView.annotations.filter { !($0 is MKUserLocation) }
+            mapView.removeAnnotations(currentAnnotations)
+            
+            if let dest = coordinate {
+                let annotation = MKPointAnnotation()
+                annotation.coordinate = dest
+                annotation.title = title ?? "Destination"
+                mapView.addAnnotation(annotation)
+            }
+        }
+        
+        func refreshPolylineOverlayIfNeeded(on mapView: MKMapView) {
+            let coords = parent.routePolylineCoordinates
+            if coords.isEmpty {
+                if !mapView.overlays.isEmpty {
+                    mapView.removeOverlays(mapView.overlays)
+                    lastRouteCount = 0
+                    lastFirstCoord = nil
+                    lastLastCoord = nil
+                }
+                return
+            }
+            
+            let firstCoord = coords.first
+            let lastCoord = coords.last
+            
+            let countUnchanged = (lastRouteCount == coords.count)
+            let firstUnchanged = (lastFirstCoord?.latitude == firstCoord?.latitude && lastFirstCoord?.longitude == firstCoord?.longitude)
+            let lastUnchanged = (lastLastCoord?.latitude == lastCoord?.latitude && lastLastCoord?.longitude == lastCoord?.longitude)
+            
+            if countUnchanged && firstUnchanged && lastUnchanged && !mapView.overlays.isEmpty {
+                return // No change in polyline overlay, skip redundant re-creation
+            }
+            
+            forceRefreshPolylineOverlay(on: mapView)
+        }
+        
+        func forceRefreshPolylineOverlay(on mapView: MKMapView) {
+            let coords = parent.routePolylineCoordinates
             mapView.removeOverlays(mapView.overlays)
-            if !parent.routePolylineCoordinates.isEmpty {
-                let polyline = MKPolyline(coordinates: parent.routePolylineCoordinates, count: parent.routePolylineCoordinates.count)
+            if !coords.isEmpty {
+                let polyline = MKPolyline(coordinates: coords, count: coords.count)
                 mapView.addOverlay(polyline)
                 
-                if lastRouteCount != parent.routePolylineCoordinates.count {
-                    lastRouteCount = parent.routePolylineCoordinates.count
+                let isNewRoute = (lastRouteCount != coords.count && abs(lastRouteCount - coords.count) > 10)
+                lastRouteCount = coords.count
+                lastFirstCoord = coords.first
+                lastLastCoord = coords.last
+                
+                if isNewRoute {
                     let rect = polyline.boundingMapRect
                     mapView.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 80, left: 40, bottom: 120, right: 40), animated: true)
                 }

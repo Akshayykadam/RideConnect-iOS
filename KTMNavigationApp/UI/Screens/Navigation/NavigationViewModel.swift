@@ -13,12 +13,14 @@ final class NavigationViewModel: NSObject, ObservableObject {
     // Address Search & Destination Selection
     @Published var searchQuery = ""
     @Published var searchResults: [MKLocalSearchCompletion] = []
+    @Published var searchHistory: [SearchHistoryItem] = []
     @Published var selectedDestination: CLLocationCoordinate2D?
     @Published var selectedDestinationTitle: String?
     @Published var remainingRouteCoordinates: [CLLocationCoordinate2D] = []
     @Published var showArrivalDialog = false
     @Published var isPickingDestinationOnMap = false
     
+    private let searchHistoryKey = "saved_search_history_items_v1"
     private let navigationEngine = NavigationEngine.shared
     private let bleConnectionManager = BLEConnectionManager.shared
     private var searchCompleter = MKLocalSearchCompleter()
@@ -28,6 +30,8 @@ final class NavigationViewModel: NSObject, ObservableObject {
     
     override init() {
         super.init()
+        loadSearchHistory()
+        
         navigationEngine.$navState
             .receive(on: RunLoop.main)
             .sink { [weak self] state in
@@ -86,7 +90,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         case .location(let location):
             self.searchQuery = ""
             self.searchResults = []
-            self.selectMapCoordinate(location.coordinate, title: location.title)
+            await self.selectAndStartNavigation(coordinate: location.coordinate, title: location.title)
         case .searchQuery(let cleanQuery):
             self.searchQuery = cleanQuery
             self.searchResults = []
@@ -99,11 +103,31 @@ final class NavigationViewModel: NSObject, ObservableObject {
             search.start { [weak self] response, error in
                 guard let self = self, let item = response?.mapItems.first else { return }
                 let title = item.name ?? cleanQuery
-                self.selectMapCoordinate(item.placemark.coordinate, title: title)
+                Task {
+                    await self.selectAndStartNavigation(coordinate: item.placemark.coordinate, title: title)
+                }
             }
         case .notFound:
             break
         }
+    }
+    
+    func selectAndStartNavigation(coordinate: CLLocationCoordinate2D, title: String) async {
+        dismissKeyboard()
+        self.selectedDestination = coordinate
+        self.selectedDestinationTitle = title
+        if title != "Pinned Location" {
+            self.addSearchHistory(title: title, subtitle: "", coordinate: coordinate)
+        }
+        let provider = MapKitProvider(destination: coordinate)
+        self.activeProvider = provider
+        
+        provider.$remainingPolylineCoordinates
+            .receive(on: RunLoop.main)
+            .assign(to: &$remainingRouteCoordinates)
+            
+        await provider.calculateRoute()
+        self.navigationEngine.startNavigation(provider: provider)
     }
     
     func pasteFromClipboard() {
@@ -133,7 +157,9 @@ final class NavigationViewModel: NSObject, ObservableObject {
             
             let coordinate = item.placemark.coordinate
             let title = item.name ?? completion.title
+            let subtitle = completion.subtitle
             
+            self.addSearchHistory(title: title, subtitle: subtitle, coordinate: coordinate)
             self.previewMapCoordinate(coordinate, title: title)
         }
     }
@@ -145,6 +171,9 @@ final class NavigationViewModel: NSObject, ObservableObject {
     
     func selectMapCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Pinned Location") {
         dismissKeyboard()
+        if title != "Pinned Location" {
+            self.addSearchHistory(title: title, subtitle: "", coordinate: coordinate)
+        }
         self.previewMapCoordinate(coordinate, title: title)
     }
     
@@ -161,6 +190,48 @@ final class NavigationViewModel: NSObject, ObservableObject {
         
         Task {
             await provider.calculateRoute()
+        }
+    }
+    
+    // MARK: - Search History Persistence
+    
+    func loadSearchHistory() {
+        if let data = UserDefaults.standard.data(forKey: searchHistoryKey),
+           let items = try? JSONDecoder().decode([SearchHistoryItem].self, from: data) {
+            self.searchHistory = Array(items.prefix(3))
+        }
+    }
+    
+    func addSearchHistory(title: String, subtitle: String = "", coordinate: CLLocationCoordinate2D) {
+        guard !title.isEmpty, title != "Pinned Location" else { return }
+        var current = searchHistory.filter { $0.title != title }
+        let newItem = SearchHistoryItem(
+            id: UUID().uuidString,
+            title: title,
+            subtitle: subtitle,
+            latitude: coordinate.latitude,
+            longitude: coordinate.longitude,
+            timestamp: Date()
+        )
+        current.insert(newItem, at: 0)
+        let trimmed = Array(current.prefix(3))
+        self.searchHistory = trimmed
+        saveSearchHistory(trimmed)
+    }
+    
+    func removeSearchHistoryItem(_ item: SearchHistoryItem) {
+        searchHistory.removeAll { $0.id == item.id || $0.title == item.title }
+        saveSearchHistory(searchHistory)
+    }
+    
+    func clearAllSearchHistory() {
+        searchHistory = []
+        UserDefaults.standard.removeObject(forKey: searchHistoryKey)
+    }
+    
+    private func saveSearchHistory(_ items: [SearchHistoryItem]) {
+        if let data = try? JSONEncoder().encode(items) {
+            UserDefaults.standard.set(data, forKey: searchHistoryKey)
         }
     }
     
@@ -214,5 +285,20 @@ extension NavigationViewModel: MKLocalSearchCompleterDelegate {
     nonisolated func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
         let message = error.localizedDescription
         print("Search completion failed: \(message)")
+    }
+}
+
+// MARK: - Search History Item Model
+
+struct SearchHistoryItem: Codable, Identifiable, Equatable {
+    var id: String
+    let title: String
+    let subtitle: String
+    let latitude: Double
+    let longitude: Double
+    let timestamp: Date
+    
+    var coordinate: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 }

@@ -62,5 +62,21 @@ struct ContentView: View {
                 }
             }
         }
+        .onAppear {
+            checkPendingSharedLocation()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            checkPendingSharedLocation()
+        }
+    }
+    
+    private func checkPendingSharedLocation() {
+        let defaults = UserDefaults(suiteName: "group.com.akshayysk.rideconnect") ?? UserDefaults.standard
+        if let pending = defaults.string(forKey: "pendingSharedLocation"),
+           !pending.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            defaults.removeObject(forKey: "pendingSharedLocation")
+            defaults.synchronize()
+            NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: pending)
+        }
     }
 }

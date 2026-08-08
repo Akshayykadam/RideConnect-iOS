@@ -93,6 +93,36 @@ struct RideDetailView: View {
                         .buttonStyle(.plain)
                         .padding(.horizontal)
                         
+                        // ─── Navigate to End Point Action Button ─────────────────
+                        if let endPoint = ride.gpsPoints.sorted(by: { $0.timestamp < $1.timestamp }).last {
+                            Button(action: {
+                                KTMHaptics.medium()
+                                let name = ride.name ?? "Route Destination"
+                                let payload = "geo:\(endPoint.latitude),\(endPoint.longitude)"
+                                NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: payload)
+                            }) {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "location.fill")
+                                        .font(.system(size: 15, weight: .bold))
+                                    Text("START NAVIGATION TO END POINT")
+                                        .font(KTMFonts.bodyBold(size: 14))
+                                        .tracking(0.6)
+                                }
+                                .foregroundColor(.black)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(
+                                    LinearGradient(
+                                        colors: [KTMColors.orange, Color(red: 1.0, green: 0.35, blue: 0.0)],
+                                        startPoint: .leading, endPoint: .trailing
+                                    )
+                                )
+                                .clipShape(KTMCutCornerShape(cutSize: 8))
+                                .shadow(color: KTMColors.orange.opacity(0.4), radius: 8, x: 0, y: 4)
+                            }
+                            .padding(.horizontal)
+                        }
+                        
                         // Calculate metrics
                         let movingTimeSec: Double = {
                             let sortedPoints = ride.gpsPoints.sorted { $0.timestamp < $1.timestamp }
@@ -168,15 +198,25 @@ struct RideDetailView: View {
                                         value: String(format: "%.0f", useMetric ? max(0.0, ride.elevationGainMeters) : max(0.0, ride.elevationGainMeters) * 3.28084),
                                         unit: useMetric ? "M" : "FT",
                                         icon: "arrow.up.right",
-                                        color: Color(red: 0.3, green: 0.69, blue: 0.31) // Green
+                                        color: KTMColors.orange
                                     )
+                                    
+                                    let safeAvgSpeed: Double = {
+                                        let speed = useMetric ? ride.avgSpeedKmh : ride.avgSpeedKmh * 0.621371
+                                        if speed.isNaN || speed.isInfinite || speed > 300.0 {
+                                            let durHours = Double(max(1, durationMin)) / 60.0
+                                            let dist = useMetric ? ride.totalDistanceMeters / 1000.0 : (ride.totalDistanceMeters / 1000.0) * 0.621371
+                                            return min(250.0, dist / durHours)
+                                        }
+                                        return speed
+                                    }()
                                     
                                     DetailStatCard(
                                         label: "AVG SPEED",
-                                        value: String(format: "%.0f", useMetric ? ride.avgSpeedKmh : ride.avgSpeedKmh * 0.621371),
+                                        value: String(format: "%.0f", safeAvgSpeed),
                                         unit: useMetric ? "KM/H" : "MPH",
                                         icon: "speedometer",
-                                        color: Color(red: 0.13, green: 0.59, blue: 0.95) // Blue
+                                        color: KTMColors.orange
                                     )
                                 }
                             }

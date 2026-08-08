@@ -15,14 +15,31 @@ class KTMLogCollector: ObservableObject {
         add("Telemetry subscriptions initialized")
     }
     
+    private var isLogCountScheduled = false
+    private static let maxLogEntries = 200
+    
     func add(_ message: String) {
         #if DEBUG
         queue.async(flags: .barrier) {
             let timestamp = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
             let entry = "[\(timestamp)] \(message)"
             self.logs.append(entry)
-            DispatchQueue.main.async {
-                self.logCount = self.logs.count
+            if self.logs.count > Self.maxLogEntries {
+                self.logs.removeFirst(self.logs.count - Self.maxLogEntries)
+            }
+            
+            if !self.isLogCountScheduled {
+                self.isLogCountScheduled = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+                    guard let self = self else { return }
+                    self.queue.async(flags: .barrier) {
+                        let count = self.logs.count
+                        self.isLogCountScheduled = false
+                        DispatchQueue.main.async {
+                            self.logCount = count
+                        }
+                    }
+                }
             }
         }
         #endif
@@ -37,6 +54,7 @@ class KTMLogCollector: ObservableObject {
     func clearLogs() {
         queue.async(flags: .barrier) {
             self.logs.removeAll()
+            self.isLogCountScheduled = false
             DispatchQueue.main.async {
                 self.logCount = 0
             }

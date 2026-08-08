@@ -44,6 +44,7 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
     
     // Keepalive throttle
     private var lastChallengeTime: Date = .distantPast
+    private var lastLoggedDiscoveredDevices: [String: Date] = [:]
     
     private override init() {
         super.init()
@@ -439,7 +440,6 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
             }
         }
     }
-    
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         DispatchQueue.main.async {
@@ -447,7 +447,12 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
             
             let localName = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name ?? ""
             if !localName.isEmpty {
-                KTMLogCollector.shared.add("[BLE] Discovered device: \(localName) (RSSI: \(RSSI) dBm)")
+                let now = Date()
+                let lastLogged = self.lastLoggedDiscoveredDevices[peripheral.identifier.uuidString] ?? .distantPast
+                if now.timeIntervalSince(lastLogged) > 5.0 {
+                    self.lastLoggedDiscoveredDevices[peripheral.identifier.uuidString] = now
+                    KTMLogCollector.shared.add("[BLE] Discovered device: \(localName) (RSSI: \(RSSI) dBm)")
+                }
             }
             
             // Auto-connect to nearby KTM if not connected

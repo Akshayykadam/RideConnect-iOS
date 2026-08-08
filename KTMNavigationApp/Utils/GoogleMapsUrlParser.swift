@@ -86,7 +86,7 @@ enum GoogleMapsUrlParser {
     // MARK: - Pattern Parsers
     
     private static func extractGeoUriCoords(from text: String) -> CLLocationCoordinate2D? {
-        let pattern = #"geo:([-+]?\d{1,3}\.\d{3,15}),([-+]?\d{1,3}\.\d{3,15})"#
+        let pattern = #"geo:([-+]?\d{1,3}\.\d{1,15}),([-+]?\d{1,3}\.\d{1,15})"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
         let nsRange = NSRange(text.startIndex..<text.endIndex, in: text)
         guard let match = regex.firstMatch(in: text, range: nsRange),
@@ -106,25 +106,25 @@ enum GoogleMapsUrlParser {
         
         for t in targets {
             // !3d<lat>!4d<lng> protobuf pattern
-            let protoPattern = #"!3d([-+]?\d{1,3}\.\d{3,15})!4d([-+]?\d{1,3}\.\d{3,15})"#
+            let protoPattern = #"!3d([-+]?\d{1,3}\.\d{1,15})!4d([-+]?\d{1,3}\.\d{1,15})"#
             if let coords = matchRegexCoords(pattern: protoPattern, text: t) {
                 return coords
             }
             
             // @lat,lng path pattern
-            let atPattern = #"@([-+]?\d{1,3}\.\d{3,15}),([-+]?\d{1,3}\.\d{3,15})"#
+            let atPattern = #"@([-+]?\d{1,3}\.\d{1,15}),([-+]?\d{1,3}\.\d{1,15})"#
             if let coords = matchRegexCoords(pattern: atPattern, text: t) {
                 return coords
             }
             
-            // ?q=lat,lng query pattern
-            let queryPattern = #"[?&](?:q|daddr|destination|query|ll)=([-+]?\d{1,3}\.\d{3,15})(?:,|%2C)([-+]?\d{1,3}\.\d{3,15})"#
+            // ?q=lat,lng query pattern (Apple Maps & Google Maps)
+            let queryPattern = #"[?&](?:q|daddr|destination|query|ll|center|sll|near|loc)=([-+]?\d{1,3}\.\d{1,15})(?:,|%2C)([-+]?\d{1,3}\.\d{1,15})"#
             if let coords = matchRegexCoords(pattern: queryPattern, text: t) {
                 return coords
             }
             
             // Raw lat,lng pattern
-            let rawPattern = #"([-+]?\d{1,2}\.\d{4,15})\s*(?:,|%2C)\s*([-+]?\d{1,3}\.\d{4,15})"#
+            let rawPattern = #"([-+]?\d{1,3}\.\d{1,15})\s*(?:,|%2C)\s*([-+]?\d{1,3}\.\d{1,15})"#
             if let coords = matchRegexCoords(pattern: rawPattern, text: t) {
                 return coords
             }
@@ -135,7 +135,7 @@ enum GoogleMapsUrlParser {
     
     private static func extractRawCoords(from text: String) -> CLLocationCoordinate2D? {
         let decoded = text.removingPercentEncoding ?? text
-        let rawPattern = #"([-+]?\d{1,2}\.\d{4,15})\s*(?:,|%2C)\s*([-+]?\d{1,3}\.\d{4,15})"#
+        let rawPattern = #"([-+]?\d{1,3}\.\d{1,15})\s*(?:,|%2C)\s*([-+]?\d{1,3}\.\d{1,15})"#
         return matchRegexCoords(pattern: rawPattern, text: text) ?? matchRegexCoords(pattern: rawPattern, text: decoded)
     }
     
@@ -158,7 +158,7 @@ enum GoogleMapsUrlParser {
               let queryItems = components.queryItems else { return nil }
         
         for item in queryItems {
-            if ["q", "daddr", "destination", "query"].contains(item.name.lowercased()),
+            if ["q", "daddr", "destination", "query", "address", "place", "loc", "near"].contains(item.name.lowercased()),
                let val = item.value?.trimmingCharacters(in: .whitespacesAndNewlines),
                !val.isEmpty {
                 return val

@@ -9,46 +9,65 @@ class ShareViewController: UIViewController {
         
         view.backgroundColor = UIColor.black.withAlphaComponent(0.6)
         
-        guard let extensionItem = extensionContext?.inputItems.first as? NSExtensionItem,
-              let attachments = extensionItem.attachments else {
+        guard let inputItems = extensionContext?.inputItems as? [NSExtensionItem] else {
             self.done()
             return
         }
         
-        var found = false
+        let dispatchGroup = DispatchGroup()
+        var extractedLocationText: String?
         
-        for provider in attachments {
-            if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-                found = true
-                provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { [weak self] (item, error) in
-                    if let url = item as? URL {
-                        self?.openMainApp(with: url.absoluteString)
-                    } else if let urlString = item as? String {
-                        self?.openMainApp(with: urlString)
-                    } else {
-                        self?.done()
+        for item in inputItems {
+            guard let attachments = item.attachments else { continue }
+            for provider in attachments {
+                // 1. Try URL identifier first
+                if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+                    dispatchGroup.enter()
+                    provider.loadItem(forTypeIdentifier: UTType.url.identifier, options: nil) { (result, error) in
+                        defer { dispatchGroup.leave() }
+                        if let url = result as? URL {
+                            extractedLocationText = url.absoluteString
+                        } else if let url = result as? NSURL {
+                            extractedLocationText = url.absoluteString
+                        } else if let str = result as? String {
+                            extractedLocationText = str
+                        }
                     }
                 }
-                break
-            } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
-                found = true
-                provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { [weak self] (item, error) in
-                    if let text = item as? String {
-                        self?.openMainApp(with: text)
-                    } else {
-                        self?.done()
+                // 2. Try plain text identifier
+                else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.text.identifier) {
+                    dispatchGroup.enter()
+                    provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { (result, error) in
+                        defer { dispatchGroup.leave() }
+                        if extractedLocationText == nil {
+                            if let str = result as? String {
+                                extractedLocationText = str
+                            } else if let url = result as? URL {
+                                extractedLocationText = url.absoluteString
+                            } else if let url = result as? NSURL {
+                                extractedLocationText = url.absoluteString
+                            }
+                        }
                     }
                 }
-                break
             }
         }
         
-        if !found {
-            done()
+        dispatchGroup.notify(queue: .main) { [weak self] in
+            if let locationText = extractedLocationText, !locationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                self?.openMainApp(with: locationText)
+            } else {
+                self?.done()
+            }
         }
     }
     
     private func openMainApp(with sharedText: String) {
+        // Save to UserDefaults as fallback storage so RideConnect picks it up when foregrounded
+        let defaults = UserDefaults(suiteName: "group.com.akshayysk.rideconnect") ?? UserDefaults.standard
+        defaults.set(sharedText, forKey: "pendingSharedLocation")
+        defaults.synchronize()
+        
         guard let encoded = sharedText.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
               let deepLink = URL(string: "ktmnav://share?url=\(encoded)") else {
             done()
@@ -57,26 +76,22 @@ class ShareViewController: UIViewController {
         
         DispatchQueue.main.async {
             var responder: UIResponder? = self
-            while responder != nil {
-                if let application = responder as? UIApplication {
-                    application.open(deepLink, options: [:], completionHandler: { _ in
-                        self.done()
-                    })
-                    return
-                }
-                responder = responder?.next
-            }
-            
-            // Selector fallback for extension context responder chain
             let selector = sel_registerName("openURL:")
-            var contextResponder: UIResponder? = self
-            while let r = contextResponder {
+            while let r = responder {
                 if r.responds(to: selector) {
                     r.perform(selector, with: deepLink)
-                    break
+                    self.done()
+                    return
                 }
-                contextResponder = r.next
+                responder = r.next
             }
+            
+            // Selector fallback on extension context
+            let contextSelector = sel_registerName("openURL:completionHandler:")
+            if let context = self.extensionContext, context.responds(to: contextSelector) {
+                context.perform(contextSelector, with: deepLink, with: nil)
+            }
+            
             self.done()
         }
     }

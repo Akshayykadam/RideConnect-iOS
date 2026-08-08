@@ -6,14 +6,11 @@ struct SettingsTabView: View {
     @AppStorage("use_metric") private var useMetric = true
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
-    @AppStorage("preferred_nav_provider") private var preferredProvider = "AUTO_DETECT"
     
     @State private var showBikeDialog = false
-    @State private var showProviderDialog = false
     @State private var showResetAlert = false
     @State private var showFaqDialog = false
     @State private var showSetupGuide = false
-    @State private var notificationsEnabled = false
     
     @State private var checkingForUpdates = false
     @State private var showUpdateAlert = false
@@ -59,20 +56,7 @@ struct SettingsTabView: View {
                         
                         // ─── Navigation Section ───────────────────────────────────
                         SettingsSection(title: "NAVIGATION") {
-                            let providerSubtitle = getProviderSubtitle()
-                            SettingsItemRow(iconName: "map", title: "Preferred Provider", subtitle: providerSubtitle) {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    showProviderDialog = true
-                                }
-                            }
-                            
                             SettingsToggleRow(iconName: "ruler", title: "Metric Units", subtitle: useMetric ? "Using kilometers/meters/°C" : "Using miles/feet/°F", isOn: $useMetric)
-                            
-                            SettingsItemRow(iconName: "bell", title: "Notification Access", subtitle: notificationsEnabled ? "Access granted" : "Tap to grant access (required)") {
-                                if !notificationsEnabled {
-                                    requestNotificationPermission()
-                                }
-                            }
                         }
                         
                         // ─── Motorcycle Section ───────────────────────────────────
@@ -198,55 +182,6 @@ struct SettingsTabView: View {
                     .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
                 }
                 
-                // ─── Select Preferred Provider Dialog popup ──────────────────────
-                if showProviderDialog {
-                    ZStack {
-                        Color.black.opacity(0.8)
-                            .edgesIgnoringSafeArea(.all)
-                            .onTapGesture {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    showProviderDialog = false
-                                }
-                            }
-                        
-                        VStack(spacing: 12) {
-                            Text("SELECT PREFERRED PROVIDER")
-                                .font(KTMFonts.titleLarge(size: 16))
-                                .foregroundColor(KTMColors.orange)
-                                .tracking(1.5)
-                                .padding(.bottom, 8)
-                            
-                            ScrollView {
-                                VStack(spacing: 0) {
-                                    ProviderRadioOption(label: "Auto-Detect", id: "AUTO_DETECT")
-                                    ProviderRadioOption(label: "Google Maps", id: "GOOGLE_MAPS")
-                                    ProviderRadioOption(label: "Organic Maps", id: "ORGANIC_MAPS")
-                                    ProviderRadioOption(label: "Waze", id: "WAZE")
-                                    ProviderRadioOption(label: "Kurviger", id: "KURVIGER")
-                                    ProviderRadioOption(label: "OsmAnd (OSM / OSM+)", id: "OSMAND")
-                                    ProviderRadioOption(label: "Calimoto", id: "CALIMOTO")
-                                }
-                            }
-                            .frame(maxHeight: 280)
-                            
-                            KTMButton(text: "CANCEL", outlined: true) {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    showProviderDialog = false
-                                }
-                            }
-                        }
-                        .padding(.all, 24)
-                        .background(KTMColors.darkGray)
-                        .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 2)
-                        )
-                        .padding(.horizontal, 24)
-                    }
-                    .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
-                }
-                
                 // ─── FAQ & Troubleshooting Dialog popup ──────────────────────────
                 if showFaqDialog {
                     ZStack {
@@ -268,7 +203,7 @@ struct SettingsTabView: View {
                                 VStack(alignment: .leading, spacing: 14) {
                                     FaqItem(q: "Bike doesn't connect?", a: "Ensure your dashboard is on and Bluetooth is enabled on your phone. If connection issues persist, try 'Clear Persisted BLE Keys' to reset.")
                                     
-                                    FaqItem(q: "No navigation instructions?", a: "Ensure your preferred navigation app is actively navigating and KTM companion is running.")
+                                    FaqItem(q: "No navigation instructions?", a: "Ensure destination navigation is started on the Navigation screen and KTM companion app is connected.")
                                     
                                     FaqItem(q: "Compass values are wrong?", a: "Calibrate your phone compass sensor by rotating your device in a figure-8 shape.")
                                 }
@@ -281,6 +216,13 @@ struct SettingsTabView: View {
                                 }
                             }
                         }
+                        .padding(.all, 24)
+                        .background(KTMColors.darkGray)
+                        .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 2)
+                        )
                         .padding(.horizontal, 24)
                     }
                     .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
@@ -323,7 +265,6 @@ struct SettingsTabView: View {
             .navigationBarHidden(true)
             .onAppear {
                 isTelemetryEnabled = false
-                checkNotificationPermission()
             }
             .alert(isPresented: $showResetAlert) {
                 Alert(
@@ -480,32 +421,6 @@ struct SettingsTabView: View {
         }
     }
     
-    // Preferred Provider Radio Option Row
-    @ViewBuilder
-    private func ProviderRadioOption(label: String, id: String) -> some View {
-        let isSelected = preferredProvider == id
-        KTMTactileButton(action: {
-            withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) {
-                preferredProvider = id
-                showProviderDialog = false
-                logCollector.add("Preferred navigation provider changed to: \(label)")
-            }
-        }) {
-            HStack(spacing: 14) {
-                Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                    .foregroundColor(isSelected ? KTMColors.orange : KTMColors.textSecondary)
-                    .font(.system(size: 20))
-                
-                Text(label)
-                    .font(KTMFonts.bodyMedium(size: 16))
-                    .foregroundColor(KTMColors.textPrimary)
-                Spacer()
-            }
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-    }
-    
     // Faq item Row
     @ViewBuilder
     private func FaqItem(q: String, a: String) -> some View {
@@ -537,39 +452,6 @@ struct SettingsTabView: View {
     private struct BikeDetails {
         let displayName: String
         let category: String
-    }
-    
-    private func getProviderSubtitle() -> String {
-        switch preferredProvider {
-        case "GOOGLE_MAPS": return "Google Maps"
-        case "ORGANIC_MAPS": return "Organic Maps"
-        case "WAZE": return "Waze"
-        case "KURVIGER": return "Kurviger"
-        case "OSMAND": return "OsmAnd (OSM / OSM+)"
-        case "CALIMOTO": return "Calimoto"
-        default: return "Auto-Detect"
-        }
-    }
-    
-    private func checkNotificationPermission() {
-        UNUserNotificationCenter.current().getNotificationSettings { settings in
-            DispatchQueue.main.async {
-                self.notificationsEnabled = (settings.authorizationStatus == .authorized)
-            }
-        }
-    }
-    
-    private func requestNotificationPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
-            DispatchQueue.main.async {
-                self.notificationsEnabled = granted
-                if granted {
-                    logCollector.add("User granted notification listener access permissions")
-                } else {
-                    logCollector.add("User denied notification permissions request")
-                }
-            }
-        }
     }
     
     private func checkForUpdates() {

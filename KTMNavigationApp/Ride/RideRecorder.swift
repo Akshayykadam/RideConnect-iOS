@@ -51,6 +51,9 @@ final class RideRecorder: ObservableObject {
         }
     }
     
+    private var activeRideModel: RideModel?
+    private var unsavedPointCount = 0
+    
     func startRecording(deviceMac: String? = nil) -> UUID {
         let ride = RideModel(
             startTime: Date(),
@@ -59,12 +62,14 @@ final class RideRecorder: ObservableObject {
         context.insert(ride)
         try? context.save()
         
+        activeRideModel = ride
         currentRideId = ride.id
         startTime = ride.startTime
         totalDistance = 0.0
         maxSpeed = 0.0
         speedSum = 0.0
         pointCount = 0
+        unsavedPointCount = 0
         lastLat = nil
         lastLng = nil
         lastAltitude = nil
@@ -85,14 +90,7 @@ final class RideRecorder: ObservableObject {
     }
     
     func recordPoint(latitude: Double, longitude: Double, altitude: Double = 0.0, speed: Float = 0.0, heading: Float = 0.0) {
-        guard let rideId = currentRideId else { return }
-        
-        // Fetch ride from context
-        let predicate = #Predicate<RideModel> { $0.id == rideId }
-        var descriptor = FetchDescriptor<RideModel>(predicate: predicate)
-        descriptor.fetchLimit = 1
-        
-        guard let ride = try? context.fetch(descriptor).first else { return }
+        guard let ride = activeRideModel else { return }
         
         let point = GPSPointModel(
             latitude: latitude,
@@ -108,6 +106,7 @@ final class RideRecorder: ObservableObject {
         
         // Update stats
         pointCount += 1
+        unsavedPointCount += 1
         var effectiveSpeed = speed
         
         if let prevLat = lastLat, let prevLng = lastLng {
@@ -140,7 +139,12 @@ final class RideRecorder: ObservableObject {
             lastAltitude = altitude
         }
         
-        try? context.save()
+        // Batch disk saves every 10 points to prevent main thread disk stalls
+        if unsavedPointCount >= 10 {
+            unsavedPointCount = 0
+            try? context.save()
+        }
+        
         updateStats()
     }
     
@@ -150,11 +154,9 @@ final class RideRecorder: ObservableObject {
         timer?.invalidate()
         timer = nil
         
-        let predicate = #Predicate<RideModel> { $0.id == rideId }
-        var descriptor = FetchDescriptor<RideModel>(predicate: predicate)
-        descriptor.fetchLimit = 1
-        
-        guard let ride = try? context.fetch(descriptor).first else {
+        guard let ride = activeRideModel ?? (try? context.fetch(FetchDescriptor<RideModel>(predicate: #Predicate<RideModel> { $0.id == rideId })).first) else {
+            activeRideModel = nil
+            unsavedPointCount = 0
             isRecording = false
             currentRideId = nil
             currentStats = nil
@@ -166,6 +168,9 @@ final class RideRecorder: ObservableObject {
         ride.maxSpeedKmh = maxSpeed
         ride.avgSpeedKmh = pointCount > 0 ? speedSum / Double(pointCount) : 0.0
         ride.elevationGainMeters = elevationGain
+        
+        activeRideModel = nil
+        unsavedPointCount = 0
         
         if totalDistance < 200.0 || pointCount < 2 {
             logger.info("Discarding ride \(ride.id.uuidString) (less than 200m: \(self.totalDistance)m)")

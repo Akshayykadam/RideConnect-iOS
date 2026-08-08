@@ -21,8 +21,11 @@ final class BLEDiagnostics: ObservableObject {
     
     private var connectionTimes: [Int] = []
     private let logger = Logger(subsystem: "com.ktmnav.ios", category: "BLEDiagnostics")
+    private var isPublishScheduled = false
     
-    func recordConnectionAttempt() { report.totalConnections += 1 }
+    func recordConnectionAttempt() {
+        report.totalConnections += 1
+    }
     
     func recordConnectionSuccess(durationMs: Int) {
         connectionTimes.append(durationMs)
@@ -37,17 +40,45 @@ final class BLEDiagnostics: ObservableObject {
     }
     
     func recordReconnect() { report.totalReconnects += 1 }
+    
     func recordServicesDiscovered(services: Int, characteristics: Int) {
         report.servicesDiscovered = services
         report.characteristicsDiscovered = characteristics
     }
-    func recordWrite(bytes: Int) { report.totalBytesWritten += bytes }
-    func recordWriteError() { report.totalWriteErrors += 1 }
-    func recordRead(bytes: Int) { report.totalBytesRead += bytes }
-    func recordReadError() { report.totalReadErrors += 1 }
+    
+    func recordWrite(bytes: Int) {
+        report.totalBytesWritten += bytes
+        schedulePublishIfNeeded()
+    }
+    
+    func recordWriteError() {
+        report.totalWriteErrors += 1
+        schedulePublishIfNeeded()
+    }
+    
+    func recordRead(bytes: Int) {
+        report.totalBytesRead += bytes
+        schedulePublishIfNeeded()
+    }
+    
+    func recordReadError() {
+        report.totalReadErrors += 1
+        schedulePublishIfNeeded()
+    }
+    
+    private func schedulePublishIfNeeded() {
+        guard !isPublishScheduled else { return }
+        isPublishScheduled = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+            guard let self = self else { return }
+            self.isPublishScheduled = false
+            self.objectWillChange.send()
+        }
+    }
     
     func reset() {
         report = DiagnosticReport()
         connectionTimes.removeAll()
+        isPublishScheduled = false
     }
 }

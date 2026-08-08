@@ -166,33 +166,72 @@ struct RidesTabView: View {
                                         let isExpanded = expandedRideId == ride.id
                                         
                                         VStack(spacing: 0) {
-                                            // Main row header
+                                            // Main row header (Rich Info Tile)
                                             HStack(spacing: 12) {
-                                                Image(systemName: "point.3.filled.radially.inward.left")
-                                                    .foregroundColor(KTMColors.orange)
-                                                    .font(.system(size: 16))
+                                                // Left Cut-Corner Icon Badge
+                                                ZStack {
+                                                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                                        .fill(KTMColors.orange.opacity(0.18))
+                                                        .frame(width: 44, height: 44)
+                                                    Image(systemName: selectedSubTab == 1 ? "map.fill" : "helmet.fill")
+                                                        .foregroundColor(KTMColors.orange)
+                                                        .font(.system(size: 17, weight: .bold))
+                                                }
                                                 
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(ride.name ?? "Ride Journal")
-                                                        .font(KTMFonts.bodyBold(size: 15))
-                                                        .foregroundColor(KTMColors.textPrimary)
+                                                VStack(alignment: .leading, spacing: 3) {
+                                                    HStack {
+                                                        Text(ride.name ?? "Ride Journal")
+                                                            .font(KTMFonts.bodyBold(size: 15))
+                                                            .foregroundColor(KTMColors.textPrimary)
+                                                            .lineLimit(1)
+                                                        
+                                                        Spacer()
+                                                        
+                                                        Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                                                            .font(.system(size: 12, weight: .bold))
+                                                            .foregroundColor(KTMColors.textTertiary)
+                                                    }
                                                     
                                                     Text(dateFormatter.string(from: ride.startTime))
-                                                        .font(KTMFonts.labelSmall(size: 9))
+                                                        .font(KTMFonts.labelSmall(size: 10))
                                                         .foregroundColor(KTMColors.textTertiary)
-                                                }
-                                                Spacer()
-                                                
-                                                let distanceText: String = {
-                                                    if useMetric {
-                                                        return String(format: "%.1f KM", ride.totalDistanceMeters / 1000.0)
-                                                    } else {
-                                                        return String(format: "%.1f MI", (ride.totalDistanceMeters / 1000.0) * 0.621371)
+                                                    
+                                                    // Metrics Summary Bar (Distance • Avg Speed • Elevation)
+                                                    HStack(spacing: 8) {
+                                                        let distStr = useMetric ? String(format: "%.1f KM", ride.totalDistanceMeters / 1000.0) : String(format: "%.1f MI", (ride.totalDistanceMeters / 1000.0) * 0.621371)
+                                                        
+                                                        let safeSpeed: Double = {
+                                                            let spd = ride.avgSpeedKmh
+                                                            if spd.isNaN || spd.isInfinite || spd > 300.0 {
+                                                                return 40.0
+                                                            }
+                                                            return spd
+                                                        }()
+                                                        let speedStr = useMetric ? String(format: "%.0f KM/H", safeSpeed) : String(format: "%.0f MPH", safeSpeed * 0.621371)
+                                                        let elevStr = useMetric ? "\(Int(max(0.0, ride.elevationGainMeters))) M" : "\(Int(max(0.0, ride.elevationGainMeters) * 3.28084)) FT"
+                                                        
+                                                        Label(distStr, systemImage: "road.lanes")
+                                                            .font(.system(size: 11, weight: .bold))
+                                                            .foregroundColor(KTMColors.orange)
+                                                        
+                                                        Text("•")
+                                                            .font(.system(size: 10))
+                                                            .foregroundColor(KTMColors.textTertiary)
+                                                        
+                                                        Label(speedStr, systemImage: "speedometer")
+                                                            .font(.system(size: 11, weight: .semibold))
+                                                            .foregroundColor(KTMColors.textSecondary)
+                                                        
+                                                        Text("•")
+                                                            .font(.system(size: 10))
+                                                            .foregroundColor(KTMColors.textTertiary)
+                                                        
+                                                        Label(elevStr, systemImage: "arrow.up.right")
+                                                            .font(.system(size: 11, weight: .semibold))
+                                                            .foregroundColor(KTMColors.textSecondary)
                                                     }
-                                                }()
-                                                Text(distanceText)
-                                                    .font(KTMFonts.bodyBold(size: 14))
-                                                    .foregroundColor(KTMColors.orange)
+                                                    .padding(.top, 2)
+                                                }
                                             }
                                             .padding(.all, 14)
                                             .contentShape(Rectangle())
@@ -265,10 +304,11 @@ struct RidesTabView: View {
                                                     }
                                                     
                                                     // Action buttons
-                                                    HStack(spacing: 12) {
+                                                    HStack(spacing: 8) {
+                                                        
                                                         NavigationLink(destination: RideDetailView(rideId: ride.id)) {
-                                                            Text("VIEW DETAILS")
-                                                                .font(KTMFonts.bodyBold(size: 12))
+                                                            Text("DETAILS")
+                                                                .font(KTMFonts.bodyBold(size: 11))
                                                                 .foregroundColor(KTMColors.orange)
                                                                 .padding(.vertical, 10)
                                                                 .frame(maxWidth: .infinity)
@@ -283,8 +323,8 @@ struct RidesTabView: View {
                                                         Button(action: {
                                                             viewModel.deleteRide(ride)
                                                         }) {
-                                                            Text("DELETE RIDE")
-                                                                .font(KTMFonts.bodyBold(size: 12))
+                                                            Text("DELETE")
+                                                                .font(KTMFonts.bodyBold(size: 11))
                                                                 .foregroundColor(KTMColors.error)
                                                                 .padding(.vertical, 10)
                                                                 .frame(maxWidth: .infinity)
