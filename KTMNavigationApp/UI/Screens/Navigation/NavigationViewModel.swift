@@ -81,7 +81,6 @@ final class NavigationViewModel: NSObject, ObservableObject {
             break
         }
     }
-    
     func selectSearchResult(_ completion: MKLocalSearchCompletion) {
         searchQuery = ""
         searchResults = []
@@ -95,21 +94,22 @@ final class NavigationViewModel: NSObject, ObservableObject {
             let coordinate = item.placemark.coordinate
             let title = item.name ?? completion.title
             
-            self.selectedDestination = coordinate
-            self.selectedDestinationTitle = title
-            self.startMapKitNavigation(to: coordinate, title: title)
+            self.previewMapCoordinate(coordinate, title: title)
         }
     }
     
-    func selectMapCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Selected Location") {
-        self.selectedDestination = coordinate
-        self.selectedDestinationTitle = title
-        self.startMapKitNavigation(to: coordinate, title: title)
+    func searchCategory(_ categoryQuery: String) {
+        searchQuery = categoryQuery
+        searchCompleter.queryFragment = categoryQuery
     }
     
-    func startMapKitNavigation(to coordinate: CLLocationCoordinate2D, title: String? = nil) {
+    func selectMapCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Pinned Location") {
+        self.previewMapCoordinate(coordinate, title: title)
+    }
+    
+    func previewMapCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Pinned Location") {
         self.selectedDestination = coordinate
-        self.selectedDestinationTitle = title ?? "Destination"
+        self.selectedDestinationTitle = title
         
         let provider = MapKitProvider(destination: coordinate)
         self.activeProvider = provider
@@ -117,8 +117,21 @@ final class NavigationViewModel: NSObject, ObservableObject {
         provider.$remainingPolylineCoordinates
             .receive(on: RunLoop.main)
             .assign(to: &$remainingRouteCoordinates)
-            
-        navigationEngine.startNavigation(provider: provider)
+    }
+    
+    func startSelectedDestinationNavigation() {
+        guard let dest = selectedDestination else { return }
+        if activeProvider == nil {
+            activeProvider = MapKitProvider(destination: dest)
+        }
+        if let provider = activeProvider {
+            navigationEngine.startNavigation(provider: provider)
+        }
+    }
+    
+    func startMapKitNavigation(to coordinate: CLLocationCoordinate2D, title: String? = nil) {
+        self.previewMapCoordinate(coordinate, title: title ?? "Destination")
+        self.startSelectedDestinationNavigation()
     }
     
     func stopNavigation() {

@@ -6,6 +6,9 @@ struct MapKitMapView: UIViewRepresentable {
     let destinationTitle: String?
     let routePolylineCoordinates: [CLLocationCoordinate2D]
     let isPickingDestination: Bool
+    let isSatellite: Bool
+    let showsTraffic: Bool
+    let recenterTrigger: Int
     let onSelectCoordinate: (CLLocationCoordinate2D) -> Void
     
     func makeUIView(context: Context) -> MKMapView {
@@ -15,6 +18,7 @@ struct MapKitMapView: UIViewRepresentable {
         mapView.userTrackingMode = .followWithHeading
         mapView.showsCompass = true
         mapView.showsScale = true
+        mapView.isPitchEnabled = false // Strictly 2D mode for motorcycle navigation
         
         let tapGesture = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         mapView.addGestureRecognizer(tapGesture)
@@ -25,7 +29,20 @@ struct MapKitMapView: UIViewRepresentable {
     func updateUIView(_ mapView: MKMapView, context: Context) {
         context.coordinator.parent = self
         
-        // 1. Update Annotations (Destination Pin)
+        // 1. Update Map Type & Traffic Overlays
+        mapView.mapType = isSatellite ? .hybrid : .standard
+        mapView.showsTraffic = showsTraffic
+        mapView.isPitchEnabled = false // Enforce 2D view
+        
+        // 2. Handle Recenter Trigger
+        if context.coordinator.lastRecenterTrigger != recenterTrigger {
+            context.coordinator.lastRecenterTrigger = recenterTrigger
+            if mapView.userLocation.location != nil {
+                mapView.setUserTrackingMode(.followWithHeading, animated: true)
+            }
+        }
+        
+        // 3. Update Annotations (Destination Pin)
         let currentAnnotations = mapView.annotations.filter { !($0 is MKUserLocation) }
         mapView.removeAnnotations(currentAnnotations)
         
@@ -36,14 +53,21 @@ struct MapKitMapView: UIViewRepresentable {
             mapView.addAnnotation(annotation)
         }
         
-        // 2. Update Route Polyline (Trimming support)
+        // 4. Update Route Polyline (Trimming support)
         mapView.removeOverlays(mapView.overlays)
         if !routePolylineCoordinates.isEmpty {
             let polyline = MKPolyline(coordinates: routePolylineCoordinates, count: routePolylineCoordinates.count)
             mapView.addOverlay(polyline)
+            
+            // Adjust camera to show full route initially
+            if context.coordinator.lastRouteCount != routePolylineCoordinates.count {
+                context.coordinator.lastRouteCount = routePolylineCoordinates.count
+                let rect = polyline.boundingMapRect
+                mapView.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 80, left: 40, bottom: 120, right: 40), animated: true)
+            }
         }
         
-        // 3. Camera Adjustments
+        // 5. Single Pin Camera Focus
         if let dest = destinationCoordinate, routePolylineCoordinates.isEmpty {
             let region = MKCoordinateRegion(center: dest, span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02))
             mapView.setRegion(region, animated: true)
@@ -56,6 +80,8 @@ struct MapKitMapView: UIViewRepresentable {
     
     class Coordinator: NSObject, MKMapViewDelegate {
         var parent: MapKitMapView
+        var lastRecenterTrigger: Int = 0
+        var lastRouteCount: Int = 0
         
         init(_ parent: MapKitMapView) {
             self.parent = parent
@@ -71,8 +97,8 @@ struct MapKitMapView: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? MKPolyline {
                 let renderer = MKPolylineRenderer(polyline: polyline)
-                renderer.strokeColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 0.9) // KTM Orange
-                renderer.lineWidth = 6.0
+                renderer.strokeColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 0.95) // KTM Orange
+                renderer.lineWidth = 7.0
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 return renderer
