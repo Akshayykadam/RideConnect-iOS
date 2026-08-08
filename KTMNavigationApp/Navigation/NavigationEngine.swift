@@ -77,13 +77,18 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
             .store(in: &cancellables)
     }
     
+    private var heartbeatTimer: Timer?
+    
     func startNavigation(provider: NavigationProvider) {
         logger.info("Starting navigation with \(provider.name)")
+        KTMLogCollector.shared.add("[NAV-ENGINE] Starting navigation with \(provider.name)")
         activeProvider = provider
         navState = .started
         handshakeSent = false
         
         providerCancellable?.cancel()
+        heartbeatTimer?.invalidate()
+        heartbeatTimer = nil
         
         Task {
             await provider.start()
@@ -94,15 +99,34 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
             providerCancellable = provider.navigationUpdates
                 .receive(on: writeQueue)
                 .sink { [weak self] update in
+                    KTMLogCollector.shared.add("[NAV-ENGINE] 📡 TFT Push: \(update.turnInstruction) (\(update.distanceToTurnMeters)m) ETA: \(update.etaMinutes)m")
                     self?.processUpdate(update)
                 }
+            
+            // Start a 2-second heartbeat timer on MainActor to continuously refresh the TFT display
+            await MainActor.run {
+                self.heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+                    guard let self = self else { return }
+                    self.writeQueue.async {
+                        if let current = self.currentUpdate, self.bleConnectionManager.connectionState.canWrite {
+                            self.writeTurnData(current)
+                        }
+                    }
+                }
+            }
         }
     }
     
     func stopNavigation() {
         logger.info("Stopping navigation")
+        KTMLogCollector.shared.add("[NAV-ENGINE] Stopping motorcycle navigation")
         providerCancellable?.cancel()
         providerCancellable = nil
+        
+        DispatchQueue.main.async {
+            self.heartbeatTimer?.invalidate()
+            self.heartbeatTimer = nil
+        }
         
         let provider = activeProvider
         activeProvider = nil
@@ -187,7 +211,9 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         
         // Fast path: Don't write if BLE is not ready
         guard bleConnectionManager.connectionState.canWrite else {
-            logger.info("[NAV-ENGINE] BLE not ready — storing update for later")
+            let state = bleConnectionManager.connectionState.displayName
+            logger.info("[NAV-ENGINE] BLE not ready (state: \(state)) — storing update for later")
+            KTMLogCollector.shared.add("[NAV-ENGINE] ⏸️ BLE state: \(state) — nav writes paused (waiting for auth)")
             pendingUpdateOnReconnect = update
             return
         }
@@ -197,6 +223,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         // Handshake
         if !handshakeSent {
             logger.info("[NAV-ENGINE] Enforcing TFT handshake sequence (070C ACCEPTED -> 0703 ROUTE_STARTED -> 0703 NAVIGATING)")
+            KTMLogCollector.shared.add("[NAV-ENGINE] 🤝 Starting TFT handshake (070C→0703:1→0703:2)")
             
             // Step 1: Send TBT handshake (070C) — tell TFT we're ready to provide navigation (best-effort)
             sendTbtAccepted()
@@ -212,6 +239,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
             
             handshakeSent = true
             logger.info("[NAV-ENGINE] TFT handshake complete — now sending nav data")
+            KTMLogCollector.shared.add("[NAV-ENGINE] ✅ TFT handshake complete — streaming nav data to TFT")
         }
         
         if update.turnIcon == .end {
@@ -220,6 +248,10 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
             }
         }
         
+        writeTurnData(update)
+    }
+    
+    private func writeTurnData(_ update: NavigationUpdate) {
         writeTurnIcon(update.turnIcon)
         writeTurnDistance(update.distanceToTurnMeters)
         writeTurnInfo(update.turnInstruction)
@@ -252,29 +284,20 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     private func writeNavigationState(_ state: NavigationStateData) {
         let raw = KTMProtocolEncoder.encodeNavigationState(state)
         let encrypted = authProvider.encryptPayload(raw)
-        logger.debug("[NAV-HEX] 0703 NavState (Raw): \(raw.map { String(format: "%02x", $0) }.joined(separator: " "))")
-        logger.debug("[NAV-HEX] 0703 NavState (Enc): \(encrypted.map { String(format: "%02x", $0) }.joined(separator: " "))")
-        
-        Task {
-            _ = await bleConnectionManager.writeCharacteristic(
-                serviceUUID: KTMCharacteristics.mainService,
-                characteristicUUID: KTMCharacteristics.navigationState,
-                data: encrypted
-            )
-        }
+        bleConnectionManager.writeCharacteristicNoResponse(
+            serviceUUID: KTMCharacteristics.mainService,
+            characteristicUUID: KTMCharacteristics.navigationState,
+            data: encrypted
+        )
     }
     
     private func sendTbtAccepted() {
         let raw = KTMProtocolEncoder.encodeTbtResponse(KTMCharacteristics.TbtResponse.accepted)
-        logger.debug("[NAV-HEX] 070C TBT Accepted: \(raw.map { String(format: "%02x", $0) }.joined(separator: " "))")
-        
-        Task {
-            _ = await bleConnectionManager.writeCharacteristic(
-                serviceUUID: KTMCharacteristics.mainService,
-                characteristicUUID: KTMCharacteristics.tbtNavigationResponse,
-                data: raw
-            )
-        }
+        bleConnectionManager.writeCharacteristicNoResponse(
+            serviceUUID: KTMCharacteristics.mainService,
+            characteristicUUID: KTMCharacteristics.tbtNavigationResponse,
+            data: raw
+        )
     }
     
     private func writeTurnIcon(_ icon: TurnIcon) {

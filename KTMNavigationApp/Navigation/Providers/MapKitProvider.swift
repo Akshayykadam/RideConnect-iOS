@@ -195,14 +195,22 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     }
     
     private func sendUpdate(for step: MKRoute.Step, distance: Int, remaining: Int? = nil, eta: Int? = nil) {
-        let instruction = step.instructions
+        var instruction = step.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
+        if instruction.isEmpty {
+            if currentStepIndex + 1 < (activeRoute?.steps.count ?? 0) {
+                let next = activeRoute!.steps[currentStepIndex + 1]
+                instruction = next.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Continue on motorcycle route" : next.instructions
+            } else {
+                instruction = "Continue on route"
+            }
+        }
         let turnIcon = parseTurnDirection(instruction)
         
         let update = NavigationUpdate(
             turnIcon: turnIcon,
-            distanceToTurnMeters: distance,
+            distanceToTurnMeters: max(distance, 50),
             turnInstruction: instruction,
-            turnExtraInfo: step.notice ?? "",
+            turnExtraInfo: step.notice?.isEmpty == false ? step.notice! : (activeRoute?.name ?? "KTM Navigation"),
             etaMinutes: eta ?? self.etaMinutes,
             remainingDistanceMeters: remaining ?? self.remainingDistanceMeters,
             isActive: true,

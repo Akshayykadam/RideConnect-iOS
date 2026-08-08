@@ -93,6 +93,7 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
         
         UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: "last_connected_ble_uuid")
         logger.info("Connecting to \(scanResult.name) [\(scanResult.id)]")
+        KTMLogCollector.shared.add("[BLE] Connecting to \(scanResult.name) [\(scanResult.id)] (RSSI: \(scanResult.rssi) dBm)")
     }
     
     func disconnect() {
@@ -101,6 +102,8 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
         reconnectTask = nil
         
         if let peripheral = connectedPeripheral {
+            logger.info("Disconnecting from \(peripheral.name ?? "Unknown")")
+            KTMLogCollector.shared.add("[BLE] Disconnecting from \(peripheral.name ?? "KTM TFT")")
             centralManager.cancelPeripheralConnection(peripheral)
         }
         
@@ -111,6 +114,15 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
         isTelemetrySupported = false
         wasConnectedBefore = false
         logger.info("Disconnected by user")
+    }
+    
+    func resetAutoReconnect() {
+        userWantsDisconnect = false
+        reconnectAttempts = 0
+        wasConnectedBefore = false
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        KTMLogCollector.shared.add("[BLE] Reset auto-reconnect triggers")
     }
     
     /// Write with response (for auth, handshake, state transitions)
@@ -160,12 +172,16 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
         if let authChar = discoveredCharacteristics[KTMCharacteristics.authenticationRequest] {
             peripheral.setNotifyValue(true, for: authChar)
             logger.info("Subscribed to AUTH_REQUEST (0701)")
+            KTMLogCollector.shared.add("[BLE] ✅ Subscribed to AUTH_REQUEST (0701) — waiting for auth challenge")
+        } else {
+            KTMLogCollector.shared.add("[BLE] ⚠️ AUTH_REQUEST (0701) NOT found — auth may not be available")
         }
         
         // Subscribe to TBT navigation requests (070B - Indication)
         if let tbtChar = discoveredCharacteristics[KTMCharacteristics.tbtNavigationRequest] {
             peripheral.setNotifyValue(true, for: tbtChar)
             logger.info("Subscribed to TBT_NAV_REQUEST (070B)")
+            KTMLogCollector.shared.add("[BLE] ✅ Subscribed to TBT_NAV_REQUEST (070B)")
         }
         
         // Subscribe to PRPC telemetry notifications
@@ -214,15 +230,21 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
         }
         lastChallengeTime = now
         
+        KTMLogCollector.shared.add("[BLE] 🔐 Auth challenge received (\(data.count) bytes)")
+        
         Task {
             do {
                 let response = try await authProvider.processChallenge(data)
                 
                 guard let authReplyChar = discoveredCharacteristics[KTMCharacteristics.authenticationReply],
-                      let peripheral = connectedPeripheral else { return }
+                      let peripheral = connectedPeripheral else {
+                    KTMLogCollector.shared.add("[BLE] ❌ Auth reply characteristic (0702) not found!")
+                    return
+                }
                 
                 peripheral.writeValue(response, for: authReplyChar, type: .withResponse)
                 diagnostics.recordWrite(bytes: response.count)
+                KTMLogCollector.shared.add("[BLE] 🔐 Auth response sent (\(response.count) bytes)")
                 
                 if authProvider.isAuthenticated {
                     await MainActor.run {
@@ -240,11 +262,15 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
                             }
                             self.wasConnectedBefore = true
                             self.logger.info("✅ AUTHENTICATED & READY")
+                            KTMLogCollector.shared.add("[BLE] ✅ AUTHENTICATED & READY — Navigation writes enabled")
                         }
                     }
+                } else {
+                    KTMLogCollector.shared.add("[BLE] 🔐 Auth round processed, not yet fully authenticated — waiting for next challenge")
                 }
             } catch {
                 logger.error("Auth challenge processing failed: \(error.localizedDescription)")
+                KTMLogCollector.shared.add("[BLE] ❌ Auth failed: \(error.localizedDescription)")
             }
         }
     }
@@ -255,6 +281,7 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
 extension BLEConnectionManager: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         logger.info("Bluetooth state: \(central.state.rawValue)")
+        KTMLogCollector.shared.add("[BLE] Bluetooth State: \(central.state == .poweredOn ? "Powered ON" : "State \(central.state.rawValue)")")
         if central.state == .poweredOn {
             // Auto-reconnect to known KTM peripheral
             if let uuidStr = UserDefaults.standard.string(forKey: "last_connected_ble_uuid"),
@@ -262,6 +289,7 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
                 let peripherals = central.retrievePeripherals(withIdentifiers: [uuid])
                 if let p = peripherals.first {
                     logger.info("Auto-connecting to previously paired KTM: \(p.name ?? uuidStr)")
+                    KTMLogCollector.shared.add("[BLE] Auto-connecting to paired KTM: \(p.name ?? uuidStr)")
                     connectedPeripheral = p
                     p.delegate = self
                     DispatchQueue.main.async { self.connectionState = .connecting }
@@ -277,6 +305,7 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
             let connected = central.retrieveConnectedPeripherals(withServices: [KTMCharacteristics.mainService])
             if let p = connected.first {
                 logger.info("Auto-connecting to system-paired KTM: \(p.name ?? "KTM TFT")")
+                KTMLogCollector.shared.add("[BLE] Found system-paired KTM TFT: \(p.name ?? "KTM TFT") — Connecting")
                 connectedPeripheral = p
                 p.delegate = self
                 DispatchQueue.main.async { self.connectionState = .connecting }
@@ -288,6 +317,7 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
             }
             
             // Otherwise start auto-scanning for nearby KTM motorcycles
+            KTMLogCollector.shared.add("[BLE] Scanning for nearby KTM TFT & My Ride motorcycles...")
             startScan()
         } else {
             DispatchQueue.main.async {
@@ -301,13 +331,19 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
         DispatchQueue.main.async {
             self.scanner.didDiscover(peripheral: peripheral, rssi: RSSI)
             
+            let localName = advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? peripheral.name ?? ""
+            if !localName.isEmpty {
+                KTMLogCollector.shared.add("[BLE] Discovered device: \(localName) (RSSI: \(RSSI) dBm)")
+            }
+            
             // Auto-connect to nearby KTM if not connected
             let autoConnectEnabled = UserDefaults.standard.object(forKey: "ble_auto_reconnect") as? Bool ?? true
             if autoConnectEnabled && (self.connectionState == .disconnected || self.connectionState == .scanning) {
-                let name = peripheral.name ?? ""
+                let name = localName
                 let lower = name.lowercased()
-                if lower.contains("ktm") || lower.contains("duke") || lower.contains("adventure") || lower.contains("tft") || lower.contains("my ride") {
+                if lower.contains("ktm") || lower.contains("duke") || lower.contains("adventure") || lower.contains("tft") || lower.contains("my ride") || lower.contains("hmi") {
                     self.logger.info("Auto-connecting to discovered KTM peripheral: \(name)")
+                    KTMLogCollector.shared.add("[BLE] Auto-connecting to discovered KTM: \(name)")
                     let scanData = BLEScanner.ScanResultData(
                         id: peripheral.identifier.uuidString,
                         peripheral: peripheral,
@@ -322,6 +358,7 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
     
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         logger.info("Connected to \(peripheral.name ?? "Unknown")")
+        KTMLogCollector.shared.add("[BLE] Connected to \(peripheral.name ?? "KTM TFT"). Discovering GATT services...")
         DispatchQueue.main.async {
             self.connectionState = .authenticating
         }
@@ -369,9 +406,14 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
 
 extension BLEConnectionManager: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
-        guard let services = peripheral.services else { return }
+        guard let services = peripheral.services else {
+            KTMLogCollector.shared.add("[BLE] ❌ No GATT services found on peripheral")
+            return
+        }
         
+        let serviceUUIDs = services.map { $0.uuid.uuidString }
         logger.info("Discovered \(services.count) services")
+        KTMLogCollector.shared.add("[BLE] Discovered \(services.count) GATT services: \(serviceUUIDs.joined(separator: ", "))")
         
         for service in services {
             peripheral.discoverCharacteristics(nil, for: service)
@@ -386,6 +428,11 @@ extension BLEConnectionManager: CBPeripheralDelegate {
                 if service.uuid == CBUUID(string: "71ced1ac-0200-44f5-9454-806ff70b3e02") {
                     KTMCharacteristics.updateTelemetryVersion(useV2: true)
                 }
+                KTMLogCollector.shared.add("[BLE] ✅ Telemetry PRPC service found")
+            }
+            
+            if service.uuid == KTMCharacteristics.mainService {
+                KTMLogCollector.shared.add("[BLE] ✅ Navigation service (0700) found")
             }
         }
     }
@@ -397,7 +444,9 @@ extension BLEConnectionManager: CBPeripheralDelegate {
             discoveredCharacteristics[char.uuid] = char
         }
         
+        let charUUIDs = characteristics.map { $0.uuid.uuidString }
         logger.info("Discovered \(characteristics.count) characteristics for service \(service.uuid)")
+        KTMLogCollector.shared.add("[BLE] Service \(service.uuid.uuidString): \(characteristics.count) chars [\(charUUIDs.joined(separator: ", "))]")
         
         let totalChars = discoveredCharacteristics.count
         let totalServices = peripheral.services?.count ?? 0
@@ -408,9 +457,33 @@ extension BLEConnectionManager: CBPeripheralDelegate {
             peripheral.readValue(for: modelChar)
         }
         
-        // Setup notifications once we have the auth characteristic
-        if discoveredCharacteristics[KTMCharacteristics.authenticationRequest] != nil {
-            setupNotifications(for: peripheral)
+        // Setup notifications for navigation & telemetry
+        setupNotifications(for: peripheral)
+        
+        // Check if navigation characteristics are discovered
+        let hasNavChars = discoveredCharacteristics[KTMCharacteristics.turnIcon] != nil
+        let hasAuthChar = discoveredCharacteristics[KTMCharacteristics.authenticationRequest] != nil
+        let hasTbtRequest = discoveredCharacteristics[KTMCharacteristics.tbtNavigationRequest] != nil
+        
+        if hasNavChars || hasTbtRequest {
+            KTMLogCollector.shared.add("[BLE] Navigation characteristics discovered (0704: \(hasNavChars), 070B: \(hasTbtRequest), 0701: \(hasAuthChar))")
+            
+            if hasAuthChar {
+                // Auth characteristic exists — WAIT for auth challenge before marking ready
+                KTMLogCollector.shared.add("[BLE] Auth characteristic (0701) present — waiting for auth challenge before enabling navigation writes")
+                logger.info("Nav chars found, auth char present — waiting for auth challenge")
+            } else {
+                // No auth characteristic — this bike doesn't use encryption, mark as ready immediately
+                KTMLogCollector.shared.add("[BLE] ⚠️ No auth characteristic — marking ready (unencrypted mode)")
+                DispatchQueue.main.async {
+                    if self.connectionState != .ready {
+                        self.connectionState = .ready
+                        self.reconnectAttempts = 0
+                        self.wasConnectedBefore = true
+                        self.logger.info("✅ KTM TFT READY (no auth) — Navigation active")
+                    }
+                }
+            }
         }
     }
     

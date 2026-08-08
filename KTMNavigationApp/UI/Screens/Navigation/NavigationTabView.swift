@@ -36,16 +36,16 @@ struct NavigationTabView: View {
             // ─── 2. Top Floating Navigation Header ───────────────────────
             VStack(spacing: 8) {
                 if viewModel.navState != .idle, let update = viewModel.currentUpdate {
-                    // Active Navigation Turn HUD
+                    // Active Navigation Turn HUD (Corner Cut)
                     ActiveNavigationHudBanner(update: update) {
                         KTMHaptics.medium()
                         viewModel.stopNavigation()
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, 14)
                     .padding(.top, 4)
                     .transition(.move(edge: .top).combined(with: .opacity))
                 } else {
-                    // Floating Frosted Glass Search Capsule
+                    // Floating Search Capsule (Corner Cut)
                     VStack(spacing: 0) {
                         HStack(spacing: 12) {
                             Image(systemName: "magnifyingglass")
@@ -89,7 +89,7 @@ struct NavigationTabView: View {
                                 }
                             }) {
                                 ZStack {
-                                    Circle()
+                                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
                                         .fill(viewModel.isPickingDestinationOnMap ? KTMColors.orange : Color.white.opacity(0.08))
                                         .frame(width: 32, height: 32)
                                     
@@ -102,18 +102,18 @@ struct NavigationTabView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                         .background(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.92))
+                            KTMCutCornerShape(cutSize: 10)
+                                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.94))
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            KTMCutCornerShape(cutSize: 10)
                                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
                         )
                         .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 6)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 14)
                         .padding(.top, 4)
                         
-                        // Search Suggestions Dropdown
+                        // Search Suggestions Dropdown (Corner Cut)
                         if !viewModel.searchResults.isEmpty {
                             ScrollView {
                                 VStack(spacing: 0) {
@@ -149,14 +149,14 @@ struct NavigationTabView: View {
                             }
                             .frame(maxHeight: 220)
                             .background(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                KTMCutCornerShape(cutSize: 10)
                                     .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .stroke(Color.white.opacity(0.1), lineWidth: 1)
+                                KTMCutCornerShape(cutSize: 10)
+                                    .stroke(KTMColors.orange.opacity(0.5), lineWidth: 1)
                             )
-                            .padding(.horizontal, 18)
+                            .padding(.horizontal, 16)
                             .padding(.top, 6)
                             .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
                         }
@@ -164,7 +164,7 @@ struct NavigationTabView: View {
                 }
             }
             
-            // ─── 3. Right Floating Map Controls ───────────────────────────
+            // ─── 3. Right Floating Map Controls (Corner Cut) ─────────────
             HStack {
                 Spacer()
                 
@@ -205,18 +205,18 @@ struct NavigationTabView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 9)
                     .background(KTMColors.orange)
-                    .clipShape(Capsule())
-                    .padding(.bottom, 20)
+                    .clipShape(KTMCutCornerShape(cutSize: 8))
+                    .padding(.bottom, 82)
                     .shadow(color: Color.black.opacity(0.4), radius: 8, x: 0, y: 4)
                 }
                 
-                // A) Destination Selected Bottom Card
+                // A) Destination Selected Bottom Card (Corner Cut)
                 if viewModel.navState == .idle, let destTitle = viewModel.selectedDestinationTitle {
                     VStack(spacing: 16) {
                         HStack(alignment: .center, spacing: 14) {
                             ZStack {
-                                Circle()
-                                    .fill(KTMColors.orange.opacity(0.16))
+                                KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    .fill(KTMColors.orange.opacity(0.18))
                                     .frame(width: 44, height: 44)
                                 Image(systemName: "flag.fill")
                                     .foregroundColor(KTMColors.orange)
@@ -251,7 +251,7 @@ struct NavigationTabView: View {
                             }
                         }
                         
-                        // Start Navigation Button
+                        // Start Navigation Button (Corner Cut)
                         Button(action: {
                             KTMHaptics.medium()
                             dismissKeyboard()
@@ -273,26 +273,26 @@ struct NavigationTabView: View {
                                     startPoint: .leading, endPoint: .trailing
                                 )
                             )
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .clipShape(KTMCutCornerShape(cutSize: 8))
                             .shadow(color: KTMColors.orange.opacity(0.4), radius: 8, x: 0, y: 4)
                         }
                     }
                     .padding(18)
                     .background(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: true, bottomLeading: false, bottomTrailing: false)
                             .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                        KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: true, bottomLeading: false, bottomTrailing: false)
+                            .stroke(KTMColors.orange, lineWidth: 1.5)
                     )
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 100)
                     .shadow(color: Color.black.opacity(0.6), radius: 16, x: 0, y: 8)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 
-                // B) Active Navigation Status Card
+                // B) Active Navigation Status Card (Corner Cut)
                 if viewModel.navState != .idle, let update = viewModel.currentUpdate {
                     VStack(spacing: 14) {
                         HStack(spacing: 16) {
@@ -307,6 +307,7 @@ struct NavigationTabView: View {
                             StatBox(label: "KTM TFT", value: "CONNECTED", icon: "dot.radiowaves.left.and.right")
                         }
                         
+                        // End Navigation Button (Corner Cut)
                         Button(action: {
                             KTMHaptics.medium()
                             viewModel.stopNavigation()
@@ -319,31 +320,31 @@ struct NavigationTabView: View {
                             }
                             .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(Color.red.opacity(0.2))
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .padding(.vertical, 13)
+                            .background(Color.red.opacity(0.25))
+                            .clipShape(KTMCutCornerShape(cutSize: 8))
                             .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(Color.red.opacity(0.5), lineWidth: 1)
+                                KTMCutCornerShape(cutSize: 8)
+                                    .stroke(Color.red.opacity(0.6), lineWidth: 1)
                             )
                         }
                     }
                     .padding(16)
                     .background(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: true, bottomLeading: false, bottomTrailing: false)
                             .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                        KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: true, bottomLeading: false, bottomTrailing: false)
+                            .stroke(KTMColors.orange.opacity(0.8), lineWidth: 1.5)
                     )
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 100)
                     .shadow(color: Color.black.opacity(0.6), radius: 14, x: 0, y: 6)
                 }
             }
             
-            // ─── 5. Arrival Dialog ────────────────────────────────────────
+            // ─── 5. Arrival Dialog (Corner Cut) ───────────────────────────
             if viewModel.showArrivalDialog {
                 ZStack {
                     Color.black.opacity(0.75).edgesIgnoringSafeArea(.all)
@@ -378,16 +379,16 @@ struct NavigationTabView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 12)
                                 .background(KTMColors.orange)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .clipShape(KTMCutCornerShape(cutSize: 8))
                         }
                     }
                     .padding(24)
                     .background(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        KTMCutCornerShape(cutSize: 16)
                             .fill(Color(red: 0.12, green: 0.13, blue: 0.16))
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        KTMCutCornerShape(cutSize: 16)
                             .stroke(KTMColors.success.opacity(0.6), lineWidth: 1.5)
                     )
                     .padding(.horizontal, 32)
@@ -421,7 +422,7 @@ struct NavigationTabView: View {
     }
 }
 
-// ─── Active Turn Navigation HUD Banner ────────────────────────────────
+// ─── Active Turn Navigation HUD Banner (KTM Signature Cut Corner) ────
 
 struct ActiveNavigationHudBanner: View {
     let update: NavigationUpdate
@@ -430,7 +431,7 @@ struct ActiveNavigationHudBanner: View {
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
                     .fill(KTMColors.orange)
                     .frame(width: 48, height: 48)
                 
@@ -469,18 +470,18 @@ struct ActiveNavigationHudBanner: View {
         }
         .padding(12)
         .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
                 .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(KTMColors.orange.opacity(0.8), lineWidth: 1)
+            KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                .stroke(KTMColors.orange.opacity(0.85), lineWidth: 1.2)
         )
         .shadow(color: Color.black.opacity(0.5), radius: 10, x: 0, y: 4)
     }
 }
 
-// ─── Premium Round Floating Map Action Button ─────────────────────────
+// ─── Premium Cut-Corner Map Action Button ────────────────────────────
 
 struct PremiumMapButton: View {
     let icon: String
@@ -490,11 +491,11 @@ struct PremiumMapButton: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle()
-                    .fill(Color(red: 0.10, green: 0.11, blue: 0.13).opacity(0.92))
+                KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                    .fill(Color(red: 0.10, green: 0.11, blue: 0.13).opacity(0.94))
                     .frame(width: 44, height: 44)
                 
-                Circle()
+                KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
                     .stroke(isActive ? KTMColors.orange : Color.white.opacity(0.15), lineWidth: 1.2)
                     .frame(width: 44, height: 44)
                 

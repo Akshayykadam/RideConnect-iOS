@@ -71,16 +71,18 @@ struct MainTabView: View {
                     }, onNavigateToNavigation: {
                         selectedTab = .navigation
                     })
+                    .padding(.bottom, 80)
                 case .navigation:
                     NavigationTabView()
                 case .rides:
                     RidesTabView()
+                        .padding(.bottom, 80)
                 case .settings:
                     SettingsTabView()
+                        .padding(.bottom, 80)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.bottom, 80) // Account for custom tab bar height
             
             // Custom Bottom Navigation Bar
             VStack(spacing: 0) {

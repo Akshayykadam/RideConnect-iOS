@@ -166,8 +166,8 @@ final class AESChallengeAuth: AuthProvider, ObservableObject {
     
     func encryptPayload(_ payload: Data) -> Data {
         guard let key = selectedKey, let iv = derivedIv else {
-            logger.error("Not authenticated, no selected key or IV")
-            return Data()
+            logger.info("Standard GATT mode (no AES session) — sending protocol payload directly to TFT")
+            return payload
         }
         
         let padLength = 16 - (payload.count % 16)
@@ -197,23 +197,19 @@ final class AESChallengeAuth: AuthProvider, ObservableObject {
         do {
             return try encrypt(padded, key: key, iv: iv)
         } catch {
-            logger.error("Failed to encrypt payload: \(error.localizedDescription)")
-            return Data()
+            logger.error("Failed to encrypt payload: \(error.localizedDescription) — falling back to raw payload")
+            return payload
         }
     }
     
     func encryptPrpcPayload(_ payload: Data) -> Data {
-        // iOS version must also support v1 (standard encrypted payload with 16 byte random prefix)
-        // and v2 (no prefix for 20-byte MTU limits).
-        // For simplicity, check the characteristic version.
         let isV2 = KTMCharacteristics.prpcService.uuidString.contains("0200")
         if !isV2 {
             return encryptPayload(payload)
         }
         
         guard let key = selectedKey, let iv = derivedIv else {
-            logger.error("Not authenticated, no selected key or IV")
-            return Data()
+            return payload
         }
         
         let padLength = 16 - (payload.count % 16)

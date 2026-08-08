@@ -295,7 +295,7 @@ struct DashboardView: View {
                         .padding(.top, 16)
                         
                         // ─── Selected Bike Specs Card ─────────────────────────────────
-                        let activeModel = viewModel.bikeModel ?? selectedBike
+                        let activeModel = selectedBike
                         let bike = getBikeDetails(for: activeModel)
                         
                         VStack(spacing: 0) {
@@ -516,20 +516,13 @@ struct DashboardView: View {
                         // ─── Start Navigation CTA ────────────────────────────────────
                         Spacer().frame(height: 12)
                         KTMButton(
-                            text: viewModel.isNavigating ? "VIEW NAVIGATION HUD" : "START NAVIGATION",
+                            text: viewModel.isNavigating ? "VIEW ACTIVE NAVIGATION" : "START MOTORCYCLE NAVIGATION",
                             icon: "location.fill",
-                            enabled: viewModel.connectionState.isConnected || viewModel.isNavigating
+                            enabled: true
                         ) {
                             onNavigateToNavigation()
                         }
                         .padding(.horizontal, 24)
-                        
-                        if !viewModel.connectionState.isConnected && !viewModel.isNavigating {
-                            Text("CONNECT TO KTM DASHBOARD TO ENABLE")
-                                .font(KTMFonts.labelSmall(size: 9))
-                                .foregroundColor(KTMColors.textTertiary)
-                                .tracking(1.5)
-                        }
                         
                         Spacer().frame(height: 32)
                     }
