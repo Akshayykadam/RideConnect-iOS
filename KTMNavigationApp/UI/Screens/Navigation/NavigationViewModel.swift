@@ -93,7 +93,19 @@ final class NavigationViewModel: NSObject, ObservableObject {
             self.searchResults = []
             self.selectMapCoordinate(location.coordinate, title: location.title)
         case .searchQuery(let cleanQuery):
-            self.searchCompleter.queryFragment = cleanQuery
+            self.searchQuery = cleanQuery
+            self.searchResults = []
+            let searchRequest = MKLocalSearch.Request()
+            searchRequest.naturalLanguageQuery = cleanQuery
+            if let currentLoc = DeviceSensorProvider.shared.location {
+                searchRequest.region = MKCoordinateRegion(center: currentLoc.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.2, longitudeDelta: 0.2))
+            }
+            let search = MKLocalSearch(request: searchRequest)
+            search.start { [weak self] response, error in
+                guard let self = self, let item = response?.mapItems.first else { return }
+                let title = item.name ?? cleanQuery
+                self.selectMapCoordinate(item.placemark.coordinate, title: title)
+            }
         case .notFound:
             break
         }
