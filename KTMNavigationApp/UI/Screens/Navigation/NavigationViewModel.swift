@@ -81,7 +81,12 @@ final class NavigationViewModel: NSObject, ObservableObject {
             break
         }
     }
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+    
     func selectSearchResult(_ completion: MKLocalSearchCompletion) {
+        dismissKeyboard()
         searchQuery = ""
         searchResults = []
         let searchRequest = MKLocalSearch.Request(completion: completion)
@@ -104,6 +109,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     }
     
     func selectMapCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Pinned Location") {
+        dismissKeyboard()
         self.previewMapCoordinate(coordinate, title: title)
     }
     
@@ -120,6 +126,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     }
     
     func startSelectedDestinationNavigation() {
+        dismissKeyboard()
         guard let dest = selectedDestination else { return }
         if activeProvider == nil {
             activeProvider = MapKitProvider(destination: dest)
@@ -130,6 +137,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     }
     
     func startMapKitNavigation(to coordinate: CLLocationCoordinate2D, title: String? = nil) {
+        dismissKeyboard()
         self.previewMapCoordinate(coordinate, title: title ?? "Destination")
         self.startSelectedDestinationNavigation()
     }

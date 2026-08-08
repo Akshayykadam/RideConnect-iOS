@@ -91,6 +91,7 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
             CBConnectPeripheralOptionNotifyOnDisconnectionKey: true
         ])
         
+        UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: "last_connected_ble_uuid")
         logger.info("Connecting to \(scanResult.name) [\(scanResult.id)]")
     }
     
@@ -254,7 +255,41 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
 extension BLEConnectionManager: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         logger.info("Bluetooth state: \(central.state.rawValue)")
-        if central.state != .poweredOn {
+        if central.state == .poweredOn {
+            // Auto-reconnect to known KTM peripheral
+            if let uuidStr = UserDefaults.standard.string(forKey: "last_connected_ble_uuid"),
+               let uuid = UUID(uuidString: uuidStr) {
+                let peripherals = central.retrievePeripherals(withIdentifiers: [uuid])
+                if let p = peripherals.first {
+                    logger.info("Auto-connecting to previously paired KTM: \(p.name ?? uuidStr)")
+                    connectedPeripheral = p
+                    p.delegate = self
+                    DispatchQueue.main.async { self.connectionState = .connecting }
+                    central.connect(p, options: [
+                        CBConnectPeripheralOptionNotifyOnConnectionKey: true,
+                        CBConnectPeripheralOptionNotifyOnDisconnectionKey: true
+                    ])
+                    return
+                }
+            }
+            
+            // Check if already connected at iOS system level
+            let connected = central.retrieveConnectedPeripherals(withServices: [KTMCharacteristics.mainService])
+            if let p = connected.first {
+                logger.info("Auto-connecting to system-paired KTM: \(p.name ?? "KTM TFT")")
+                connectedPeripheral = p
+                p.delegate = self
+                DispatchQueue.main.async { self.connectionState = .connecting }
+                central.connect(p, options: [
+                    CBConnectPeripheralOptionNotifyOnConnectionKey: true,
+                    CBConnectPeripheralOptionNotifyOnDisconnectionKey: true
+                ])
+                return
+            }
+            
+            // Otherwise start auto-scanning for nearby KTM motorcycles
+            startScan()
+        } else {
             DispatchQueue.main.async {
                 self.connectionState = .disconnected
             }
@@ -265,6 +300,23 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         DispatchQueue.main.async {
             self.scanner.didDiscover(peripheral: peripheral, rssi: RSSI)
+            
+            // Auto-connect to nearby KTM if not connected
+            let autoConnectEnabled = UserDefaults.standard.object(forKey: "ble_auto_reconnect") as? Bool ?? true
+            if autoConnectEnabled && (self.connectionState == .disconnected || self.connectionState == .scanning) {
+                let name = peripheral.name ?? ""
+                let lower = name.lowercased()
+                if lower.contains("ktm") || lower.contains("duke") || lower.contains("adventure") || lower.contains("tft") || lower.contains("my ride") {
+                    self.logger.info("Auto-connecting to discovered KTM peripheral: \(name)")
+                    let scanData = BLEScanner.ScanResultData(
+                        id: peripheral.identifier.uuidString,
+                        peripheral: peripheral,
+                        name: name,
+                        rssi: RSSI.intValue
+                    )
+                    self.connect(to: scanData)
+                }
+            }
         }
     }
     

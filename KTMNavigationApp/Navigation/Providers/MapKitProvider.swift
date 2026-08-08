@@ -77,10 +77,23 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 
                 locationManager.startUpdatingLocation()
                 
-                // Send initial update
-                if let firstStep = route.steps.first {
-                    sendUpdate(for: firstStep, distance: Int(firstStep.distance))
-                }
+                // Send initial update immediately so navigation cards display on Map & Dashboard
+                let firstMeaningfulStep = route.steps.first(where: { !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) ?? route.steps.first
+                let firstInstruction = (firstMeaningfulStep?.instructions.isEmpty == false) ? firstMeaningfulStep!.instructions : "Follow motorcycle route"
+                let firstDist = firstMeaningfulStep.map { Int($0.distance) } ?? Int(route.distance)
+                let initialTurnIcon = firstMeaningfulStep.map { self.parseTurnDirection($0.instructions) } ?? TurnIcon.goStraight
+                
+                let initialUpdate = NavigationUpdate(
+                    turnIcon: initialTurnIcon,
+                    distanceToTurnMeters: firstDist > 0 ? firstDist : Int(route.distance),
+                    turnInstruction: firstInstruction,
+                    turnExtraInfo: route.name,
+                    etaMinutes: self.etaMinutes,
+                    remainingDistanceMeters: self.remainingDistanceMeters,
+                    isActive: true,
+                    providerName: self.name
+                )
+                self.updateSubject.send(initialUpdate)
             }
         } catch {
             print("Failed to calculate route: \(error.localizedDescription)")

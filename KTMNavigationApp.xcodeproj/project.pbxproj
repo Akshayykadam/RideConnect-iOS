@@ -61,6 +61,7 @@
 		B1F0029A2A2EAE2F00000099 /* Guide/SetupGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002992A2EAE2F00000099 /* Guide/SetupGuideView.swift */; };
 		B1F0029B2A2EAE2F0000009A /* MapKitMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */; };
 		B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */; };
+		F1F001FD2A2EAE2F0000003F /* NotificationNavigationParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001FE2A2EAE2F0000003F /* NotificationNavigationParser.swift */; };
 		F1F001D12A2EAE2F00000001 /* img_ktm_adventure.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D02A2EAE2F00000001 /* img_ktm_adventure.png */; };
 		F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */; };
 		F1F001D52A2EAE2F00000001 /* img_ktm_duke.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */; };
@@ -99,6 +100,7 @@
 		F1F001E52A2EAE2F00000010 /* NavigationEngine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationEngine.swift; sourceTree = "<group>"; };
 		F1F001E72A2EAE2F00000011 /* NavigationProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationProvider.swift; sourceTree = "<group>"; };
 		F1F001E92A2EAE2F00000012 /* MapKitProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MapKitProvider.swift; sourceTree = "<group>"; };
+		F1F001FE2A2EAE2F0000003F /* NotificationNavigationParser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NotificationNavigationParser.swift; sourceTree = "<group>"; };
 		F1F001EB2A2EAE2F00000013 /* SimulatorProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SimulatorProvider.swift; sourceTree = "<group>"; };
 		F1F001ED2A2EAE2F00000014 /* RideRecorder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RideRecorder.swift; sourceTree = "<group>"; };
 		F1F001EF2A2EAE2F00000015 /* RideAnalyzer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RideAnalyzer.swift; sourceTree = "<group>"; };
@@ -360,6 +362,7 @@
 			children = (
 				F1F001E72A2EAE2F00000011 /* NavigationProvider.swift */,
 				F1F001E92A2EAE2F00000012 /* MapKitProvider.swift */,
+				F1F001FE2A2EAE2F0000003F /* NotificationNavigationParser.swift */,
 				F1F001EB2A2EAE2F00000013 /* SimulatorProvider.swift */,
 			);
 			path = Providers;
@@ -574,6 +577,7 @@
 				B1F001E62A2EAE2F00000010 /* NavigationEngine.swift in Sources */,
 				B1F001E82A2EAE2F00000011 /* NavigationProvider.swift in Sources */,
 				B1F001EA2A2EAE2F00000012 /* MapKitProvider.swift in Sources */,
+				F1F001FD2A2EAE2F0000003F /* NotificationNavigationParser.swift in Sources */,
 				B1F001EC2A2EAE2F00000013 /* SimulatorProvider.swift in Sources */,
 				B1F001EE2A2EAE2F00000014 /* RideRecorder.swift in Sources */,
 				B1F001F02A2EAE2F00000015 /* RideAnalyzer.swift in Sources */,

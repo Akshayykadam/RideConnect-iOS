@@ -864,17 +864,17 @@ struct BikeDetails {
     let category: String
 }
 
-func getBikeDetails(for model: String) -> BikeDetails {
-    switch model {
-    case "DUKE_390":
-        return BikeDetails(displayName: "KTM DUKE 390", imageName: "img_ktm_duke", engine: "398.7 cc", power: "46 PS", torque: "39 Nm", weight: "168 kg", category: "Naked streetfighter")
-    case "ADVENTURE_390":
-        return BikeDetails(displayName: "KTM 390 ADVENTURE", imageName: "img_ktm_adventure", engine: "398.7 cc", power: "46 PS", torque: "39 Nm", weight: "182 kg", category: "Travel Enduro")
-    case "DUKE_250":
+func getBikeDetails(for rawModel: String) -> BikeDetails {
+    let upper = rawModel.uppercased().replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: "-", with: "_")
+    if upper.contains("ADV") || upper.contains("ADVENTURE") {
+        if upper.contains("250") {
+            return BikeDetails(displayName: "KTM 250 ADVENTURE", imageName: "img_ktm_adventure_250", engine: "249.1 cc", power: "31 PS", torque: "25 Nm", weight: "177 kg", category: "Travel Enduro")
+        } else {
+            return BikeDetails(displayName: "KTM 390 ADVENTURE", imageName: "img_ktm_adventure", engine: "398.7 cc", power: "46 PS", torque: "39 Nm", weight: "182 kg", category: "Travel Enduro")
+        }
+    } else if upper.contains("250") {
         return BikeDetails(displayName: "KTM DUKE 250", imageName: "img_ktm_duke_250", engine: "249.1 cc", power: "31 PS", torque: "25 Nm", weight: "163 kg", category: "Naked streetfighter")
-    case "ADVENTURE_250":
-        return BikeDetails(displayName: "KTM 250 ADVENTURE", imageName: "img_ktm_adventure_250", engine: "249.1 cc", power: "31 PS", torque: "25 Nm", weight: "177 kg", category: "Travel Enduro")
-    default:
+    } else {
         return BikeDetails(displayName: "KTM DUKE 390", imageName: "img_ktm_duke", engine: "398.7 cc", power: "46 PS", torque: "39 Nm", weight: "168 kg", category: "Naked streetfighter")
     }
 }
