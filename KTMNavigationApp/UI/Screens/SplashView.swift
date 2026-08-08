@@ -14,29 +14,30 @@ struct SplashView: View {
             VStack(spacing: 24) {
                 Spacer()
                 
-                //Glowing KTM Icon / Text
+                // Glowing KTM Icon / Text
                 ZStack {
                     Circle()
                         .fill(KTMColors.orange)
-                        .frame(width: 120, height: 120)
+                        .frame(width: 140, height: 140)
                         .blur(radius: 40)
-                        .opacity(opacity * 0.6)
+                        .opacity(opacity * 0.4)
                     
                     KTMImage.appLogo()
-                        .frame(width: 180, height: 180)
+                        .frame(width: 140, height: 140)
                 }
                 .scaleEffect(scale)
                 
                 Spacer()
                 
-                VStack(spacing: 8) {
-                    Text("KTM COMPANION ENGINE")
-                        .font(KTMFonts.labelSmall(size: 11))
-                        .foregroundColor(KTMColors.textSecondary)
+                VStack(spacing: 6) {
+                    Text("RIDECONNECT")
+                        .font(KTMFonts.titleLarge(size: 16))
+                        .foregroundColor(KTMColors.textPrimary)
                         .tracking(3)
-                    Text("NATIVE IOS PORT")
-                        .font(KTMFonts.labelSmall(size: 9))
-                        .foregroundColor(KTMColors.textTertiary)
+                        .bold()
+                    Text("KTM MOTORCYCLE COMPANION")
+                        .font(KTMFonts.labelSmall(size: 10))
+                        .foregroundColor(KTMColors.orange)
                         .tracking(2)
                 }
                 .offset(y: textOffset)

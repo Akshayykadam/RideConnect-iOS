@@ -16,7 +16,7 @@ struct MapKitMapView: UIViewRepresentable {
         mapView.delegate = context.coordinator
         mapView.showsUserLocation = true
         mapView.userTrackingMode = .followWithHeading
-        mapView.showsCompass = true
+        mapView.showsCompass = false
         mapView.showsScale = true
         mapView.isPitchEnabled = false // Strictly 2D mode for motorcycle navigation
         
@@ -26,6 +26,17 @@ struct MapKitMapView: UIViewRepresentable {
         return mapView
     }
     
+    private func hideAttributionSubviews(in view: UIView) {
+        for subview in view.subviews {
+            let name = String(describing: type(of: subview))
+            if name.contains("Attribution") || name.contains("MKAttribution") || name.contains("Legal") {
+                subview.isHidden = true
+                subview.alpha = 0
+            }
+            hideAttributionSubviews(in: subview)
+        }
+    }
+    
     func updateUIView(_ mapView: MKMapView, context: Context) {
         context.coordinator.parent = self
         
@@ -33,6 +44,9 @@ struct MapKitMapView: UIViewRepresentable {
         mapView.mapType = isSatellite ? .hybrid : .standard
         mapView.showsTraffic = showsTraffic
         mapView.isPitchEnabled = false // Enforce 2D view
+        
+        // Hide Apple Maps attribution logo & legal subviews
+        hideAttributionSubviews(in: mapView)
         
         // 2. Handle Recenter Trigger
         if context.coordinator.lastRecenterTrigger != recenterTrigger {

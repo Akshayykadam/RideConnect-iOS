@@ -161,15 +161,26 @@ struct KTMImage {
     
     static func appLogo() -> some View {
         Group {
-            if let path = Bundle.main.path(forResource: "RideConnect", ofType: "png"),
+            if let path = Bundle.main.path(forResource: "AppLogo", ofType: "png") ?? Bundle.main.path(forResource: "appstore", ofType: "png") ?? Bundle.main.path(forResource: "RideConnect", ofType: "png"),
                let uiImage = UIImage(contentsOfFile: path) {
                 Image(uiImage: uiImage)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-            } else {
-                Image(systemName: "poweroutlet.type.k")
+                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 28, style: .continuous)
+                            .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+                    )
+            } else if let uiImage = UIImage(contentsOfFile: "/Users/akshaykadam/Desktop/RideConnect/AppIcons/appstore.png") {
+                Image(uiImage: uiImage)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            } else {
+                Image(systemName: "location.fill")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .foregroundColor(KTMColors.orange)
             }
         }
     }
@@ -391,3 +402,5 @@ struct KTMBluetoothIcon: View {
         }
     }
 }
+
+

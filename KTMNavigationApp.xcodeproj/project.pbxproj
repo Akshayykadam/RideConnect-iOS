@@ -7,11 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		F1F001D12A2EAE2F00000001 /* img_ktm_adventure.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D02A2EAE2F00000001 /* img_ktm_adventure.png */; };
-		F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */; };
-		F1F001D52A2EAE2F00000001 /* img_ktm_duke.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */; };
-		F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */; };
-		F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D82A2EAE2F00000001 /* RideConnect.png */; };
 		7B7309A2A91DBF96EB27A8F1 /* KTMLogCollector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 856D472C05F38B8D31817FD8 /* KTMLogCollector.swift */; };
 		AB8DE05EE69D24003A7C0143 /* ProfileChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B66A3CA2A879B47EA52D4CBD /* ProfileChartView.swift */; };
 		B1F001C82A2EAE2F00000001 /* KTMNavigationApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001C72A2EAE2F00000001 /* KTMNavigationApp.swift */; };
@@ -62,18 +57,20 @@
 		B1F002222A2EAE2F0000002E /* SegmentLeaderboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002212A2EAE2F0000002E /* SegmentLeaderboardView.swift */; };
 		B1F002282A2EAE2F00000031 /* SettingsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002272A2EAE2F00000031 /* SettingsTabView.swift */; };
 		B1F0022A2A2EAE2F00000032 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002292A2EAE2F00000032 /* Models.swift */; };
-		B1F0029A2A2EAE2F00000099 /* SetupGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002992A2EAE2F00000099 /* SetupGuideView.swift */; };
+		B1F0022C2A2EAE2F00000033 /* PersistenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0022B2A2EAE2F00000033 /* PersistenceController.swift */; };
+		B1F0029A2A2EAE2F00000099 /* Guide/SetupGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002992A2EAE2F00000099 /* Guide/SetupGuideView.swift */; };
 		B1F0029B2A2EAE2F0000009A /* MapKitMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */; };
 		B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */; };
-		B1F0022C2A2EAE2F00000033 /* PersistenceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0022B2A2EAE2F00000033 /* PersistenceController.swift */; };
+		F1F001D12A2EAE2F00000001 /* img_ktm_adventure.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D02A2EAE2F00000001 /* img_ktm_adventure.png */; };
+		F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */; };
+		F1F001D52A2EAE2F00000001 /* img_ktm_duke.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */; };
+		F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */; };
+		F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D82A2EAE2F00000001 /* RideConnect.png */; };
+		F1F001EA2A2EAE2F00000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1F001E92A2EAE2F00000001 /* Assets.xcassets */; };
+		F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001EC2A2EAE2F00000001 /* AppLogo.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		F1F001D02A2EAE2F00000001 /* img_ktm_adventure.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = img_ktm_adventure.png; path = img_ktm_adventure.png; sourceTree = "<group>"; };
-		F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = img_ktm_adventure_250.png; path = img_ktm_adventure_250.png; sourceTree = "<group>"; };
-		F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = img_ktm_duke.png; path = img_ktm_duke.png; sourceTree = "<group>"; };
-		F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = img_ktm_duke_250.png; path = img_ktm_duke_250.png; sourceTree = "<group>"; };
-		F1F001D82A2EAE2F00000001 /* RideConnect.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = RideConnect.png; path = RideConnect.png; sourceTree = "<group>"; };
 		856D472C05F38B8D31817FD8 /* KTMLogCollector.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; name = KTMLogCollector.swift; path = ../../Services/KTMLogCollector.swift; sourceTree = "<group>"; };
 		B66A3CA2A879B47EA52D4CBD /* ProfileChartView.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; name = ProfileChartView.swift; path = ../../../../../UI/Screens/Rides/Detail/ProfileChartView.swift; sourceTree = "<group>"; };
 		F1F001C22A2EAE2F00000000 /* KTMNavigationApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KTMNavigationApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -82,10 +79,17 @@
 		F1F001CB2A2EAE2F00000003 /* ConnectionState.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ConnectionState.swift; sourceTree = "<group>"; };
 		F1F001CD2A2EAE2F00000004 /* BLEScanner.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BLEScanner.swift; sourceTree = "<group>"; };
 		F1F001CF2A2EAE2F00000005 /* BLEQueue.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BLEQueue.swift; sourceTree = "<group>"; };
+		F1F001D02A2EAE2F00000001 /* img_ktm_adventure.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_adventure.png; sourceTree = "<group>"; };
 		F1F001D12A2EAE2F00000006 /* BLEDiagnostics.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BLEDiagnostics.swift; sourceTree = "<group>"; };
+		F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_adventure_250.png; sourceTree = "<group>"; };
 		F1F001D32A2EAE2F00000007 /* BLEConnectionManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BLEConnectionManager.swift; sourceTree = "<group>"; };
+		F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_duke.png; sourceTree = "<group>"; };
 		F1F001D52A2EAE2F00000008 /* KTMCharacteristics.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMCharacteristics.swift; sourceTree = "<group>"; };
+		F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_duke_250.png; sourceTree = "<group>"; };
 		F1F001D72A2EAE2F00000009 /* TurnIcon.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TurnIcon.swift; sourceTree = "<group>"; };
+		F1F001D82A2EAE2F00000001 /* RideConnect.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = RideConnect.png; sourceTree = "<group>"; };
+		F1F001E92A2EAE2F00000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Assets.xcassets; sourceTree = "<group>"; };
+		F1F001EC2A2EAE2F00000001 /* AppLogo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = AppLogo.png; sourceTree = "<group>"; };
 		F1F001D92A2EAE2F0000000A /* NavigationState.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationState.swift; sourceTree = "<group>"; };
 		F1F001DB2A2EAE2F0000000B /* KTMProtocolEncoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMProtocolEncoder.swift; sourceTree = "<group>"; };
 		F1F001DD2A2EAE2F0000000C /* KTMProtocolDecoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMProtocolDecoder.swift; sourceTree = "<group>"; };
@@ -125,11 +129,11 @@
 		F1F002212A2EAE2F0000002E /* SegmentLeaderboardView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SegmentLeaderboardView.swift; sourceTree = "<group>"; };
 		F1F002272A2EAE2F00000031 /* SettingsTabView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SettingsTabView.swift; sourceTree = "<group>"; };
 		F1F002292A2EAE2F00000032 /* Models.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
-		F1F002992A2EAE2F00000099 /* SetupGuideView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Guide/SetupGuideView.swift; sourceTree = "<group>"; };
-		F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MapKitMapView.swift; sourceTree = "<group>"; };
-		F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GoogleMapsUrlParser.swift; sourceTree = "<group>"; };
 		F1F0022B2A2EAE2F00000033 /* PersistenceController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PersistenceController.swift; sourceTree = "<group>"; };
 		F1F0022F2A2EAE2F00000035 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		F1F002992A2EAE2F00000099 /* Guide/SetupGuideView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Guide/SetupGuideView.swift; sourceTree = "<group>"; };
+		F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MapKitMapView.swift; sourceTree = "<group>"; };
+		F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GoogleMapsUrlParser.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -248,14 +252,6 @@
 			path = Data;
 			sourceTree = "<group>";
 		};
-		F1F001C22A2EAE2F00000003 /* Telemetry */ = {
-			isa = PBXGroup;
-			children = (
-				F1F0022D2A2EAE2F00000034 /* TelemetryManager.swift */,
-			);
-			path = Telemetry;
-			sourceTree = "<group>";
-		};
 		F1F001C22A2EAE2F00000004 /* Sensor */ = {
 			isa = PBXGroup;
 			children = (
@@ -344,6 +340,8 @@
 				F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */,
 				F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */,
 				F1F001D82A2EAE2F00000001 /* RideConnect.png */,
+				F1F001EC2A2EAE2F00000001 /* AppLogo.png */,
+				F1F001E92A2EAE2F00000001 /* Assets.xcassets */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -398,12 +396,11 @@
 				F1F002032A2EAE2F0000001F /* SplashView.swift */,
 				F1F002052A2EAE2F00000020 /* OnboardingView.swift */,
 				F1F002072A2EAE2F00000021 /* MainTabView.swift */,
-				F1F002992A2EAE2F00000099 /* SetupGuideView.swift */,
+				F1F002992A2EAE2F00000099 /* Guide/SetupGuideView.swift */,
 				F1F001ED2A2EAE2F000000F0 /* Dashboard */,
 				F1F001ED2A2EAE2F000000F1 /* Connection */,
 				F1F001ED2A2EAE2F000000F2 /* Navigation */,
 				F1F001ED2A2EAE2F000000F3 /* Rides */,
-				F1F001ED2A2EAE2F000000F4 /* Telemetry */,
 				F1F001ED2A2EAE2F000000F9 /* Settings */,
 			);
 			path = Screens;
@@ -547,6 +544,8 @@
 				F1F001D52A2EAE2F00000001 /* img_ktm_duke.png in Resources */,
 				F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */,
 				F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */,
+				F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */,
+				F1F001EA2A2EAE2F00000001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -604,7 +603,7 @@
 				B1F002202A2EAE2F0000002D /* SegmentLeaderboardViewModel.swift in Sources */,
 				B1F002222A2EAE2F0000002E /* SegmentLeaderboardView.swift in Sources */,
 				B1F002282A2EAE2F00000031 /* SettingsTabView.swift in Sources */,
-				B1F0029A2A2EAE2F00000099 /* SetupGuideView.swift in Sources */,
+				B1F0029A2A2EAE2F00000099 /* Guide/SetupGuideView.swift in Sources */,
 				B1F0029B2A2EAE2F0000009A /* MapKitMapView.swift in Sources */,
 				B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */,
 				B1F0022A2A2EAE2F00000032 /* Models.swift in Sources */,
@@ -764,6 +763,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -796,6 +796,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;

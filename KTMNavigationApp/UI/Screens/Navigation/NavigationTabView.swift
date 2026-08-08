@@ -12,7 +12,7 @@ struct NavigationTabView: View {
     
     var body: some View {
         ZStack(alignment: .top) {
-            // ─── 1. Full Screen 2D Map Layer (Edge-to-Edge) ───────────────
+            // ─── 1. Full Screen 2D Motorcycle Map Layer (Edge-to-Edge) ────
             MapKitMapView(
                 destinationCoordinate: viewModel.selectedDestination,
                 destinationTitle: viewModel.selectedDestinationTitle,
@@ -231,7 +231,7 @@ struct NavigationTabView: View {
                     }
                     
                     // Live Traffic Layer Toggle
-                    MapControlButton(icon: "car.2.fill", isActive: showsTraffic) {
+                    MapControlButton(icon: "road.lanes", isActive: showsTraffic) {
                         KTMHaptics.light()
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                             showsTraffic.toggle()
@@ -260,7 +260,7 @@ struct NavigationTabView: View {
                             }
                             
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("DESTINATION PINNED")
+                                Text("MOTORCYCLE ROUTE PINNED")
                                     .font(KTMFonts.labelSmall(size: 10))
                                     .foregroundColor(KTMColors.orange)
                                     .tracking(1.0)
@@ -271,7 +271,7 @@ struct NavigationTabView: View {
                                     .foregroundColor(KTMColors.textPrimary)
                                     .lineLimit(1)
                                 
-                                Text("Ready to stream route directions to KTM TFT display.")
+                                Text("Ready to stream bike turn directions to KTM TFT display.")
                                     .font(KTMFonts.bodyRegular(size: 12))
                                     .foregroundColor(KTMColors.textSecondary)
                             }
@@ -288,8 +288,8 @@ struct NavigationTabView: View {
                             }
                         }
                         
-                        // Primary CTA: Start Navigation Button
-                        KTMButton(text: "START RIDE NAVIGATION", icon: "location.fill") {
+                        // Primary CTA: Start Motorcycle Navigation Button
+                        KTMButton(text: "START MOTORCYCLE RIDE", icon: "location.fill") {
                             KTMHaptics.medium()
                             viewModel.startSelectedDestinationNavigation()
                         }
@@ -324,7 +324,7 @@ struct NavigationTabView: View {
                             Divider().background(KTMColors.surfaceHighlight).frame(height: 26)
                             Spacer()
                             
-                            NavStatItem(iconName: "map.fill", label: "PROVIDER", value: preferredNavName)
+                            NavStatItem(iconName: "map.fill", label: "MODE", value: "BIKE ROUTE")
                         }
                         
                         KTMButton(text: "STOP NAVIGATION", icon: "stop.fill") {
@@ -461,7 +461,7 @@ struct NavigationTabView: View {
         case "KURVIGER": return "KURVIGER"
         case "OSMAND": return "OSMAND"
         case "CALIMOTO": return "CALIMOTO"
-        default: return "MAPKIT"
+        default: return "BIKE ROUTE"
         }
     }
 }
