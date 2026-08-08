@@ -91,17 +91,17 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         heartbeatTimer = nil
         
         Task {
-            await provider.start()
-            await MainActor.run {
-                self.navState = .navigating
-            }
-            
             providerCancellable = provider.navigationUpdates
                 .receive(on: writeQueue)
                 .sink { [weak self] update in
                     KTMLogCollector.shared.add("[NAV-ENGINE] 📡 TFT Push: \(update.turnInstruction) (\(update.distanceToTurnMeters)m) ETA: \(update.etaMinutes)m")
                     self?.processUpdate(update)
                 }
+            
+            await provider.start()
+            await MainActor.run {
+                self.navState = .navigating
+            }
             
             // Start a 2-second heartbeat timer on MainActor to continuously refresh the TFT display
             await MainActor.run {

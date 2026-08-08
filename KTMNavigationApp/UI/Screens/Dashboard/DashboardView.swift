@@ -322,23 +322,28 @@ struct DashboardView: View {
                             
                             // Selection / Connected Badge
                             Button(action: {
-                                showConnectionSheet = true
+                                KTMHaptics.medium()
+                                if viewModel.connectionState.isConnected {
+                                    showConnectionSheet = true
+                                } else {
+                                    BLEConnectionManager.shared.retryConnection()
+                                }
                             }) {
                                 HStack(spacing: 6) {
-                                    KTMBluetoothIcon()
-                                        .frame(width: 11, height: 13)
-                                    Text(viewModel.connectionState.isConnected ? "CONNECTED" : "CONNECT NOW")
+                                    Image(systemName: viewModel.connectionState.isConnected ? "checkmark.circle.fill" : "arrow.clockwise.circle.fill")
+                                        .font(.system(size: 12, weight: .bold))
+                                    Text(viewModel.connectionState.isConnected ? "CONNECTED" : "RECONNECT BIKE")
                                         .font(KTMFonts.labelSmall(size: 11))
                                         .tracking(1.5)
                                 }
                                 .foregroundColor(viewModel.connectionState.isConnected ? KTMColors.success : KTMColors.orange)
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 8)
-                                .background(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.1) : KTMColors.orange.opacity(0.1))
+                                .background(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.1) : KTMColors.orange.opacity(0.18))
                                 .clipShape(KTMCutCornerShape(cutSize: 6))
                                 .overlay(
                                     KTMCutCornerShape(cutSize: 6)
-                                        .stroke(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.3) : KTMColors.orange.opacity(0.3), lineWidth: 1)
+                                        .stroke(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.3) : KTMColors.orange.opacity(0.6), lineWidth: 1)
                                 )
                             }
                             

@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import CoreLocation
 import MapKit
+import UIKit
 
 @MainActor
 final class NavigationViewModel: NSObject, ObservableObject {
@@ -17,6 +18,11 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var remainingRouteCoordinates: [CLLocationCoordinate2D] = []
     @Published var showArrivalDialog = false
     @Published var isPickingDestinationOnMap = false
+    
+    // Google Maps Clipboard Link Detection
+    @Published var detectedClipboardUrl: String?
+    @Published var detectedClipboardTitle: String?
+    private var lastCheckedClipboard: String?
     
     private let navigationEngine = NavigationEngine.shared
     private let bleConnectionManager = BLEConnectionManager.shared
@@ -92,6 +98,44 @@ final class NavigationViewModel: NSObject, ObservableObject {
             break
         }
     }
+    
+    func checkClipboard() {
+        guard UIPasteboard.general.hasStrings,
+              let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty,
+              text != lastCheckedClipboard else { return }
+        
+        if text.contains("http") || text.contains("geo:") || text.contains("maps") {
+            Task {
+                let result = await GoogleMapsUrlParser.parseSharedText(text)
+                if case .location(let loc) = result {
+                    await MainActor.run {
+                        self.detectedClipboardUrl = text
+                        self.detectedClipboardTitle = loc.title
+                    }
+                }
+            }
+        }
+    }
+    
+    func useDetectedClipboardLocation() {
+        guard let url = detectedClipboardUrl else { return }
+        lastCheckedClipboard = url
+        detectedClipboardUrl = nil
+        detectedClipboardTitle = nil
+        Task {
+            await handleSharedUrlOrText(url)
+        }
+    }
+    
+    func dismissClipboardBanner() {
+        if let url = detectedClipboardUrl {
+            lastCheckedClipboard = url
+        }
+        detectedClipboardUrl = nil
+        detectedClipboardTitle = nil
+    }
+    
     private func dismissKeyboard() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }

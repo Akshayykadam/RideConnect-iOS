@@ -39,7 +39,7 @@ enum GoogleMapsUrlParser {
             return .location(ParsedLocation(coordinate: coords, title: title))
         }
         
-        // 3. Extract URL from text and resolve network redirects if short link (maps.app.goo.gl, etc.)
+        // 3. Extract URL from text and resolve network redirects (maps.app.goo.gl, etc.)
         if let urlString = extractUrlString(from: trimmed), let url = URL(string: urlString) {
             let resolved = await resolveUrl(url)
             if case .location = resolved {
@@ -70,6 +70,19 @@ enum GoogleMapsUrlParser {
         return .notFound
     }
     
+    // MARK: - Redirect Session Delegate
+    
+    private final class RedirectSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        var collectedUrls: [URL] = []
+        
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            if let newUrl = request.url {
+                collectedUrls.append(newUrl)
+            }
+            completionHandler(request)
+        }
+    }
+    
     // MARK: - Pattern Parsers
     
     private static func extractGeoUriCoords(from text: String) -> CLLocationCoordinate2D? {
@@ -88,30 +101,42 @@ enum GoogleMapsUrlParser {
     }
     
     private static func extractDirectCoords(from text: String) -> CLLocationCoordinate2D? {
-        // !3d<lat>!4d<lng> protobuf pattern
-        let protoPattern = #"!3d([-+]?\d{1,3}\.\d{3,15})!4d([-+]?\d{1,3}\.\d{3,15})"#
-        if let coords = matchRegexCoords(pattern: protoPattern, text: text) {
-            return coords
-        }
+        let decoded = text.removingPercentEncoding ?? text
+        let targets = [text, decoded]
         
-        // @lat,lng path pattern
-        let atPattern = #"@([-+]?\d{1,3}\.\d{3,15}),([-+]?\d{1,3}\.\d{3,15})"#
-        if let coords = matchRegexCoords(pattern: atPattern, text: text) {
-            return coords
-        }
-        
-        // ?q=lat,lng query pattern
-        let queryPattern = #"[?&](?:q|daddr|destination|query|ll)=([-+]?\d{1,3}\.\d{3,15})(?:,|%2C)([-+]?\d{1,3}\.\d{3,15})"#
-        if let coords = matchRegexCoords(pattern: queryPattern, text: text) {
-            return coords
+        for t in targets {
+            // !3d<lat>!4d<lng> protobuf pattern
+            let protoPattern = #"!3d([-+]?\d{1,3}\.\d{3,15})!4d([-+]?\d{1,3}\.\d{3,15})"#
+            if let coords = matchRegexCoords(pattern: protoPattern, text: t) {
+                return coords
+            }
+            
+            // @lat,lng path pattern
+            let atPattern = #"@([-+]?\d{1,3}\.\d{3,15}),([-+]?\d{1,3}\.\d{3,15})"#
+            if let coords = matchRegexCoords(pattern: atPattern, text: t) {
+                return coords
+            }
+            
+            // ?q=lat,lng query pattern
+            let queryPattern = #"[?&](?:q|daddr|destination|query|ll)=([-+]?\d{1,3}\.\d{3,15})(?:,|%2C)([-+]?\d{1,3}\.\d{3,15})"#
+            if let coords = matchRegexCoords(pattern: queryPattern, text: t) {
+                return coords
+            }
+            
+            // Raw lat,lng pattern
+            let rawPattern = #"([-+]?\d{1,2}\.\d{4,15})\s*(?:,|%2C)\s*([-+]?\d{1,3}\.\d{4,15})"#
+            if let coords = matchRegexCoords(pattern: rawPattern, text: t) {
+                return coords
+            }
         }
         
         return nil
     }
     
     private static func extractRawCoords(from text: String) -> CLLocationCoordinate2D? {
-        let rawPattern = #"([-+]?\d{1,2}\.\d{4,15})\s*,\s*([-+]?\d{1,3}\.\d{4,15})"#
-        return matchRegexCoords(pattern: rawPattern, text: text)
+        let decoded = text.removingPercentEncoding ?? text
+        let rawPattern = #"([-+]?\d{1,2}\.\d{4,15})\s*(?:,|%2C)\s*([-+]?\d{1,3}\.\d{4,15})"#
+        return matchRegexCoords(pattern: rawPattern, text: text) ?? matchRegexCoords(pattern: rawPattern, text: decoded)
     }
     
     private static func matchRegexCoords(pattern: String, text: String) -> CLLocationCoordinate2D? {
@@ -128,48 +153,79 @@ enum GoogleMapsUrlParser {
         return CLLocationCoordinate2D(latitude: lat, longitude: lng)
     }
     
+    private static func extractQueryParam(from url: URL) -> String? {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
+              let queryItems = components.queryItems else { return nil }
+        
+        for item in queryItems {
+            if ["q", "daddr", "destination", "query"].contains(item.name.lowercased()),
+               let val = item.value?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !val.isEmpty {
+                return val
+            }
+        }
+        return nil
+    }
+    
     private static func resolveUrl(_ url: URL) async -> ParseResult {
+        let urlStr = url.absoluteString
+        if let coords = extractDirectCoords(from: urlStr) {
+            let title = extractPlaceNameFromUrl(urlStr)
+            return .location(ParsedLocation(coordinate: coords, title: title))
+        }
+        
+        let delegate = RedirectSessionDelegate()
+        delegate.collectedUrls.append(url)
+        
+        let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: nil)
+        
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15", forHTTPHeaderField: "User-Agent")
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
         
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            if let httpResp = response as? HTTPURLResponse, let finalUrl = httpResp.url {
-                let urlString = finalUrl.absoluteString
-                if let coords = extractDirectCoords(from: urlString) {
-                    let title = extractPlaceNameFromUrl(urlString)
+            let (data, response) = try await session.data(for: request)
+            
+            var allUrls = delegate.collectedUrls
+            if let finalUrl = response.url {
+                allUrls.append(finalUrl)
+            }
+            
+            for u in allUrls {
+                let str = u.absoluteString
+                // 1. Direct coordinates in redirect URL
+                if let coords = extractDirectCoords(from: str) {
+                    let title = extractPlaceNameFromUrl(str)
                     return .location(ParsedLocation(coordinate: coords, title: title))
+                }
+                
+                // 2. Query parameter in redirect URL (q=TRENDS, DTC/93/5-A...)
+                if let queryParam = extractQueryParam(from: u) {
+                    if let coords = extractRawCoords(from: queryParam) {
+                        return .location(ParsedLocation(coordinate: coords, title: "Shared Location"))
+                    } else if queryParam.count >= 3 {
+                        let cleanTitle = queryParam.replacingOccurrences(of: "+", with: " ")
+                        logger.info("Resolved short link to address query via 302 Location header: \(cleanTitle)")
+                        return .searchQuery(cleanTitle)
+                    }
                 }
             }
             
+            // 3. Direct coordinates inside HTML body
             if let html = String(data: data, encoding: .utf8) {
-                // 1. Canonical URL in link tag
-                let canonicalPattern = #"href="(https://www\.google\.[a-z\.]+/maps/[^"]+)""#
-                if let regex = try? NSRegularExpression(pattern: canonicalPattern, options: .caseInsensitive),
-                   let match = regex.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
-                   let range = Range(match.range(at: 1), in: html) {
-                    let canonicalUrl = String(html[range])
-                    if let coords = extractDirectCoords(from: canonicalUrl) {
-                        let title = extractPlaceNameFromUrl(canonicalUrl)
-                        return .location(ParsedLocation(coordinate: coords, title: title))
-                    }
-                }
-                
-                // 2. Try center=lat%2Clon inside meta staticmap tag
-                let metaPattern = #"center=([-+]?\d{1,3}\.\d{4,15})%2C([-+]?\d{1,3}\.\d{4,15})"#
-                if let coords = matchRegexCoords(pattern: metaPattern, text: html) {
-                    return .location(ParsedLocation(coordinate: coords, title: "Shared Destination"))
-                }
-                
-                // 3. Try !3d!4d protobuf inside html source
-                let protoPattern = #"!3d([-+]?\d{1,3}\.\d{3,15})!4d([-+]?\d{1,3}\.\d{3,15})"#
-                if let coords = matchRegexCoords(pattern: protoPattern, text: html) {
-                    return .location(ParsedLocation(coordinate: coords, title: "Google Maps Destination"))
+                let decodedHtml = html.removingPercentEncoding ?? html
+                if let coords = extractDirectCoords(from: html) ?? extractDirectCoords(from: decodedHtml) {
+                    let title = extractPlaceNameFromUrl(urlStr)
+                    return .location(ParsedLocation(coordinate: coords, title: title))
                 }
             }
         } catch {
             logger.warning("Failed to resolve URL: \(error.localizedDescription)")
+        }
+        
+        let fallbackTitle = extractPlaceNameFromUrl(urlStr)
+        if !fallbackTitle.isEmpty && fallbackTitle != "Google Maps Destination" {
+            return .searchQuery(fallbackTitle)
         }
         
         return .notFound

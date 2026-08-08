@@ -48,8 +48,10 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     func calculateRoute() async -> MKRoute? {
         guard let dest = destinationCoordinate else { return nil }
         
+        let currentLoc = locationManager.location ?? DeviceSensorProvider.shared.location
+        
         let request = MKDirections.Request()
-        if let currentLoc = locationManager.location {
+        if let currentLoc = currentLoc {
             let sourcePlacemark = MKPlacemark(coordinate: currentLoc.coordinate)
             request.source = MKMapItem(placemark: sourcePlacemark)
         } else {

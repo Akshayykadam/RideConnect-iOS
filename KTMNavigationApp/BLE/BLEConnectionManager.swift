@@ -10,7 +10,7 @@ import os.log
 final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendable {
     static let shared = BLEConnectionManager()
     
-    private static let maxReconnectAttempts = 5
+    private static let maxReconnectAttempts = 15
     private static let reconnectBaseDelayMs: UInt64 = 1000
     private static let restoreIdentifier = "com.ktmnav.ios.central"
     
@@ -234,17 +234,80 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
         }
     }
     
+    /// Manually trigger a Bluetooth connection retry to the bike.
+    /// Resets auto-reconnect counters, checks system-paired devices, or starts scanning.
+    func retryConnection() {
+        userWantsDisconnect = false
+        reconnectAttempts = 0
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        
+        logger.info("Manual retry connection requested by user")
+        KTMLogCollector.shared.add("[BLE] 🔄 Manual connection retry requested")
+        
+        guard centralManager.state == .poweredOn else {
+            logger.warning("Cannot retry connection: Bluetooth is not powered on")
+            KTMLogCollector.shared.add("[BLE] ⚠️ Bluetooth powered OFF — turn on Bluetooth in iOS Settings")
+            connectionState = .error(message: "Bluetooth is powered off")
+            return
+        }
+        
+        // 1. Try reconnecting to known paired peripheral UUID
+        if let uuidStr = UserDefaults.standard.string(forKey: "last_connected_ble_uuid"),
+           let uuid = UUID(uuidString: uuidStr) {
+            let peripherals = centralManager.retrievePeripherals(withIdentifiers: [uuid])
+            if let p = peripherals.first {
+                KTMLogCollector.shared.add("[BLE] 🔄 Retrying connection to paired KTM: \(p.name ?? uuidStr)")
+                connectedPeripheral = p
+                p.delegate = self
+                DispatchQueue.main.async { self.connectionState = .connecting }
+                centralManager.connect(p, options: [
+                    CBConnectPeripheralOptionNotifyOnConnectionKey: true,
+                    CBConnectPeripheralOptionNotifyOnDisconnectionKey: true
+                ])
+                return
+            }
+        }
+        
+        // 2. Try system-connected peripherals with navigation service
+        let connected = centralManager.retrieveConnectedPeripherals(withServices: [KTMCharacteristics.mainService])
+        if let p = connected.first {
+            KTMLogCollector.shared.add("[BLE] 🔄 Retrying connection to system-paired KTM: \(p.name ?? "KTM TFT")")
+            connectedPeripheral = p
+            p.delegate = self
+            DispatchQueue.main.async { self.connectionState = .connecting }
+            centralManager.connect(p, options: [
+                CBConnectPeripheralOptionNotifyOnConnectionKey: true,
+                CBConnectPeripheralOptionNotifyOnDisconnectionKey: true
+            ])
+            return
+        }
+        
+        // 3. Fallback: Start background scan for KTM TFT devices
+        KTMLogCollector.shared.add("[BLE] 🔍 Scanning for nearby KTM TFT motorcycles...")
+        startScan()
+    }
+
     private func attemptReconnect() {
-        guard !userWantsDisconnect, let peripheral = connectedPeripheral else { return }
-        guard reconnectAttempts < Self.maxReconnectAttempts else {
-            logger.error("Max reconnect attempts reached")
-            connectionState = .error(message: "Connection lost after \(Self.maxReconnectAttempts) retries")
+        guard !userWantsDisconnect else { return }
+        
+        // If reached max immediate attempts, reset and pause for 5 seconds before retrying
+        if reconnectAttempts >= Self.maxReconnectAttempts {
+            reconnectAttempts = 0
+            KTMLogCollector.shared.add("[BLE] 🔄 Max retries reached — waiting 5s before background auto-scan")
+            reconnectTask = Task {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    self.retryConnection()
+                }
+            }
             return
         }
         
         reconnectAttempts += 1
         diagnostics.recordReconnect()
-        let delay = Self.reconnectBaseDelayMs * UInt64(reconnectAttempts)
+        let delay = Self.reconnectBaseDelayMs * UInt64(min(reconnectAttempts, 5))
         
         logger.info("Reconnecting attempt \(self.reconnectAttempts)/\(Self.maxReconnectAttempts) in \(delay)ms")
         
@@ -253,8 +316,12 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
             guard !Task.isCancelled else { return }
             
             await MainActor.run {
-                self.connectionState = .connecting
-                self.centralManager.connect(peripheral, options: nil)
+                if let peripheral = self.connectedPeripheral {
+                    self.connectionState = .connecting
+                    self.centralManager.connect(peripheral, options: nil)
+                } else {
+                    self.retryConnection()
+                }
             }
         }
     }
