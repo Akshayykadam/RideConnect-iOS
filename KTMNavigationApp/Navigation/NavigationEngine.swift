@@ -280,11 +280,16 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     }
     
     // MARK: - BLE Writes (Thread-Safe on writeQueue)
+    //
+    // Write types must match Android exactly:
+    //   070C (TBT Response)   → Write Request (.withResponse) — UNENCRYPTED
+    //   0703 (NavState)       → Write Request (.withResponse) — encrypted
+    //   0704-0709 (nav data)  → Write Command (.withoutResponse) — encrypted
     
     private func writeNavigationState(_ state: NavigationStateData) {
         let raw = KTMProtocolEncoder.encodeNavigationState(state)
         let encrypted = authProvider.encryptPayload(raw)
-        bleConnectionManager.writeCharacteristicNoResponse(
+        bleConnectionManager.writeCharacteristicWithResponse(
             serviceUUID: KTMCharacteristics.mainService,
             characteristicUUID: KTMCharacteristics.navigationState,
             data: encrypted
@@ -292,8 +297,9 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     }
     
     private func sendTbtAccepted() {
+        // TBT_NAVIGATION_RESPONSE is sent UNENCRYPTED per protocol analysis
         let raw = KTMProtocolEncoder.encodeTbtResponse(KTMCharacteristics.TbtResponse.accepted)
-        bleConnectionManager.writeCharacteristicNoResponse(
+        bleConnectionManager.writeCharacteristicWithResponse(
             serviceUUID: KTMCharacteristics.mainService,
             characteristicUUID: KTMCharacteristics.tbtNavigationResponse,
             data: raw

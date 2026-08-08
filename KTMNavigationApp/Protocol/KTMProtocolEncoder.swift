@@ -3,91 +3,102 @@ import os.log
 
 /// Encodes domain objects into byte payloads for KTM TFT BLE characteristics.
 ///
-/// All payloads must match the Android implementation byte-for-byte.
-/// Navigation characteristics (0703-0709) require:
-///   - 16-byte random header prefix
-///   - ASCII text (normalized, diacritics stripped)
-///   - Padding to 16-byte AES block boundary
+/// Payloads are then encrypted by AESChallengeAuth.encryptPayload() which adds
+/// the 16-byte random header + AES block padding + encryption. The encoder itself
+/// must produce the SAME raw bytes as the Android KtmProtocolEncoder — no double-wrapping.
 struct KTMProtocolEncoder {
     private static let logger = Logger(subsystem: "com.ktmnav.ios", category: "ProtocolEncoder")
     
+    // ─── Navigation State (0703) ─────────────────────────────────────
+    
+    /// Raw 2-byte navigation state. encryptPayload will wrap + encrypt.
+    static func encodeNavigationState(_ state: NavigationStateData) -> Data {
+        state.data
+    }
+    
     // ─── Turn Icon (0704) ────────────────────────────────────────────
     
-    /// Encodes a turn icon code into a padded 16+ byte payload.
-    /// Layout: [16 random bytes] [1 byte icon code] [padding to 16-byte boundary] [1 byte pad length]
+    /// Encodes a turn icon with visibility byte prefix.
+    /// Layout: [0x03 (visible), iconCode] or [0x01 (hidden)]
     static func encodeTurnIcon(_ icon: TurnIcon) -> Data {
-        wrapNavPayload(Data([UInt8(icon.rawValue)]))
+        if icon == .none {
+            return Data([0x01]) // Hidden/NONE
+        }
+        return Data([0x03, UInt8(icon.rawValue)]) // Visible + icon code
     }
     
     // ─── Turn Distance (0705) ────────────────────────────────────────
     
-    /// Encodes distance-to-turn in meters as 4-byte little-endian Int32.
+    /// Encodes distance-to-turn as formatted string with visibility byte.
+    /// Layout: [0x03 (visible), ASCII "150 m"] or [0x01 (hidden)]
     static func encodeTurnDistance(_ distanceMeters: Int) -> Data {
-        var value = Int32(distanceMeters)
-        let bytes = Data(bytes: &value, count: 4)
-        return wrapNavPayload(bytes)
+        let str = formatDistanceForTft(distanceMeters)
+        return encodeStringWithVisibility(str)
     }
     
-    // ─── Turn Extra Info (0706) - max 16 chars ───────────────────────
+    // ─── Turn Extra Info (0706) ──────────────────────────────────────
     
+    /// Encodes extra info text with visibility byte, max 16 chars.
     static func encodeTurnExtraInfo(_ text: String) -> Data {
-        let ascii = normalizeToAscii(text, maxLength: 16)
-        return wrapNavPayload(Data(ascii.utf8))
+        let truncated = text.count > 16 ? String(text.prefix(14)) + ".." : text
+        return encodeStringWithVisibility(truncated)
     }
     
-    // ─── Turn Info (0707) - max 30 chars ─────────────────────────────
+    // ─── Turn Info (0707) ────────────────────────────────────────────
     
+    /// Encodes turn instruction text with visibility byte, max 30 chars.
     static func encodeTurnInfo(_ text: String) -> Data {
-        let ascii = normalizeToAscii(text, maxLength: 30)
-        return wrapNavPayload(Data(ascii.utf8))
+        let truncated = text.count > 30 ? String(text.prefix(27)) + "..." : text
+        return encodeStringWithVisibility(truncated)
     }
     
     // ─── ETA (0708) ──────────────────────────────────────────────────
     
-    /// Encodes ETA in minutes as 4-byte little-endian Int32.
+    /// Encodes ETA as formatted string with visibility byte.
     static func encodeEta(_ etaMinutes: Int) -> Data {
-        var value = Int32(etaMinutes)
-        let bytes = Data(bytes: &value, count: 4)
-        return wrapNavPayload(bytes)
+        let str: String
+        if etaMinutes <= 0 {
+            str = "-- min"
+        } else if etaMinutes >= 60 {
+            let hours = etaMinutes / 60
+            let mins = etaMinutes % 60
+            str = mins > 0 ? "\(hours) h \(mins) m" : "\(hours) h"
+        } else {
+            str = "\(etaMinutes) min"
+        }
+        return encodeStringWithVisibility(str)
     }
     
     // ─── Remaining Distance (0709) ───────────────────────────────────
     
-    /// Encodes remaining distance in meters as 4-byte little-endian Int32.
+    /// Encodes remaining distance as formatted string with visibility byte.
     static func encodeRemainingDistance(_ distanceMeters: Int) -> Data {
-        var value = Int32(distanceMeters)
-        let bytes = Data(bytes: &value, count: 4)
-        return wrapNavPayload(bytes)
-    }
-    
-    // ─── Navigation State (0703) ─────────────────────────────────────
-    
-    /// Navigation state is raw 2-byte (no wrapper).
-    /// But when sent via nav pipeline, needs 16-byte prefix.
-    static func encodeNavigationState(_ state: NavigationStateData) -> Data {
-        wrapNavPayload(state.data)
+        let str = formatDistanceForTft(distanceMeters)
+        return encodeStringWithVisibility(str)
     }
     
     // ─── TBT Response (070C) ─────────────────────────────────────────
     
     /// Response code sent to TFT for TBT command acknowledgement.
+    /// Android sends 1 byte: [responseCode.toByte()]
     static func encodeTbtResponse(_ responseCode: Int) -> Data {
-        var value = Int32(responseCode)
-        return Data(bytes: &value, count: 4)
+        Data([UInt8(responseCode & 0xFF)])
     }
     
     // ─── Notification Forwarding (070A) ──────────────────────────────
     
     /// Encodes a notification string for the TFT display.
     static func encodeNotification(_ text: String) -> Data {
-        let ascii = normalizeToAscii(text, maxLength: 100)
-        return wrapNavPayload(Data(ascii.utf8))
+        let cleanTitle = text.count > 16 ? String(text.prefix(14)) + ".." : text
+        let titleBytes = encodeStringToAscii(cleanTitle)
+        var result = Data([0x03, 0x01]) // Visible + icon type
+        result.append(titleBytes)
+        return result
     }
     
     // ─── PRPC Telemetry Encoding ─────────────────────────────────────
     
     /// Encode PRPC Subscribe payload.
-    /// Layout: [2-byte action=3] [1-byte txn] [1-byte payload len] [2-byte datapoint ID] [4-byte interval ms]
     static func encodePrpcSubscribe(datapointId: Int16, intervalMs: Int32, transactionId: UInt8) -> Data {
         var data = Data(count: 10)
         data[0] = 3 // Action 3 = Subscribe
@@ -105,36 +116,38 @@ struct KTMProtocolEncoder {
     }
     
     /// Encode PRPC Start payload.
-    /// Layout: [2-byte action=4] [1-byte txn] [1-byte 0]
     static func encodePrpcStart(transactionId: UInt8) -> Data {
         Data([4, 0, transactionId, 0])
     }
     
     // ═══ Internal Helpers ════════════════════════════════════════════
     
-    /// Wraps a raw payload with the 16-byte random header and AES block padding.
-    ///
-    /// Layout: [16 random bytes] [payload bytes] [random padding] [1 byte = padding length]
-    /// Total length is always a multiple of 16.
-    private static func wrapNavPayload(_ payload: Data) -> Data {
-        var result = Data(count: 16)
-        // Fill header with random bytes
-        _ = SecRandomCopyBytes(kSecRandomDefault, 16, &result[result.startIndex])
-        
-        result.append(payload)
-        
-        // Pad to 16-byte boundary (the last byte stores the padding count)
-        let contentLength = result.count + 1 // +1 for the pad-length byte itself
-        let paddingNeeded = (16 - (contentLength % 16)) % 16
-        
-        if paddingNeeded > 0 {
-            var randomPadding = Data(count: paddingNeeded)
-            _ = SecRandomCopyBytes(kSecRandomDefault, paddingNeeded, &randomPadding[randomPadding.startIndex])
-            result.append(randomPadding)
+    /// Encodes a string with a visibility prefix byte, matching Android's encodeStringWithVisibility.
+    /// Layout: [0x03 (visible), ASCII bytes...] or [0x01 (hidden)]
+    private static func encodeStringWithVisibility(_ value: String?) -> Data {
+        guard let value = value, !value.isEmpty else {
+            return Data([0x01]) // Hidden/NONE
         }
-        
-        result.append(UInt8(paddingNeeded))
+        let asciiBytes = encodeStringToAscii(value)
+        var result = Data([0x03]) // Visible/FULL
+        result.append(asciiBytes)
         return result
+    }
+    
+    /// Converts a string to pure ASCII bytes, stripping diacritics.
+    private static func encodeStringToAscii(_ input: String) -> Data {
+        Data(normalizeToAscii(input, maxLength: 100).utf8)
+    }
+    
+    /// Formats distance for the TFT display, matching Android's formatDistanceForTft.
+    private static func formatDistanceForTft(_ distanceMeters: Int) -> String {
+        if distanceMeters < 0 {
+            return "-- m"
+        }
+        if distanceMeters >= 1000 {
+            return String(format: "%.1f km", Double(distanceMeters) / 1000.0)
+        }
+        return "\(distanceMeters) m"
     }
     
     /// Normalizes a string to ASCII for the KTM TFT display.
@@ -147,25 +160,24 @@ struct KTMProtocolEncoder {
             if char.asciiValue != nil {
                 result.append(char)
             } else {
-                // Common replacements
                 switch char {
-                case "ä", "à", "á", "â", "ã", "å": result.append("a")
-                case "Ä", "À", "Á", "Â", "Ã", "Å": result.append("A")
-                case "ö", "ò", "ó", "ô", "õ": result.append("o")
-                case "Ö", "Ò", "Ó", "Ô", "Õ": result.append("O")
-                case "ü", "ù", "ú", "û": result.append("u")
-                case "Ü", "Ù", "Ú", "Û": result.append("U")
-                case "ë", "è", "é", "ê": result.append("e")
-                case "È", "É", "Ê", "Ë": result.append("E")
-                case "ï", "ì", "í", "î": result.append("i")
-                case "Ì", "Í", "Î", "Ï": result.append("I")
-                case "ñ": result.append("n")
-                case "Ñ": result.append("N")
-                case "ß": result.append("ss")
-                case "ç": result.append("c")
-                case "Ç": result.append("C")
-                case "—", "–": result.append("-")
-                case "'", "‛": result.append("'")
+                case "\u{00E4}", "\u{00E0}", "\u{00E1}", "\u{00E2}", "\u{00E3}", "\u{00E5}": result.append("a")
+                case "\u{00C4}", "\u{00C0}", "\u{00C1}", "\u{00C2}", "\u{00C3}", "\u{00C5}": result.append("A")
+                case "\u{00F6}", "\u{00F2}", "\u{00F3}", "\u{00F4}", "\u{00F5}": result.append("o")
+                case "\u{00D6}", "\u{00D2}", "\u{00D3}", "\u{00D4}", "\u{00D5}": result.append("O")
+                case "\u{00FC}", "\u{00F9}", "\u{00FA}", "\u{00FB}": result.append("u")
+                case "\u{00DC}", "\u{00D9}", "\u{00DA}", "\u{00DB}": result.append("U")
+                case "\u{00EB}", "\u{00E8}", "\u{00E9}", "\u{00EA}": result.append("e")
+                case "\u{00C8}", "\u{00C9}", "\u{00CA}", "\u{00CB}": result.append("E")
+                case "\u{00EF}", "\u{00EC}", "\u{00ED}", "\u{00EE}": result.append("i")
+                case "\u{00CC}", "\u{00CD}", "\u{00CE}", "\u{00CF}": result.append("I")
+                case "\u{00F1}": result.append("n")
+                case "\u{00D1}": result.append("N")
+                case "\u{00DF}": result.append("ss")
+                case "\u{00E7}": result.append("c")
+                case "\u{00C7}": result.append("C")
+                case "\u{2014}", "\u{2013}": result.append("-")
+                case "\u{2018}", "\u{2019}": result.append("'")
                 case "\u{00A0}", "\u{2007}", "\u{202F}", "\u{2002}", "\u{2003}", "\u{2009}":
                     result.append(" ")
                 default: result.append("?")
@@ -173,7 +185,6 @@ struct KTMProtocolEncoder {
             }
         }
         
-        // Truncate
         if result.count > maxLength {
             result = String(result.prefix(maxLength))
         }

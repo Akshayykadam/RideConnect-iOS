@@ -165,6 +165,45 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
         diagnostics.recordWrite(bytes: data.count)
     }
     
+    /// Fire-and-forget Write Request (.withResponse) — for handshake writes (070C, 0703).
+    /// Unlike the async writeCharacteristic, this doesn't await the callback.
+    /// The didWriteValueFor delegate will still fire, but we don't block on it.
+    /// This matches Android's writeCharacteristic (WRITE_TYPE_DEFAULT) behavior.
+    func writeCharacteristicWithResponse(serviceUUID: CBUUID, characteristicUUID: CBUUID, data: Data) {
+        guard let characteristic = discoveredCharacteristics[characteristicUUID],
+              let peripheral = connectedPeripheral else {
+            logger.error("Cannot write (with response): characteristic \(characteristicUUID) not found")
+            KTMLogCollector.shared.add("[BLE] ❌ Write failed: characteristic \(characteristicUUID.uuidString) not found")
+            return
+        }
+        
+        peripheral.writeValue(data, for: characteristic, type: .withResponse)
+        diagnostics.recordWrite(bytes: data.count)
+    }
+    
+    /// Smart write: auto-detects the correct write type from the characteristic's GATT properties.
+    /// Prefers .writeWithoutResponse for data writes (0704-0709).
+    func writeCharacteristicSmart(serviceUUID: CBUUID, characteristicUUID: CBUUID, data: Data) {
+        guard let characteristic = discoveredCharacteristics[characteristicUUID],
+              let peripheral = connectedPeripheral else {
+            logger.error("Cannot write (smart): characteristic \(characteristicUUID) not found")
+            return
+        }
+        
+        let writeType: CBCharacteristicWriteType
+        if characteristic.properties.contains(.writeWithoutResponse) {
+            writeType = .withoutResponse
+        } else if characteristic.properties.contains(.write) {
+            writeType = .withResponse
+        } else {
+            writeType = .withResponse
+            logger.warning("Characteristic \(characteristicUUID) has no standard write property, attempting .withResponse")
+        }
+        
+        peripheral.writeValue(data, for: characteristic, type: writeType)
+        diagnostics.recordWrite(bytes: data.count)
+    }
+    
     // MARK: - Private Helpers
     
     private func setupNotifications(for peripheral: CBPeripheral) {
@@ -467,6 +506,21 @@ extension BLEConnectionManager: CBPeripheralDelegate {
         
         if hasNavChars || hasTbtRequest {
             KTMLogCollector.shared.add("[BLE] Navigation characteristics discovered (0704: \(hasNavChars), 070B: \(hasTbtRequest), 0701: \(hasAuthChar))")
+            
+            // Log GATT write properties for key navigation characteristics
+            let navCharUUIDs: [(String, CBUUID)] = [
+                ("0703", KTMCharacteristics.navigationState),
+                ("070C", KTMCharacteristics.tbtNavigationResponse),
+                ("0704", KTMCharacteristics.turnIcon),
+                ("0705", KTMCharacteristics.turnDistance),
+            ]
+            for (label, uuid) in navCharUUIDs {
+                if let c = discoveredCharacteristics[uuid] {
+                    let hasW = c.properties.contains(.write) ? "W" : "-"
+                    let hasWNR = c.properties.contains(.writeWithoutResponse) ? "WNR" : "-"
+                    KTMLogCollector.shared.add("[BLE] Char \(label): props=[\(hasW),\(hasWNR)]")
+                }
+            }
             
             if hasAuthChar {
                 // Auth characteristic exists — WAIT for auth challenge before marking ready
