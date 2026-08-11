@@ -128,7 +128,7 @@ final class DashboardViewModel: ObservableObject {
             }
             self.totalHours = totalDurationSeconds / 3600.0
         } catch {
-            print("Failed to fetch dashboard stats: \(error)")
+            // Log: print("Failed to fetch dashboard stats: \(error)")
         }
     }
 }

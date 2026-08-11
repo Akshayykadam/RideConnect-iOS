@@ -37,19 +37,7 @@ final class RideRecorder: ObservableObject {
     private let context = PersistenceController.shared.containerContext
     private let logger = Logger(subsystem: "com.ktmnav.ios", category: "RideRecorder")
     
-    private init() {
-        // Clean up historical short/fake rides (< 200m) from DB on app startup
-        Task {
-            let predicate = #Predicate<RideModel> { $0.totalDistanceMeters < 200.0 }
-            let descriptor = FetchDescriptor<RideModel>(predicate: predicate)
-            if let shortRides = try? context.fetch(descriptor) {
-                for ride in shortRides {
-                    context.delete(ride)
-                }
-                try? context.save()
-            }
-        }
-    }
+    private init() {}
     
     private var activeRideModel: RideModel?
     private var unsavedPointCount = 0
@@ -172,8 +160,8 @@ final class RideRecorder: ObservableObject {
         activeRideModel = nil
         unsavedPointCount = 0
         
-        if totalDistance < 200.0 || pointCount < 2 {
-            logger.info("Discarding ride \(ride.id.uuidString) (less than 200m: \(self.totalDistance)m)")
+        if totalDistance < 30.0 || pointCount < 2 {
+            logger.info("Discarding trivial/accidental ride \(ride.id.uuidString) (less than 30m: \(self.totalDistance)m)")
             context.delete(ride)
             try? context.save()
             

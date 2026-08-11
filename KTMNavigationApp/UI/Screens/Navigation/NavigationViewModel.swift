@@ -37,7 +37,9 @@ final class NavigationViewModel: NSObject, ObservableObject {
             .sink { [weak self] state in
                 self?.navState = state
                 if state == .arrived {
-                    self?.showArrivalDialog = true
+                    if (self?.currentUpdate?.remainingDistanceMeters ?? 0) <= 50 {
+                        self?.showArrivalDialog = true
+                    }
                 }
             }
             .store(in: &cancellables)
@@ -46,12 +48,24 @@ final class NavigationViewModel: NSObject, ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] update in
                 self?.currentUpdate = update
-                if update?.turnIcon == .end {
+                if update?.turnIcon == .end && update?.remainingDistanceMeters ?? 0 <= 50 {
                     self?.showArrivalDialog = true
                 }
             }
             .store(in: &cancellables)
             
+        navigationEngine.$activePolylineCoordinates
+            .receive(on: RunLoop.main)
+            .sink { [weak self] coords in
+                self?.remainingRouteCoordinates = coords
+            }
+            .store(in: &cancellables)
+            
+        if let dest = navigationEngine.activeDestinationCoordinate {
+            self.selectedDestination = dest
+            self.selectedDestinationTitle = navigationEngine.activeDestinationTitle
+        }
+        
         bleConnectionManager.$connectionState
             .receive(on: RunLoop.main)
             .map { $0.isConnected }
@@ -283,8 +297,7 @@ extension NavigationViewModel: MKLocalSearchCompleterDelegate {
     }
     
     nonisolated func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
-        let message = error.localizedDescription
-        print("Search completion failed: \(message)")
+        // Log: print("Search completion failed: \(error.localizedDescription)")
     }
 }
 

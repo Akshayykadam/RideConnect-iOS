@@ -20,12 +20,16 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         updateSubject.eraseToAnyPublisher()
     }
     
-    private var destinationCoordinate: CLLocationCoordinate2D?
+    var destinationCoordinate: CLLocationCoordinate2D?
+    var destinationTitle: String?
     private var activeRoute: MKRoute?
     private var currentStepIndex = 0
     private var remainingDistanceMeters = 0
     private var etaMinutes = 0
     private var lastClosestPolylineIndex = 0
+    private var stepPolylineIndices: [Int] = []
+    private var isCalculatingRoute = false
+    private var offRouteCount = 0
     
     private let locationManager = CLLocationManager()
     private var cancellables = Set<AnyCancellable>()
@@ -76,6 +80,35 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 var coords = [CLLocationCoordinate2D](repeating: kCLLocationCoordinate2DInvalid, count: route.polyline.pointCount)
                 route.polyline.getCoordinates(&coords, range: NSRange(location: 0, length: route.polyline.pointCount))
                 
+                var stepIndices: [Int] = []
+                var searchIdx = 0
+                for step in route.steps {
+                    let startCoord = self.stepStartCoordinate(step)
+                    var closest = searchIdx
+                    var minSqDist = Double.greatestFiniteMagnitude
+                    for idx in searchIdx..<coords.count {
+                        let dLat = coords[idx].latitude - startCoord.latitude
+                        let dLon = coords[idx].longitude - startCoord.longitude
+                        let sqDist = dLat * dLat + dLon * dLon
+                        if sqDist < minSqDist {
+                            minSqDist = sqDist
+                            closest = idx
+                        }
+                    }
+                    stepIndices.append(closest)
+                    searchIdx = closest
+                }
+                self.stepPolylineIndices = stepIndices
+                
+                if let dest = self.destinationCoordinate {
+                    RouteCacheManager.shared.saveRoute(
+                        polyline: coords,
+                        steps: route.steps,
+                        destination: dest,
+                        name: route.name
+                    )
+                }
+                
                 await MainActor.run {
                     self.routePolylineCoordinates = coords
                     self.remainingPolylineCoordinates = coords
@@ -83,7 +116,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 return route
             }
         } catch {
-            print("Failed to calculate route: \(error.localizedDescription)")
+            // Log: print("Failed to calculate route: \(error.localizedDescription)")
         }
         return nil
     }
@@ -107,6 +140,19 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         
         if let route = route {
             locationManager.startUpdatingLocation()
+            
+            // Check if Navigation Simulator is enabled in Settings
+            let isSimEnabled = UserDefaults.standard.bool(forKey: "enable_nav_simulator")
+            if isSimEnabled {
+                await MainActor.run {
+                    NavigationSimulatorManager.shared.startSimulation(
+                        route: route,
+                        mapKitProvider: self,
+                        polylineCoords: self.routePolylineCoordinates,
+                        stepIndices: self.stepPolylineIndices
+                    )
+                }
+            }
             
             // Send initial update immediately so navigation cards display on Map & Dashboard
             let firstMeaningfulStep = route.steps.first(where: { !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) ?? route.steps.first
@@ -134,64 +180,41 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         await MainActor.run {
             self.isActive = false
             self.locationManager.stopUpdatingLocation()
+            NavigationSimulatorManager.shared.stopSimulation()
             self.activeRoute = nil
         }
     }
     
-    private func updateNavigation(with location: CLLocation) {
+    /// Resets closest polyline index search position when scrubbed/skipped in Navigation Simulator
+    func resetPolylineIndex(to index: Int) {
+        guard !routePolylineCoordinates.isEmpty else { return }
+        let validIdx = max(0, min(routePolylineCoordinates.count - 1, index))
+        self.lastClosestPolylineIndex = validIdx
+        let remainingCoords = Array(routePolylineCoordinates[validIdx...])
+        Task { @MainActor in
+            self.remainingPolylineCoordinates = remainingCoords
+        }
+    }
+    
+    private func stepStartCoordinate(_ step: MKRoute.Step) -> CLLocationCoordinate2D {
+        if step.polyline.pointCount > 0 {
+            return step.polyline.points()[0].coordinate
+        }
+        return step.polyline.coordinate
+    }
+    
+    func updateNavigation(with location: CLLocation) {
         guard let route = activeRoute else { return }
         
-        // 1. Find nearest route step
-        var bestStepIndex = currentStepIndex
-        var minDistance = Double.greatestFiniteMagnitude
+        let locLat = location.coordinate.latitude
+        let locLon = location.coordinate.longitude
+        let totalCount = routePolylineCoordinates.count
         
-        // Search current, previous, and next few steps for stability
-        let start = max(0, currentStepIndex - 1)
-        let end = min(route.steps.count - 1, currentStepIndex + 3)
-        
-        for i in start...end {
-            let step = route.steps[i]
-            // Calculate distance to the start of this step
-            let stepLoc = CLLocation(latitude: step.polyline.coordinate.latitude, longitude: step.polyline.coordinate.longitude)
-            let dist = location.distance(from: stepLoc)
-            if dist < minDistance {
-                minDistance = dist
-                bestStepIndex = i
-            }
-        }
-        
-        currentStepIndex = bestStepIndex
-        let currentStep = route.steps[currentStepIndex]
-        
-        // 2. Calculate remaining distance
-        // Simplified: Sum of remaining steps from current index
-        var remaining = 0.0
-        if currentStepIndex < route.steps.count {
-            for i in currentStepIndex..<route.steps.count {
-                remaining += route.steps[i].distance
-            }
-        }
-        
-        // 3. Distance to next turn
-        // Distance from current location to start of next step
-        var distanceToTurn = currentStep.distance
-        if currentStepIndex + 1 < route.steps.count {
-            let nextStep = route.steps[currentStepIndex + 1]
-            let nextStepLoc = CLLocation(latitude: nextStep.polyline.coordinate.latitude, longitude: nextStep.polyline.coordinate.longitude)
-            distanceToTurn = location.distance(from: nextStepLoc)
-        }
-        
-        // Dynamic polyline trimming: Find closest coordinate index using fast squared distance
-        if !routePolylineCoordinates.isEmpty {
-            let locLat = location.coordinate.latitude
-            let locLon = location.coordinate.longitude
-            let totalCount = routePolylineCoordinates.count
-            
-            // Search window starting around last known index
+        var closestIdx = lastClosestPolylineIndex
+        if totalCount > 0 {
             let searchStart = max(0, lastClosestPolylineIndex - 5)
             let searchEnd = min(totalCount - 1, lastClosestPolylineIndex + 150)
             
-            var closestIdx = lastClosestPolylineIndex
             var minSqDist = Double.greatestFiniteMagnitude
             
             for idx in searchStart...searchEnd {
@@ -205,8 +228,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 }
             }
             
-            // Fallback: If minimum distance is unusually large, do full search
-            if minSqDist > 0.0001 { // ~100m squared threshold in degrees
+            if minSqDist > 0.0001 { // ~100m fallback search
                 for (idx, coord) in routePolylineCoordinates.enumerated() {
                     let dLat = coord.latitude - locLat
                     let dLon = coord.longitude - locLon
@@ -218,7 +240,6 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 }
             }
             
-            // Only trigger @Published update if closest index advanced meaningfully
             if abs(closestIdx - lastClosestPolylineIndex) >= 3 || remainingPolylineCoordinates.isEmpty {
                 lastClosestPolylineIndex = closestIdx
                 let remainingCoords = Array(routePolylineCoordinates[closestIdx...])
@@ -226,18 +247,108 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                     self.remainingPolylineCoordinates = remainingCoords
                 }
             }
+            
+            let closestCoord = routePolylineCoordinates[closestIdx]
+            let closestLoc = CLLocation(latitude: closestCoord.latitude, longitude: closestCoord.longitude)
+            let offRouteDistance = location.distance(from: closestLoc)
+            
+            if offRouteDistance > 75.0 {
+                offRouteCount += 1
+                if offRouteCount >= 3 && !isCalculatingRoute {
+                    offRouteCount = 0
+                    isCalculatingRoute = true
+                    let rerouteUpdate = NavigationUpdate(
+                        turnIcon: .goStraight,
+                        distanceToTurnMeters: 0,
+                        turnInstruction: "Recalculating route...",
+                        turnExtraInfo: "Off Route Rerouting",
+                        etaMinutes: etaMinutes,
+                        remainingDistanceMeters: remainingDistanceMeters,
+                        isActive: true,
+                        providerName: name
+                    )
+                    updateSubject.send(rerouteUpdate)
+                    Task {
+                        await self.calculateRoute()
+                        self.isCalculatingRoute = false
+                    }
+                    return
+                }
+            } else {
+                offRouteCount = 0
+            }
+        }
+        
+        // 1. Calculate remaining distance along route polyline smoothly
+        var remainingMeters = 0.0
+        if totalCount > 0 {
+            let closestCoord = routePolylineCoordinates[closestIdx]
+            let closestLoc = CLLocation(latitude: closestCoord.latitude, longitude: closestCoord.longitude)
+            remainingMeters += location.distance(from: closestLoc)
+            
+            if closestIdx < totalCount - 1 {
+                for i in closestIdx..<(totalCount - 1) {
+                    let c1 = routePolylineCoordinates[i]
+                    let c2 = routePolylineCoordinates[i + 1]
+                    let l1 = CLLocation(latitude: c1.latitude, longitude: c1.longitude)
+                    let l2 = CLLocation(latitude: c2.latitude, longitude: c2.longitude)
+                    remainingMeters += l1.distance(from: l2)
+                }
+            }
+        } else {
+            remainingMeters = route.distance
+        }
+        
+        let remainingInt = Int(remainingMeters)
+        self.remainingDistanceMeters = remainingInt
+        
+        // 2. Map current user polyline index (closestIdx) to currentStepIndex
+        var detectedStepIdx = 0
+        if !stepPolylineIndices.isEmpty {
+            for i in 0..<stepPolylineIndices.count {
+                if closestIdx >= stepPolylineIndices[i] {
+                    detectedStepIdx = i
+                } else {
+                    break
+                }
+            }
+        }
+        currentStepIndex = detectedStepIdx
+        let currentStep = route.steps[currentStepIndex]
+        
+        // 3. Target upcoming maneuver step & calculate distance to turn
+        let targetStep: MKRoute.Step
+        var distanceToTurnMeters = 0.0
+        
+        if currentStepIndex + 1 < route.steps.count {
+            targetStep = route.steps[currentStepIndex + 1]
+            let nextStartCoord = stepStartCoordinate(targetStep)
+            let nextStepLoc = CLLocation(latitude: nextStartCoord.latitude, longitude: nextStartCoord.longitude)
+            distanceToTurnMeters = location.distance(from: nextStepLoc)
+        } else {
+            targetStep = currentStep
+            if let dest = destinationCoordinate {
+                let destLoc = CLLocation(latitude: dest.latitude, longitude: dest.longitude)
+                distanceToTurnMeters = location.distance(from: destLoc)
+            } else {
+                distanceToTurnMeters = remainingMeters
+            }
         }
         
         // 4. Update ETA
-        // Basic: scale original travel time by remaining distance ratio
-        let progressRatio = remaining / route.distance
+        let progressRatio = route.distance > 0 ? remainingMeters / route.distance : 0
         let eta = Int((route.expectedTravelTime * progressRatio) / 60)
+        self.etaMinutes = eta
         
-        // Destination check: within 50m
-        if remaining <= 50 || (currentStepIndex >= route.steps.count - 1 && distanceToTurn <= 50) {
+        // 5. Direct geographic distance check for destination arrival
+        let destCoord = destinationCoordinate ?? (routePolylineCoordinates.last ?? stepStartCoordinate(route.steps.last!))
+        let destLoc = CLLocation(latitude: destCoord.latitude, longitude: destCoord.longitude)
+        let distToDest = location.distance(from: destLoc)
+        
+        if distToDest <= 35.0 && remainingMeters <= 35.0 {
             let update = NavigationUpdate(
                 turnIcon: .end,
-                distanceToTurnMeters: Int(remaining),
+                distanceToTurnMeters: 0,
                 turnInstruction: "Arrived at destination",
                 turnExtraInfo: "Destination Reached",
                 etaMinutes: 0,
@@ -245,36 +356,181 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 isActive: true,
                 providerName: name
             )
+            VoiceGuidanceManager.shared.speak(instruction: "Arrived at destination", distanceMeters: 0, isArrival: true)
             updateSubject.send(update)
             return
         }
         
-        sendUpdate(for: currentStep, distance: Int(distanceToTurn), remaining: Int(remaining), eta: eta)
+        sendUpdate(targetStep: targetStep, currentStep: currentStep, distance: Int(distanceToTurnMeters), remaining: remainingInt, eta: eta)
     }
     
-    private func sendUpdate(for step: MKRoute.Step, distance: Int, remaining: Int? = nil, eta: Int? = nil) {
-        var instruction = step.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
-        if instruction.isEmpty {
-            if currentStepIndex + 1 < (activeRoute?.steps.count ?? 0) {
-                let next = activeRoute!.steps[currentStepIndex + 1]
-                instruction = next.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Continue on motorcycle route" : next.instructions
-            } else {
-                instruction = "Continue on route"
+    private func projectPointOntoSegment(_ p: CLLocationCoordinate2D, segmentStart a: CLLocationCoordinate2D, segmentEnd b: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        let apLat = p.latitude - a.latitude
+        let apLon = p.longitude - a.longitude
+        let abLat = b.latitude - a.latitude
+        let abLon = b.longitude - a.longitude
+        
+        let abSq = abLat * abLat + abLon * abLon
+        if abSq == 0 { return a }
+        
+        let t = max(0, min(1, (apLat * abLat + apLon * abLon) / abSq))
+        return CLLocationCoordinate2D(latitude: a.latitude + t * abLat, longitude: a.longitude + t * abLon)
+    }
+    
+    private func extractRoadName(from instruction: String) -> String? {
+        let clean = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return nil }
+        
+        let pattern = #"(?:onto|on|towards?|at|into|for|to)\s+([A-Z0-9\s/.-]+)"#
+        if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: clean, options: [], range: NSRange(clean.startIndex..., in: clean)),
+           let roadRange = Range(match.range(at: 1), in: clean) {
+            let candidate = String(clean[roadRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !candidate.isEmpty && candidate.count < 32 {
+                return candidate
             }
         }
-        let turnIcon = parseTurnDirection(instruction)
+        
+        // If string does not contain leading action verbs, it is likely a direct road/place name
+        let lower = clean.lowercased()
+        let isActionInstruction = lower.hasPrefix("turn") || lower.hasPrefix("take") || lower.hasPrefix("keep") || lower.hasPrefix("head") || lower.hasPrefix("continue") || lower.hasPrefix("slight") || lower.hasPrefix("sharp") || lower.hasPrefix("make") || lower.hasPrefix("bear") || lower.hasPrefix("follow") || lower.hasPrefix("merge")
+        
+        if !isActionInstruction && clean.count <= 30 {
+            return clean
+        }
+        
+        return nil
+    }
+    
+    private func calculateBearing(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D) -> Double {
+        let lat1 = start.latitude * .pi / 180.0
+        let lon1 = start.longitude * .pi / 180.0
+        let lat2 = end.latitude * .pi / 180.0
+        let lon2 = end.longitude * .pi / 180.0
+        
+        let dLon = lon2 - lon1
+        let y = sin(dLon) * cos(lat2)
+        let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+        let radians = atan2(y, x)
+        return (radians * 180.0 / .pi + 360.0).truncatingRemainder(dividingBy: 360.0)
+    }
+    
+    private func stepDirectionBearing(_ step: MKRoute.Step, isTarget: Bool) -> Double? {
+        let count = step.polyline.pointCount
+        guard count >= 2 else { return nil }
+        let points = step.polyline.points()
+        if isTarget {
+            let endIdx = min(count - 1, 3)
+            let start = points[0].coordinate
+            let end = points[endIdx].coordinate
+            return calculateBearing(from: start, to: end)
+        } else {
+            let startIdx = max(0, count - 4)
+            let start = points[startIdx].coordinate
+            let end = points[count - 1].coordinate
+            return calculateBearing(from: start, to: end)
+        }
+    }
+    
+    private func cleanInstruction(_ text: String) -> String {
+        var clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        clean = clean.replacingOccurrences(of: "Bear left", with: "Keep left", options: .caseInsensitive)
+        clean = clean.replacingOccurrences(of: "Bear right", with: "Keep right", options: .caseInsensitive)
+        clean = clean.replacingOccurrences(of: "Slight left", with: "Keep left", options: .caseInsensitive)
+        clean = clean.replacingOccurrences(of: "Slight right", with: "Keep right", options: .caseInsensitive)
+        return clean
+    }
+
+    private func sendUpdate(targetStep: MKRoute.Step, currentStep: MKRoute.Step, distance: Int, remaining: Int? = nil, eta: Int? = nil) {
+        var instruction = cleanInstruction(targetStep.instructions)
+        if instruction.isEmpty {
+            let fallback = cleanInstruction(currentStep.instructions)
+            instruction = fallback.isEmpty ? "Continue on route" : fallback
+        }
+        var turnIcon = parseTurnDirection(instruction)
+        
+        let isRoundabout = TurnIcon.isRoundabout(code: turnIcon.rawValue)
+        let isArrival = turnIcon == .end || instruction.lowercased().contains("destination") || instruction.lowercased().contains("arrive")
+        
+        // Polyline Geometry Verification: Compute the physical angle change at the upcoming maneuver vertex
+        let targetStepIdx = currentStepIndex + 1
+        if !isRoundabout && !isArrival && targetStepIdx < stepPolylineIndices.count {
+            let mIdx = stepPolylineIndices[targetStepIdx]
+            if mIdx > 0 && mIdx < routePolylineCoordinates.count {
+                let pBefore = routePolylineCoordinates[max(0, mIdx - min(4, mIdx))]
+                let pAt = routePolylineCoordinates[mIdx]
+                let pAfter = routePolylineCoordinates[min(routePolylineCoordinates.count - 1, mIdx + min(4, routePolylineCoordinates.count - 1 - mIdx))]
+                
+                let bearingIn = calculateBearing(from: pBefore, to: pAt)
+                let bearingOut = calculateBearing(from: pAt, to: pAfter)
+                let turnAngle = (bearingOut - bearingIn + 540.0).truncatingRemainder(dividingBy: 360.0) - 180.0
+                
+                // If geometry shows a sharp/clear turn, override ambiguous or conflicting step text
+                if turnAngle <= -35.0 && turnAngle >= -155.0 {
+                    turnIcon = .turnLeft
+                    if instruction.lowercased().contains("right") {
+                        instruction = instruction.replacingOccurrences(of: "Turn right", with: "Turn left", options: .caseInsensitive)
+                        instruction = instruction.replacingOccurrences(of: "Keep right", with: "Turn left", options: .caseInsensitive)
+                        instruction = instruction.replacingOccurrences(of: "right", with: "left", options: .caseInsensitive)
+                    }
+                } else if turnAngle >= 35.0 && turnAngle <= 155.0 {
+                    turnIcon = .turnRight
+                    if instruction.lowercased().contains("left") {
+                        instruction = instruction.replacingOccurrences(of: "Turn left", with: "Turn right", options: .caseInsensitive)
+                        instruction = instruction.replacingOccurrences(of: "Keep left", with: "Turn right", options: .caseInsensitive)
+                        instruction = instruction.replacingOccurrences(of: "left", with: "right", options: .caseInsensitive)
+                    }
+                } else if turnAngle > -35.0 && turnAngle <= -12.0 {
+                    turnIcon = .keepLeft
+                    if instruction.lowercased().contains("right") {
+                        instruction = instruction.replacingOccurrences(of: "Turn right", with: "Keep left", options: .caseInsensitive)
+                        instruction = instruction.replacingOccurrences(of: "Keep right", with: "Keep left", options: .caseInsensitive)
+                    }
+                } else if turnAngle >= 12.0 && turnAngle < 35.0 {
+                    turnIcon = .keepRight
+                    if instruction.lowercased().contains("left") {
+                        instruction = instruction.replacingOccurrences(of: "Turn left", with: "Keep right", options: .caseInsensitive)
+                        instruction = instruction.replacingOccurrences(of: "Keep left", with: "Keep right", options: .caseInsensitive)
+                    }
+                } else if abs(turnAngle) > 155.0 {
+                    turnIcon = isLeftHandTraffic() ? .uturnRight : .uturnLeft
+                }
+            }
+        }
+        
+        // Fallback for straight maneuvers
+        if turnIcon == .goStraight, let currentBearing = stepDirectionBearing(currentStep, isTarget: false), let targetBearing = stepDirectionBearing(targetStep, isTarget: true) {
+            let diff = (targetBearing - currentBearing + 540.0).truncatingRemainder(dividingBy: 360.0) - 180.0
+            if diff >= -160.0 && diff <= -40.0 {
+                turnIcon = .turnLeft
+            } else if diff > -40.0 && diff <= -12.0 {
+                turnIcon = .keepLeft
+            } else if diff >= 12.0 && diff < 40.0 {
+                turnIcon = .keepRight
+            } else if diff >= 40.0 && diff <= 160.0 {
+                turnIcon = .turnRight
+            } else if diff < -160.0 || diff > 160.0 {
+                turnIcon = isLeftHandTraffic() ? .uturnRight : .uturnLeft
+            }
+        }
+        
+        // Resolve street name from target maneuver or current street
+        let targetRoad = extractRoadName(from: targetStep.instructions)
+        let currentRoad = extractRoadName(from: currentStep.instructions)
+        let extraInfo = targetRoad ?? currentRoad ?? (targetStep.notice?.isEmpty == false ? targetStep.notice! : (activeRoute?.name ?? "KTM Navigation"))
         
         let update = NavigationUpdate(
             turnIcon: turnIcon,
-            distanceToTurnMeters: max(distance, 50),
+            distanceToTurnMeters: max(distance, 10),
             turnInstruction: instruction,
-            turnExtraInfo: step.notice?.isEmpty == false ? step.notice! : (activeRoute?.name ?? "KTM Navigation"),
+            turnExtraInfo: extraInfo,
             etaMinutes: eta ?? self.etaMinutes,
             remainingDistanceMeters: remaining ?? self.remainingDistanceMeters,
             isActive: true,
             providerName: name
         )
         
+        VoiceGuidanceManager.shared.speak(instruction: instruction, distanceMeters: max(distance, 10))
         updateSubject.send(update)
     }
     
@@ -297,14 +553,16 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     private func parseTurnDirection(_ instruction: String) -> TurnIcon {
         let lower = instruction.lowercased()
         
-        if lower.contains("u-turn") {
+        // 1. U-turns
+        if lower.contains("u-turn") || lower.contains("uturn") {
             if lower.contains("left") { return .uturnLeft }
-            return .uturnRight
+            if lower.contains("right") { return .uturnRight }
+            return isLeftHandTraffic() ? .uturnRight : .uturnLeft
         }
         
+        // 2. Roundabouts
         let isRoundabout = lower.contains("roundabout") || lower.range(of: "(?:\\b\\d+(?:st|nd|rd|th)?\\s+exit\\b|\\bexit\\s+\\d+\\b)", options: .regularExpression) != nil
         if isRoundabout {
-            // Find exit number: e.g. "at the roundabout, take the 2nd exit" or "take exit 2" or "take 1 exit"
             let pattern = "(?:(\\d+)(?:st|nd|rd|th)?\\s+exit|exit\\s+(\\d+))"
             if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
                 let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)) {
@@ -326,16 +584,61 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             return isLht ? .roundaboutLhtExit1 : .roundaboutRhtExit1
         }
         
-        if lower.contains("arrive") || lower.contains("destination") {
-            return .end
+        // 3. Destination clause for non-arrival maneuver steps
+        if lower.contains("destination") || lower.contains("arrive") {
+            if lower.contains("left") { return .keepLeft }
+            if lower.contains("right") { return .keepRight }
+            return .headTo
         }
         
-        if lower.contains("keep left") { return .keepLeft }
-        if lower.contains("keep right") { return .keepRight }
-        if lower.contains("turn left") { return .turnLeft }
-        if lower.contains("turn right") { return .turnRight }
-        if lower.contains("merge") || lower.contains("lane") { return .switchLane }
-        if lower.contains("continue") || lower.contains("straight") { return .goStraight }
+        // 4. Highway Exits & Highway Forks
+        if lower.contains("exit right") || lower.contains("take exit") || lower.contains("take the exit") || lower.contains("off ramp") || lower.contains("off-ramp") {
+            return .exitRight
+        }
+        if lower.contains("fork left") {
+            return .laneForkLeft
+        }
+        if lower.contains("fork right") {
+            return .laneForkRight
+        }
+        if lower.contains("three-way fork") || lower.contains("3-way fork") {
+            return .forkThreeWay
+        }
+        
+        // 5. Sharp turn checks
+        if lower.contains("sharp left") || lower.contains("hard left") { return .sharpLeft }
+        if lower.contains("sharp right") || lower.contains("hard right") { return .turnRight }
+        
+        // 6. Slight / Keep / Ramp checks
+        if lower.contains("slight left") || lower.contains("keep left") || lower.contains("stay left") || lower.contains("bear left") || lower.contains("ramp left") || lower.contains("exit left") {
+            return .keepLeft
+        }
+        if lower.contains("slight right") || lower.contains("keep right") || lower.contains("stay right") || lower.contains("bear right") || lower.contains("ramp right") {
+            return .keepRight
+        }
+        
+        // 7. General Left turn checks
+        if lower.contains("turn left") || lower.contains("take left") || lower.contains("make left") || lower.contains("take a left") || lower.contains("take the left") || lower.contains("left onto") || lower.contains("left on ") || lower.contains("left at") || lower.contains("left towards") || lower.contains("left turn") || lower.range(of: "\\b\\d+(?:st|nd|rd|th)?\\s+left\\b", options: .regularExpression) != nil {
+            return .turnLeft
+        }
+        
+        // 8. General Right turn checks
+        if lower.contains("turn right") || lower.contains("take right") || lower.contains("make right") || lower.contains("take a right") || lower.contains("take the right") || lower.contains("right onto") || lower.contains("right on ") || lower.contains("right at") || lower.contains("right towards") || lower.contains("right turn") || lower.range(of: "\\b\\d+(?:st|nd|rd|th)?\\s+right\\b", options: .regularExpression) != nil {
+            return .turnRight
+        }
+        
+        // 9. Standalone 'left' or 'right' keyword fallback
+        if lower.contains("left") && !lower.contains("right") && !lower.contains("straight") {
+            return .turnLeft
+        }
+        if lower.contains("right") && !lower.contains("left") && !lower.contains("straight") {
+            return .turnRight
+        }
+        
+        // 10. Merge / Lane / Head / Straight / Ferry
+        if lower.contains("merge") || lower.contains("lane") || lower.contains("switch lane") { return .switchLane }
+        if lower.contains("straight") || lower.contains("continue") || lower.contains("follow") { return .goStraight }
+        if lower.contains("head") { return .headTo }
         if lower.contains("ferry") { return .ferry }
         
         return .goStraight
@@ -347,10 +650,14 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
 extension MapKitProvider: CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last, isActive else { return }
+        
+        let isSimEnabled = UserDefaults.standard.bool(forKey: "enable_nav_simulator")
+        if isSimEnabled { return } // Ignore physical hardware GPS when simulator is active
+        
         updateNavigation(with: location)
     }
     
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        print("Location manager failed: \(error.localizedDescription)")
+        // Log: print("Location manager failed: \(error.localizedDescription)")
     }
 }

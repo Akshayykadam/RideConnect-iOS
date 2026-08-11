@@ -139,15 +139,25 @@ struct KTMProtocolEncoder {
         Data(normalizeToAscii(input, maxLength: 100).utf8)
     }
     
-    /// Formats distance for the TFT display, matching Android's formatDistanceForTft.
+    /// Formats distance for the TFT display, matching Android's formatDistanceForTft and respecting user unit preference.
     private static func formatDistanceForTft(_ distanceMeters: Int) -> String {
         if distanceMeters < 0 {
             return "-- m"
         }
-        if distanceMeters >= 1000 {
-            return String(format: "%.1f km", Double(distanceMeters) / 1000.0)
+        let useMetric = UserDefaults.standard.object(forKey: "use_metric") as? Bool ?? true
+        if useMetric {
+            if distanceMeters >= 1000 {
+                return String(format: "%.1f km", Double(distanceMeters) / 1000.0)
+            }
+            return "\(distanceMeters) m"
+        } else {
+            let feet = Double(distanceMeters) * 3.28084
+            let miles = feet / 5280.0
+            if miles >= 0.5 {
+                return String(format: "%.1f mi", miles)
+            }
+            return "\(Int(feet)) ft"
         }
-        return "\(distanceMeters) m"
     }
     
     /// Normalizes a string to ASCII for the KTM TFT display.
@@ -178,17 +188,25 @@ struct KTMProtocolEncoder {
                 case "\u{00C7}": result.append("C")
                 case "\u{2014}", "\u{2013}": result.append("-")
                 case "\u{2018}", "\u{2019}": result.append("'")
+                case "\u{2022}", "\u{00B7}": result.append(" - ")
+                case "\u{2192}", "\u{2191}", "\u{2190}", "\u{2193}": result.append(" ")
                 case "\u{00A0}", "\u{2007}", "\u{202F}", "\u{2002}", "\u{2003}", "\u{2009}":
                     result.append(" ")
-                default: result.append("?")
+                default: result.append(" ")
                 }
             }
         }
         
-        if result.count > maxLength {
-            result = String(result.prefix(maxLength))
+        // Clean up multi-space artifacts
+        while result.contains("  ") {
+            result = result.replacingOccurrences(of: "  ", with: " ")
         }
         
-        return result
+        let trimmed = result.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.count > maxLength {
+            return String(trimmed.prefix(maxLength))
+        }
+        
+        return trimmed
     }
 }

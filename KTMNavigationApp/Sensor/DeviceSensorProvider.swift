@@ -21,6 +21,8 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         locationManager.distanceFilter = 1 // 1 meter
         locationManager.headingFilter = 2 // 2 degrees
+        locationManager.allowsBackgroundLocationUpdates = true
+        locationManager.pausesLocationUpdatesAutomatically = false
         
         locationManager.requestAlwaysAuthorization()
         locationManager.startUpdatingLocation()

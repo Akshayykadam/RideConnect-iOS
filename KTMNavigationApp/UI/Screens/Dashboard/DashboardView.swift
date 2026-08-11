@@ -179,12 +179,14 @@ struct KTMDetailDialog<Content: View>: View {
 
 struct DashboardView: View {
     @StateObject private var viewModel = DashboardViewModel()
+    @ObservedObject private var parkedManager = ParkedLocationManager.shared
     @State private var showConnectionSheet = false
     @State private var showSetupGuide = false
     @State private var activePopup: PopupType = .none
     
     @AppStorage("ftue_shown") private var ftueShown = false
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
+    @AppStorage("use_metric") private var useMetric = true
     
     let onNavigateToConnection: () -> Void
     let onNavigateToNavigation: () -> Void
@@ -285,7 +287,7 @@ struct DashboardView: View {
                                 }
                             }
                             
-                            HeaderStatCard(iconName: "mountain.2.fill", value: "\(viewModel.altitude)M", label: "ALTITUDE", isPrimary: true) {
+                            HeaderStatCard(iconName: "mountain.2.fill", value: UnitFormatter.formatAltitude(meters: Double(viewModel.altitude)).uppercased(), label: "ALTITUDE", isPrimary: true) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .altitude
                                 }
@@ -394,6 +396,21 @@ struct DashboardView: View {
                         )
                         .padding(.horizontal, 24)
                         
+                        // ─── Last Parked Location Card ────────────────────────────────
+                        if let parked = parkedManager.parkedLocation {
+                            ParkedLocationCardView(
+                                parkedLocation: parked,
+                                userLocation: DeviceSensorProvider.shared.location,
+                                onNavigateToBike: {
+                                    parkedManager.navigateToBike()
+                                },
+                                onDismiss: {
+                                    parkedManager.clearParkedLocation()
+                                }
+                            )
+                            .padding(.horizontal, 24)
+                        }
+                        
                         // ─── Active Navigation Card (if running) ──────────────────────
                         if viewModel.isNavigating, let update = viewModel.currentUpdate {
                             KTMCard {
@@ -419,7 +436,7 @@ struct DashboardView: View {
                                             .lineLimit(1)
                                         
                                         HStack(spacing: 8) {
-                                            Text("\(update.distanceToTurnMeters) m")
+                                            Text(UnitFormatter.formatDistance(meters: update.distanceToTurnMeters))
                                                 .font(KTMFonts.bodyBold(size: 13))
                                                 .foregroundColor(KTMColors.orange)
                                             Text("•")
@@ -492,7 +509,7 @@ struct DashboardView: View {
                                 .tracking(1.5)
                             
                             HStack(spacing: 12) {
-                                DashboardMiniCard(label: "Total Distance", value: String(format: "%.1f KM", viewModel.totalDistanceKm))
+                                DashboardMiniCard(label: "Total Distance", value: UnitFormatter.formatKilometers(viewModel.totalDistanceKm).uppercased())
                                 DashboardMiniCard(label: "Total Rides", value: "\(viewModel.totalRides)")
                                 DashboardMiniCard(label: "Total Hours", value: String(format: "%.1f H", viewModel.totalHours))
                             }

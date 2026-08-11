@@ -62,25 +62,30 @@ struct MainTabView: View {
         ZStack(alignment: .bottom) {
             KTMColors.black.edgesIgnoringSafeArea(.all)
             
-            // Content Views Switcher
-            Group {
-                switch selectedTab {
-                case .dashboard:
-                    DashboardView(onNavigateToConnection: {
-                        selectedTab = .settings
-                    }, onNavigateToNavigation: {
-                        selectedTab = .navigation
-                    })
+            // Content Views Stack (Keeps Map & Navigation alive across tab changes)
+            ZStack {
+                DashboardView(onNavigateToConnection: {
+                    selectedTab = .settings
+                }, onNavigateToNavigation: {
+                    selectedTab = .navigation
+                })
+                .padding(.bottom, 80)
+                .opacity(selectedTab == .dashboard ? 1.0 : 0.0)
+                .allowsHitTesting(selectedTab == .dashboard)
+                
+                NavigationTabView()
+                    .opacity(selectedTab == .navigation ? 1.0 : 0.0)
+                    .allowsHitTesting(selectedTab == .navigation)
+                
+                RidesTabView()
                     .padding(.bottom, 80)
-                case .navigation:
-                    NavigationTabView()
-                case .rides:
-                    RidesTabView()
-                        .padding(.bottom, 80)
-                case .settings:
-                    SettingsTabView()
-                        .padding(.bottom, 80)
-                }
+                    .opacity(selectedTab == .rides ? 1.0 : 0.0)
+                    .allowsHitTesting(selectedTab == .rides)
+                
+                SettingsTabView()
+                    .padding(.bottom, 80)
+                    .opacity(selectedTab == .settings ? 1.0 : 0.0)
+                    .allowsHitTesting(selectedTab == .settings)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             
@@ -106,9 +111,12 @@ struct MainTabView: View {
                     TabButton(type: .settings, label: "SETTINGS", systemImage: "gearshape.fill", showBadge: false, badgeColor: .clear)
                 }
                 .padding(.horizontal, 8)
-                .padding(.top, 10)
+                .padding(.top, 8)
                 .padding(.bottom, safeAreaBottomPadding)
-                .background(KTMColors.darkGray)
+                .background(
+                    Color(red: 0.08, green: 0.08, blue: 0.10).opacity(0.96)
+                        .edgesIgnoringSafeArea(.bottom)
+                )
             }
         }
         .edgesIgnoringSafeArea(.bottom)
@@ -132,7 +140,7 @@ struct MainTabView: View {
                 // Active State Indicator Pill at the top
                 Capsule()
                     .fill(isSelected ? KTMColors.orange : Color.clear)
-                    .frame(width: 24, height: 3.5)
+                    .frame(width: 24, height: 3)
                     .padding(.bottom, 2)
                 
                 ZStack(alignment: .topTrailing) {
@@ -167,8 +175,8 @@ struct MainTabView: View {
         if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
            let window = windowScene.windows.first {
             let bottom = window.safeAreaInsets.bottom
-            return bottom > 0 ? bottom - 4 : 12
+            return bottom > 0 ? bottom : 10
         }
-        return 12
+        return 10
     }
 }

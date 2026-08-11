@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import CoreLocation
 import os.log
 
 /// Central navigation orchestrator.
@@ -24,6 +25,9 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     
     @Published var navState: NavState = .idle
     @Published var currentUpdate: NavigationUpdate?
+    @Published var activePolylineCoordinates: [CLLocationCoordinate2D] = []
+    @Published var activeDestinationCoordinate: CLLocationCoordinate2D?
+    @Published var activeDestinationTitle: String?
     
     private var activeProvider: NavigationProvider?
     private var handshakeSent = false
@@ -35,6 +39,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     
     private var cancellables = Set<AnyCancellable>()
     private var providerCancellable: AnyCancellable?
+    private var polylineCancellable: AnyCancellable?
     private var trailingUpdateTimer: Timer?
     
     private let logger = Logger(subsystem: "com.ktmnav.ios", category: "NavigationEngine")
@@ -43,6 +48,9 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     private let writeQueue = DispatchQueue(label: "com.ktmnav.ios.navengine.write", qos: .userInitiated)
     
     private init() {
+        // Run diagnostic suite on engine startup
+        NavigationTestSuite.runSelfTests()
+        
         // Listen for BLE reconnect events
         bleConnectionManager.reconnectEvents
             .receive(on: writeQueue)
@@ -86,6 +94,27 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         navState = .started
         handshakeSent = false
         
+        if let mapKit = provider as? MapKitProvider {
+            DispatchQueue.main.async {
+                self.activeDestinationCoordinate = mapKit.destinationCoordinate
+                self.activeDestinationTitle = mapKit.destinationTitle
+                self.polylineCancellable?.cancel()
+                self.polylineCancellable = mapKit.$remainingPolylineCoordinates
+                    .receive(on: RunLoop.main)
+                    .sink { [weak self] coords in
+                        self?.activePolylineCoordinates = coords
+                    }
+            }
+        }
+        
+        // Automatically start recording ride telemetry if not already recording
+        Task { @MainActor in
+            if !RideRecorder.shared.isRecording {
+                let activeMac = self.bleConnectionManager.connectionState.isConnected ? self.bleConnectionManager.bikeModel : nil
+                _ = RideRecorder.shared.startRecording(deviceMac: activeMac)
+            }
+        }
+        
         providerCancellable?.cancel()
         heartbeatTimer?.invalidate()
         heartbeatTimer = nil
@@ -123,6 +152,13 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         providerCancellable?.cancel()
         providerCancellable = nil
         
+        // Automatically stop and save ride recording if active
+        Task { @MainActor in
+            if RideRecorder.shared.isRecording {
+                _ = RideRecorder.shared.stopRecording()
+            }
+        }
+        
         DispatchQueue.main.async {
             self.heartbeatTimer?.invalidate()
             self.heartbeatTimer = nil
@@ -145,10 +181,44 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 self.trailingUpdateTimer = nil
                 self.lastWriteTimeMs = 0
                 
-                // Only send idle state if BLE is connected
+                NavigationNotificationManager.shared.dismiss()
+                
+                // Send clear/hidden state to all TFT characteristics to turn off TFT nav card
                 if self.bleConnectionManager.connectionState.canWrite {
                     self.writeQueue.async {
-                        self.writeNavigationState(.idle())
+                        self.clearTftDisplay()
+                    }
+                }
+            }
+        }
+    }
+    
+    private func clearTftDisplay() {
+        logger.info("[NAV-ENGINE] Clearing TFT display characteristics and terminating TBT session")
+        KTMLogCollector.shared.add("[NAV-ENGINE] 🛑 Terminating TBT session (070C:200) & clearing TFT display")
+        
+        // 1. Send TBT session termination response to 070C (unencrypted 200 SUCCESS)
+        sendTbtFinished()
+        
+        // 2. Set NavigationState to Idle (0703)
+        writeNavigationState(.idle())
+        
+        // 3. Stagger hidden/clear payload writes (0x01) to 0704-0709 to ensure CoreBluetooth delivery
+        writeQueue.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+            self?.writeTurnIcon(.none)
+            self?.writeTurnDistance(-1)
+            self?.writeQueue.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                self?.writeTurnInfo("")
+                self?.writeTurnExtraInfo("")
+                self?.writeQueue.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                    self?.writeEta(-1)
+                    self?.writeRemainingDistance(-1)
+                    
+                    // 4. Double-flush clean frame after 200ms to guarantee hardware exit
+                    self?.writeQueue.asyncAfter(deadline: .now() + 0.20) { [weak self] in
+                        self?.sendTbtFinished()
+                        self?.writeNavigationState(.idle())
+                        self?.writeTurnIcon(.none)
                     }
                 }
             }
@@ -164,11 +234,16 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 self.logger.info("[NAV-ENGINE] Auto-starting navigation from update")
                 DispatchQueue.main.async {
                     self.navState = .navigating
+                    if !RideRecorder.shared.isRecording {
+                        let activeMac = self.bleConnectionManager.connectionState.isConnected ? self.bleConnectionManager.bikeModel : nil
+                        _ = RideRecorder.shared.startRecording(deviceMac: activeMac)
+                    }
                 }
             }
             
             DispatchQueue.main.async {
                 self.currentUpdate = update
+                NavigationNotificationManager.shared.showOrUpdate(update: update)
             }
             
             if !self.bleConnectionManager.connectionState.canWrite {
@@ -243,6 +318,15 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         if update.turnIcon == .end {
             DispatchQueue.main.async {
                 self.navState = .arrived
+                if RideRecorder.shared.isRecording {
+                    _ = RideRecorder.shared.stopRecording()
+                }
+            }
+            
+            // Automatically clear TFT screen after 6 seconds of arrival
+            writeQueue.asyncAfter(deadline: .now() + 6.0) { [weak self] in
+                guard let self = self, self.navState == .arrived || self.navState == .idle else { return }
+                self.clearTftDisplay()
             }
         }
         
@@ -297,6 +381,16 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     private func sendTbtAccepted() {
         // TBT_NAVIGATION_RESPONSE is sent UNENCRYPTED per protocol analysis
         let raw = KTMProtocolEncoder.encodeTbtResponse(KTMCharacteristics.TbtResponse.accepted)
+        bleConnectionManager.writeCharacteristicWithResponse(
+            serviceUUID: KTMCharacteristics.mainService,
+            characteristicUUID: KTMCharacteristics.tbtNavigationResponse,
+            data: raw
+        )
+    }
+    
+    private func sendTbtFinished() {
+        // Send TBT_NAVIGATION_RESPONSE success/finish code (200) UNENCRYPTED to terminate TBT session on characteristic 070C
+        let raw = KTMProtocolEncoder.encodeTbtResponse(KTMCharacteristics.TbtResponse.success)
         bleConnectionManager.writeCharacteristicWithResponse(
             serviceUUID: KTMCharacteristics.mainService,
             characteristicUUID: KTMCharacteristics.tbtNavigationResponse,

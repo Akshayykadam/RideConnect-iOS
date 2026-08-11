@@ -70,7 +70,7 @@ struct SegmentLeaderboardView: View {
                                                 Text(dateFormatter.string(from: effort.startTime))
                                                     .font(KTMFonts.bodyBold(size: 14))
                                                     .foregroundColor(KTMColors.textPrimary)
-                                                Text(String(format: "Max: %.1f km/h", effort.maxSpeedKmh))
+                                                Text("Max: \(UnitFormatter.formatSpeed(kmh: effort.maxSpeedKmh, decimals: 1))")
                                                     .font(KTMFonts.bodyRegular(size: 12))
                                                     .foregroundColor(KTMColors.textSecondary)
                                             }
@@ -80,7 +80,7 @@ struct SegmentLeaderboardView: View {
                                                 Text(String(format: "%.1fs", Double(effort.durationMs) / 1000.0))
                                                     .font(KTMFonts.titleLarge(size: 18))
                                                     .foregroundColor(KTMColors.orange)
-                                                Text(String(format: "Avg: %.1f km/h", effort.avgSpeedKmh))
+                                                Text("Avg: \(UnitFormatter.formatSpeed(kmh: effort.avgSpeedKmh, decimals: 1))")
                                                     .font(KTMFonts.labelSmall(size: 9))
                                                     .foregroundColor(KTMColors.textSecondary)
                                             }

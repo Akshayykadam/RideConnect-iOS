@@ -373,7 +373,8 @@ struct RidesTabView: View {
                         }
                     }
                 case .failure(let error):
-                    print("Failed to select file: \(error.localizedDescription)")
+                    // Log: print("Failed to select file: \(error.localizedDescription)")
+                    break
                 }
             }
         .onAppear {

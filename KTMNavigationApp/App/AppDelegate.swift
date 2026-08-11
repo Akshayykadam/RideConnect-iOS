@@ -15,9 +15,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // Initialize BLE manager early for background restoration
         _ = BLEConnectionManager.shared
         
-        // Setup Notification Center Delegate to capture Google Maps navigation banners
+        // Setup Notification Center Delegate to capture Google Maps navigation banners & register exit action
         let center = UNUserNotificationCenter.current()
         center.delegate = self
+        NavigationNotificationManager.shared.registerCategories()
+        
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
             if granted {
                 self.logger.info("Notification permissions granted for navigation streaming")
@@ -33,16 +35,29 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        if notification.request.identifier == NavigationNotificationManager.notificationId {
+            // Allow banner update in notification shade without loud chime
+            completionHandler([.banner, .list])
+            return
+        }
         processNavigationNotification(notification.request.content)
         completionHandler([.banner, .sound])
     }
     
-    // Intercept notifications when tapped or received in background
+    // Intercept notifications when tapped or action clicked
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        if response.actionIdentifier == NavigationNotificationManager.stopActionId {
+            logger.info("User tapped EXIT NAVIGATION from Notification Shade")
+            Task { @MainActor in
+                NavigationEngine.shared.stopNavigation()
+            }
+            completionHandler()
+            return
+        }
         processNavigationNotification(response.notification.request.content)
         completionHandler()
     }

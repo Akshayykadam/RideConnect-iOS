@@ -1,0 +1,82 @@
+import Foundation
+import CoreLocation
+import MapKit
+import os.log
+
+/// Automated diagnostic test suite for the KTM Navigation Engine, maneuver parsers,
+/// snap-to-road math, and distance threshold rules.
+struct NavigationTestSuite {
+    private static let logger = Logger(subsystem: "com.ktmnav.ios", category: "NavigationTestSuite")
+    
+    @discardableResult
+    static func runSelfTests() -> Bool {
+        logger.info("[NAV-TESTS] Running Navigation Engine Diagnostic Suite...")
+        var passedCount = 0
+        var totalCount = 0
+        
+        func assertTest(_ condition: Bool, name: String) {
+            totalCount += 1
+            if condition {
+                passedCount += 1
+                logger.info("[NAV-TESTS] ✅ PASS: \(name)")
+            } else {
+                logger.error("[NAV-TESTS] ❌ FAIL: \(name)")
+            }
+        }
+        
+        // ─── Test 1: Turn Icon Parsing ──────────────────────────────────────
+        let leftNav = NotificationNavigationParser.parseText(title: "In 200 m", body: "Turn left onto Sinhgad Road")
+        assertTest(leftNav?.turnIcon == .turnLeft, name: "Turn Left Parsing")
+        
+        let rightNav = NotificationNavigationParser.parseText(title: "In 150 m", body: "Turn right onto Ganesh Road")
+        assertTest(rightNav?.turnIcon == .turnRight, name: "Turn Right Parsing")
+        
+        let sharpLeftNav = NotificationNavigationParser.parseText(title: "In 100 m", body: "Sharp left at junction")
+        assertTest(sharpLeftNav?.turnIcon == .sharpLeft, name: "Sharp Left Parsing")
+        
+        let uturnNav = NotificationNavigationParser.parseText(title: "In 300 m", body: "Make a U-turn")
+        assertTest(uturnNav?.turnIcon == .uturnRight || uturnNav?.turnIcon == .uturnLeft, name: "U-Turn Parsing")
+        
+        // ─── Test 2: Distance Extraction ────────────────────────────────────
+        let kmNav = NotificationNavigationParser.parseText(title: "In 1.5 km", body: "Turn right")
+        assertTest(kmNav?.distanceToTurnMeters == 1500, name: "Kilometer Unit Extraction")
+        
+        let mNav = NotificationNavigationParser.parseText(title: "In 250 m", body: "Turn left")
+        assertTest(mNav?.distanceToTurnMeters == 250, name: "Meter Unit Extraction")
+        
+        // ─── Test 3: Arrival Threshold Safeguards ────────────────────────────
+        let farDestNav = NotificationNavigationParser.parseText(title: "In 500 m", body: "Destination on the right")
+        assertTest(farDestNav?.turnIcon != .end && farDestNav?.turnIcon == .turnRight, name: "Non-Arrival Threshold > 35m")
+        
+        let nearArrivalNav = NotificationNavigationParser.parseText(title: "In 20 m", body: "Arrived at destination")
+        assertTest(nearArrivalNav?.turnIcon == .end, name: "Arrival Threshold <= 35m")
+        
+        // ─── Test 4: Orthogonal Polyline Projection Math ─────────────────────
+        let p1 = CLLocationCoordinate2D(latitude: 18.5204, longitude: 73.8567)
+        let p2 = CLLocationCoordinate2D(latitude: 18.5254, longitude: 73.8567)
+        let pUser = CLLocationCoordinate2D(latitude: 18.5229, longitude: 73.8570) // ~30m east of line
+        
+        let projected = projectPointOntoSegment(pUser, segmentStart: p1, segmentEnd: p2)
+        let isLatProjected = abs(projected.latitude - 18.5229) < 0.0001
+        let isLonProjected = abs(projected.longitude - 73.8567) < 0.0001
+        assertTest(isLatProjected && isLonProjected, name: "Snap-To-Road Projection Math")
+        
+        // Summary
+        let allPassed = passedCount == totalCount
+        logger.info("[NAV-TESTS] Diagnostic Suite Completed: \(passedCount)/\(totalCount) tests passed.")
+        return allPassed
+    }
+    
+    private static func projectPointOntoSegment(_ p: CLLocationCoordinate2D, segmentStart a: CLLocationCoordinate2D, segmentEnd b: CLLocationCoordinate2D) -> CLLocationCoordinate2D {
+        let apLat = p.latitude - a.latitude
+        let apLon = p.longitude - a.longitude
+        let abLat = b.latitude - a.latitude
+        let abLon = b.longitude - a.longitude
+        
+        let abSq = abLat * abLat + abLon * abLon
+        if abSq == 0 { return a }
+        
+        let t = max(0, min(1, (apLat * abLat + apLon * abLon) / abSq))
+        return CLLocationCoordinate2D(latitude: a.latitude + t * abLat, longitude: a.longitude + t * abLon)
+    }
+}

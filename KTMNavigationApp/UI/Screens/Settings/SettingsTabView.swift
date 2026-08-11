@@ -4,8 +4,13 @@ import UserNotifications
 struct SettingsTabView: View {
     @AppStorage("ble_auto_reconnect") private var autoReconnect = true
     @AppStorage("use_metric") private var useMetric = true
+    @AppStorage("voice_guidance_enabled") private var isVoiceEnabled = true
+    @AppStorage("map_appearance_dark") private var isMapDark = true
+    @AppStorage("enable_nav_simulator") private var isSimulatorEnabled = false
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
+    
+    @ObservedObject private var parkedManager = ParkedLocationManager.shared
     
     @State private var showBikeDialog = false
     @State private var showResetAlert = false
@@ -56,6 +61,8 @@ struct SettingsTabView: View {
                         
                         // ─── Navigation Section ───────────────────────────────────
                         SettingsSection(title: "NAVIGATION") {
+                            SettingsToggleRow(iconName: "speaker.wave.2.fill", title: "Voice Guidance", subtitle: isVoiceEnabled ? "Spoken turn instructions over Bluetooth" : "Voice guidance muted", isOn: $isVoiceEnabled)
+                            SettingsToggleRow(iconName: "moon.fill", title: "Map Dark Mode", subtitle: isMapDark ? "Dark theme for high contrast night riding" : "Light map theme", isOn: $isMapDark)
                             SettingsToggleRow(iconName: "ruler", title: "Metric Units", subtitle: useMetric ? "Using kilometers/meters/°C" : "Using miles/feet/°F", isOn: $useMetric)
                         }
                         
@@ -67,9 +74,14 @@ struct SettingsTabView: View {
                                     showBikeDialog = true
                                 }
                             }
+                            
+                            if let parked = parkedManager.parkedLocation {
+                                SettingsItemRow(iconName: "trash", title: "Clear Last Parked Location", subtitle: parked.address) {
+                                    parkedManager.clearParkedLocation()
+                                }
+                            }
                         }
                         
-                        // Vehicle Telemetry toggle hidden for now while telemetry remains in experimental phase
                         // ─── About Section ────────────────────────────────────────
                         SettingsSection(title: "ABOUT") {
                             SettingsItemRow(iconName: "info.circle", title: "iOS Setup Guide", subtitle: "4-step minimal iOS setup walkthrough") {
@@ -85,37 +97,10 @@ struct SettingsTabView: View {
                             }
                         }
                         
-                        // Diagnostics section hidden for production build
-                        /*
-                        // ─── Diagnostics Section ──────────────────────────────────
-                        SettingsSection(title: "DIAGNOSTICS") {
-                            SettingsItemRow(iconName: "ladybug", title: "Log Entries", subtitle: "\(logCollector.logCount) entries captured") {
-                                logCollector.add("Manually checked diagnostic log counts: \(logCollector.logCount)")
-                            }
-                            
-                            VStack(spacing: 12) {
-                                KTMButton(text: "SEND LOG", icon: "envelope.fill") {
-                                    _ = logCollector.sendLog()
-                                }
-                                
-                                KTMButton(text: "CLEAR LOGS", icon: "trash", outlined: true) {
-                                    logCollector.clearLogs()
-                                    logCollector.add("Cleared log entries history")
-                                }
-                                
-                                KTMButton(text: "CLEAR PERSISTED BLE KEYS", icon: "key", outlined: true) {
-                                    showResetAlert = true
-                                }
-                                
-                                Text("Support: asksoftlabs@gmail.com")
-                                    .font(KTMFonts.bodyRegular(size: 11))
-                                    .foregroundColor(KTMColors.textTertiary)
-                                    .padding(.top, 4)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
+                        // ─── Developer Mode Section ───────────────────────────────
+                        SettingsSection(title: "DEVELOPER MODE") {
+                            SettingsToggleRow(iconName: "play.circle.fill", title: "Navigation Simulator", subtitle: isSimulatorEnabled ? "Simulates GPS movement along route for testing" : "OFF (Real GPS navigation enabled)", isOn: $isSimulatorEnabled)
                         }
-                        */
                         
                         // Footer
                         VStack(alignment: .center, spacing: 6) {
@@ -129,7 +114,7 @@ struct SettingsTabView: View {
                             Text("Contact: asksoftlabs@gmail.com")
                                 .font(KTMFonts.labelSmall(size: 11))
                                 .foregroundColor(KTMColors.textTertiary.opacity(0.8))
-                            Text("v1.0.0 (Native iOS)")
+                            Text("v1.0.0")
                                 .font(KTMFonts.labelSmall(size: 10))
                                 .foregroundColor(KTMColors.textTertiary.opacity(0.6))
                         }

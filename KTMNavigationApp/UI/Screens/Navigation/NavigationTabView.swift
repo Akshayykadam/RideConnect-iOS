@@ -5,9 +5,15 @@ struct NavigationTabView: View {
     @StateObject private var viewModel = NavigationViewModel()
     @AppStorage("use_metric") private var useMetric = true
     @AppStorage("preferred_nav_provider") private var preferredProvider = "AUTO_DETECT"
+    @AppStorage("voice_guidance_enabled") private var isVoiceEnabled = true
+    @AppStorage("map_appearance_dark") private var isMapDark = true
+    @AppStorage("enable_nav_simulator") private var isSimulatorEnabled = false
+    
+    @ObservedObject private var parkedManager = ParkedLocationManager.shared
     
     @State private var isSatellite = false
     @State private var recenterTrigger = 0
+    @State private var focusParkedTrigger = 0
     @FocusState private var isSearchFocused: Bool
     
     var body: some View {
@@ -21,6 +27,9 @@ struct NavigationTabView: View {
                 isSatellite: isSatellite,
                 showsTraffic: true,
                 recenterTrigger: recenterTrigger,
+                isMapDark: isMapDark,
+                focusParkedTrigger: focusParkedTrigger,
+                parkedLocation: parkedManager.parkedLocation,
                 onSelectCoordinate: { coord in
                     KTMHaptics.medium()
                     dismissKeyboard()
@@ -35,15 +44,56 @@ struct NavigationTabView: View {
             
             // ─── 2. Top Floating Navigation Header ───────────────────────
             VStack(spacing: 8) {
-                if viewModel.navState != .idle, let update = viewModel.currentUpdate {
-                    // Active Navigation Turn HUD (Corner Cut)
-                    ActiveNavigationHudBanner(update: update) {
-                        KTMHaptics.medium()
-                        viewModel.stopNavigation()
+                if viewModel.navState != .idle {
+                    if isSimulatorEnabled {
+                        SimulatorControlHudView()
+                            .padding(.horizontal, 14)
+                            .padding(.top, 4)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.top, 4)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    
+                    if let update = viewModel.currentUpdate {
+                        // Active Navigation Turn HUD (Corner Cut)
+                        ActiveNavigationHudBanner(update: update) {
+                            KTMHaptics.medium()
+                            viewModel.stopNavigation()
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.top, 4)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    } else {
+                        // Calculating Route Progress Banner
+                        HStack(spacing: 12) {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: KTMColors.orange))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("CALCULATING MOTORCYCLE ROUTE...")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(KTMColors.orange)
+                                    .tracking(0.8)
+                                Text(viewModel.selectedDestinationTitle ?? "Target Destination")
+                                    .font(.system(size: 12, weight: .regular))
+                                    .foregroundColor(.white)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            Button(action: {
+                                KTMHaptics.medium()
+                                viewModel.stopNavigation()
+                            }) {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 20))
+                                    .foregroundColor(Color.white.opacity(0.4))
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(
+                            KTMCutCornerShape(cutSize: 10)
+                                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.94))
+                        )
+                        .padding(.horizontal, 14)
+                        .padding(.top, 4)
+                    }
                 } else {
                     // Floating Search Capsule (Corner Cut)
                     VStack(spacing: 0) {
@@ -250,6 +300,29 @@ struct NavigationTabView: View {
                 Spacer()
                 
                 VStack(spacing: 12) {
+                    // Parked Location Focus Button (ONLY if parked location exists)
+                    if parkedManager.parkedLocation != nil {
+                        PremiumMapButton(icon: "motorcycle", isActive: false) {
+                            KTMHaptics.medium()
+                            focusParkedTrigger += 1
+                        }
+                    }
+                    
+                    // Voice Guidance Mute / Unmute Button
+                    PremiumMapButton(icon: isVoiceEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill", isActive: !isVoiceEnabled) {
+                        KTMHaptics.light()
+                        isVoiceEnabled.toggle()
+                        if !isVoiceEnabled {
+                            VoiceGuidanceManager.shared.stop()
+                        }
+                    }
+                    
+                    // Map Dark / Light Mode Toggle Button
+                    PremiumMapButton(icon: isMapDark ? "moon.fill" : "sun.max.fill", isActive: isMapDark) {
+                        KTMHaptics.light()
+                        isMapDark.toggle()
+                    }
+                    
                     // Drop Pin / Pick Destination on Map Button
                     PremiumMapButton(icon: "mappin.and.ellipse", isActive: viewModel.isPickingDestinationOnMap) {
                         KTMHaptics.medium()
@@ -314,18 +387,23 @@ struct NavigationTabView: View {
                             }
                             
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("DESTINATION SELECTED")
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundColor(KTMColors.orange)
-                                    .tracking(0.8)
+                                HStack(spacing: 4) {
+                                    Image(systemName: "location.fill")
+                                        .font(.system(size: 9))
+                                        .foregroundColor(KTMColors.orange)
+                                    Text("ROUTE FROM CURRENT LOCATION")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(KTMColors.orange)
+                                        .tracking(0.8)
+                                }
                                 
                                 Text(destTitle)
                                     .font(.system(size: 17, weight: .semibold))
                                     .foregroundColor(.white)
                                     .lineLimit(1)
                                 
-                                Text("Ready to stream turn directions to KTM TFT display")
-                                    .font(.system(size: 12, weight: .regular))
+                                Text("Calculates motorcycle directions from your live GPS position")
+                                    .font(.system(size: 11, weight: .regular))
                                     .foregroundColor(Color.white.opacity(0.6))
                             }
                             
@@ -494,21 +572,7 @@ struct NavigationTabView: View {
     }
     
     private func formatDistance(meters: Int) -> String {
-        if useMetric {
-            if meters >= 1000 {
-                return String(format: "%.1f KM", Double(meters) / 1000.0)
-            } else {
-                return "\(meters) M"
-            }
-        } else {
-            let feet = Double(meters) * 3.28084
-            let miles = feet / 5280.0
-            if miles >= 0.5 {
-                return String(format: "%.1f MI", miles)
-            } else {
-                return "\(Int(feet)) FT"
-            }
-        }
+        UnitFormatter.formatDistance(meters: meters).uppercased()
     }
 }
 
@@ -532,7 +596,7 @@ struct ActiveNavigationHudBanner: View {
             
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text("\(update.distanceToTurnMeters) m")
+                    Text(UnitFormatter.formatDistance(meters: update.distanceToTurnMeters))
                         .font(.system(size: 19, weight: .bold))
                         .foregroundColor(KTMColors.orange)
                     

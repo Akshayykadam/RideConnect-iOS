@@ -18,7 +18,7 @@ final class RidesViewModel: ObservableObject {
         do {
             rides = try context.fetch(descriptor)
         } catch {
-            print("Failed to fetch rides: \(error.localizedDescription)")
+            // Log: print("Failed to fetch rides: \(error.localizedDescription)")
         }
     }
     

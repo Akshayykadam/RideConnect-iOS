@@ -42,7 +42,7 @@ final class RideDetailViewModel: ObservableObject {
             try gpxStr.write(to: fileURL, atomically: true, encoding: .utf8)
             return fileURL
         } catch {
-            print("Failed to write GPX: \(error.localizedDescription)")
+            // Log: print("Failed to write GPX: \(error.localizedDescription)")
             return nil
         }
     }

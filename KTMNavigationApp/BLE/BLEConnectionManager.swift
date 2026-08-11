@@ -505,6 +505,10 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
         DispatchQueue.main.async {
             self.connectionState = .disconnected
             self.isTelemetrySupported = false
+            
+            if let currentLocation = DeviceSensorProvider.shared.location?.coordinate {
+                ParkedLocationManager.shared.updateParkedLocation(coordinate: currentLocation, bikeModel: self.bikeModel)
+            }
         }
         
         if !userWantsDisconnect {

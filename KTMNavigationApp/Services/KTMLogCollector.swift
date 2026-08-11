@@ -103,7 +103,7 @@ class KTMLogCollector: ObservableObject {
                 
                 rootVC.present(activityVC, animated: true, completion: nil)
             } catch {
-                print("Failed to write diagnostic logs: \(error.localizedDescription)")
+                // Log: print("Failed to write diagnostic logs: \(error.localizedDescription)")
             }
         }
         return true

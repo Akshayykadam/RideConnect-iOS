@@ -28,6 +28,14 @@
 		B1F001E22A2EAE2F0000000E /* AESChallengeAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E12A2EAE2F0000000E /* AESChallengeAuth.swift */; };
 		B1F001E42A2EAE2F0000000F /* NavigationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E32A2EAE2F0000000F /* NavigationModels.swift */; };
 		B1F001E62A2EAE2F00000010 /* NavigationEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E52A2EAE2F00000010 /* NavigationEngine.swift */; };
+		B1F001E62A2EAE2F000000A1 /* VoiceGuidanceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E52A2EAE2F000000A1 /* VoiceGuidanceManager.swift */; };
+		B1F001E62A2EAE2F000000A2 /* RouteCacheManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E52A2EAE2F000000A2 /* RouteCacheManager.swift */; };
+		B1F001E62A2EAE2F000000A3 /* NavigationTestSuite.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E52A2EAE2F000000A3 /* NavigationTestSuite.swift */; };
+		B1F001E62A2EAE2F000000B1 /* ParkedLocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E52A2EAE2F000000B1 /* ParkedLocationManager.swift */; };
+		B1F001E62A2EAE2F000000B2 /* ParkedLocationCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E52A2EAE2F000000B2 /* ParkedLocationCardView.swift */; };
+		B1F001E62A2EAE2F000000C1 /* NavigationSimulatorManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E52A2EAE2F000000C1 /* NavigationSimulatorManager.swift */; };
+		B1F001E62A2EAE2F000000D1 /* NavigationNotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E52A2EAE2F000000D1 /* NavigationNotificationManager.swift */; };
+		B1F001E62A2EAE2F000000C2 /* SimulatorControlHudView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E52A2EAE2F000000C2 /* SimulatorControlHudView.swift */; };
 		B1F001E82A2EAE2F00000011 /* NavigationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E72A2EAE2F00000011 /* NavigationProvider.swift */; };
 		B1F001EA2A2EAE2F00000012 /* MapKitProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001E92A2EAE2F00000012 /* MapKitProvider.swift */; };
 		B1F001EC2A2EAE2F00000013 /* SimulatorProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001EB2A2EAE2F00000013 /* SimulatorProvider.swift */; };
@@ -40,6 +48,7 @@
 		B1F001FA2A2EAE2F0000001A /* WeatherEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001F92A2EAE2F0000001A /* WeatherEngine.swift */; };
 		B1F001FC2A2EAE2F0000001B /* BikeConnectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001FB2A2EAE2F0000001B /* BikeConnectionService.swift */; };
 		B1F001FE2A2EAE2F0000001C /* KTMColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001FD2A2EAE2F0000001C /* KTMColors.swift */; };
+		B1F001FE2A2EAE2F00000099 /* UnitFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001FD2A2EAE2F00000099 /* UnitFormatter.swift */; };
 		B1F002002A2EAE2F0000001D /* KTMFonts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001FF2A2EAE2F0000001D /* KTMFonts.swift */; };
 		B1F002022A2EAE2F0000001E /* KTMComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002012A2EAE2F0000001E /* KTMComponents.swift */; };
 		B1F002042A2EAE2F0000001F /* SplashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002032A2EAE2F0000001F /* SplashView.swift */; };
@@ -105,6 +114,14 @@
 		F1F001E12A2EAE2F0000000E /* AESChallengeAuth.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AESChallengeAuth.swift; sourceTree = "<group>"; };
 		F1F001E32A2EAE2F0000000F /* NavigationModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationModels.swift; sourceTree = "<group>"; };
 		F1F001E52A2EAE2F00000010 /* NavigationEngine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationEngine.swift; sourceTree = "<group>"; };
+		F1F001E52A2EAE2F000000A1 /* VoiceGuidanceManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VoiceGuidanceManager.swift; sourceTree = "<group>"; };
+		F1F001E52A2EAE2F000000A2 /* RouteCacheManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RouteCacheManager.swift; sourceTree = "<group>"; };
+		F1F001E52A2EAE2F000000A3 /* NavigationTestSuite.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationTestSuite.swift; sourceTree = "<group>"; };
+		F1F001E52A2EAE2F000000B1 /* ParkedLocationManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParkedLocationManager.swift; sourceTree = "<group>"; };
+		F1F001E52A2EAE2F000000B2 /* ParkedLocationCardView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParkedLocationCardView.swift; sourceTree = "<group>"; };
+		F1F001E52A2EAE2F000000C1 /* NavigationSimulatorManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationSimulatorManager.swift; sourceTree = "<group>"; };
+		F1F001E52A2EAE2F000000D1 /* NavigationNotificationManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationNotificationManager.swift; sourceTree = "<group>"; };
+		F1F001E52A2EAE2F000000C2 /* SimulatorControlHudView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SimulatorControlHudView.swift; sourceTree = "<group>"; };
 		F1F001E72A2EAE2F00000011 /* NavigationProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationProvider.swift; sourceTree = "<group>"; };
 		F1F001E92A2EAE2F00000012 /* MapKitProvider.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MapKitProvider.swift; sourceTree = "<group>"; };
 		F1F001FE2A2EAE2F0000003F /* NotificationNavigationParser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NotificationNavigationParser.swift; sourceTree = "<group>"; };
@@ -118,6 +135,7 @@
 		F1F001F92A2EAE2F0000001A /* WeatherEngine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = WeatherEngine.swift; sourceTree = "<group>"; };
 		F1F001FB2A2EAE2F0000001B /* BikeConnectionService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BikeConnectionService.swift; sourceTree = "<group>"; };
 		F1F001FD2A2EAE2F0000001C /* KTMColors.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMColors.swift; sourceTree = "<group>"; };
+		F1F001FD2A2EAE2F00000099 /* UnitFormatter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UnitFormatter.swift; sourceTree = "<group>"; };
 		F1F001FF2A2EAE2F0000001D /* KTMFonts.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMFonts.swift; sourceTree = "<group>"; };
 		F1F002012A2EAE2F0000001E /* KTMComponents.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMComponents.swift; sourceTree = "<group>"; };
 		F1F002032A2EAE2F0000001F /* SplashView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SplashView.swift; sourceTree = "<group>"; };
@@ -228,6 +246,11 @@
 			children = (
 				F1F001E32A2EAE2F0000000F /* NavigationModels.swift */,
 				F1F001E52A2EAE2F00000010 /* NavigationEngine.swift */,
+				F1F001E52A2EAE2F000000A1 /* VoiceGuidanceManager.swift */,
+				F1F001E52A2EAE2F000000A2 /* RouteCacheManager.swift */,
+				F1F001E52A2EAE2F000000A3 /* NavigationTestSuite.swift */,
+				F1F001E52A2EAE2F000000C1 /* NavigationSimulatorManager.swift */,
+				F1F001E52A2EAE2F000000D1 /* NavigationNotificationManager.swift */,
 				F1F001EA2A2EAE2F000000A3 /* Providers */,
 			);
 			path = Navigation;
@@ -274,6 +297,7 @@
 			isa = PBXGroup;
 			children = (
 				F1F0022B2A2EAE2F00000033 /* PersistenceController.swift */,
+				F1F001E52A2EAE2F000000B1 /* ParkedLocationManager.swift */,
 				F1F001EB2A2EAE2F000000A4 /* Models */,
 			);
 			path = Data;
@@ -406,6 +430,7 @@
 			isa = PBXGroup;
 			children = (
 				F1F001FD2A2EAE2F0000001C /* KTMColors.swift */,
+				F1F001FD2A2EAE2F00000099 /* UnitFormatter.swift */,
 				F1F001FF2A2EAE2F0000001D /* KTMFonts.swift */,
 			);
 			path = Theme;
@@ -415,6 +440,8 @@
 			isa = PBXGroup;
 			children = (
 				F1F002012A2EAE2F0000001E /* KTMComponents.swift */,
+				F1F001E52A2EAE2F000000B2 /* ParkedLocationCardView.swift */,
+				F1F001E52A2EAE2F000000C2 /* SimulatorControlHudView.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -662,6 +689,14 @@
 				B1F001E22A2EAE2F0000000E /* AESChallengeAuth.swift in Sources */,
 				B1F001E42A2EAE2F0000000F /* NavigationModels.swift in Sources */,
 				B1F001E62A2EAE2F00000010 /* NavigationEngine.swift in Sources */,
+				B1F001E62A2EAE2F000000A1 /* VoiceGuidanceManager.swift in Sources */,
+				B1F001E62A2EAE2F000000A2 /* RouteCacheManager.swift in Sources */,
+				B1F001E62A2EAE2F000000A3 /* NavigationTestSuite.swift in Sources */,
+				B1F001E62A2EAE2F000000B1 /* ParkedLocationManager.swift in Sources */,
+				B1F001E62A2EAE2F000000B2 /* ParkedLocationCardView.swift in Sources */,
+				B1F001E62A2EAE2F000000C1 /* NavigationSimulatorManager.swift in Sources */,
+				B1F001E62A2EAE2F000000D1 /* NavigationNotificationManager.swift in Sources */,
+				B1F001E62A2EAE2F000000C2 /* SimulatorControlHudView.swift in Sources */,
 				B1F001E82A2EAE2F00000011 /* NavigationProvider.swift in Sources */,
 				B1F001EA2A2EAE2F00000012 /* MapKitProvider.swift in Sources */,
 				F1F001FD2A2EAE2F0000003F /* NotificationNavigationParser.swift in Sources */,
@@ -675,6 +710,7 @@
 				B1F001FA2A2EAE2F0000001A /* WeatherEngine.swift in Sources */,
 				B1F001FC2A2EAE2F0000001B /* BikeConnectionService.swift in Sources */,
 				B1F001FE2A2EAE2F0000001C /* KTMColors.swift in Sources */,
+				B1F001FE2A2EAE2F00000099 /* UnitFormatter.swift in Sources */,
 				B1F002002A2EAE2F0000001D /* KTMFonts.swift in Sources */,
 				B1F002022A2EAE2F0000001E /* KTMComponents.swift in Sources */,
 				B1F002042A2EAE2F0000001F /* SplashView.swift in Sources */,

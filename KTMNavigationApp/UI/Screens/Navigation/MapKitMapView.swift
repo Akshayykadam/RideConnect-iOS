@@ -9,6 +9,9 @@ struct MapKitMapView: UIViewRepresentable {
     let isSatellite: Bool
     let showsTraffic: Bool
     let recenterTrigger: Int
+    var isMapDark: Bool = true
+    var focusParkedTrigger: Int = 0
+    var parkedLocation: ParkedLocation? = nil
     let onSelectCoordinate: (CLLocationCoordinate2D) -> Void
     
     func makeUIView(context: Context) -> MKMapView {
@@ -21,6 +24,7 @@ struct MapKitMapView: UIViewRepresentable {
         mapView.showsScale = true
         mapView.showsBuildings = false // Disable 3D building triangulation log spam
         mapView.isPitchEnabled = false // Strictly 2D mode for motorcycle navigation
+        mapView.overrideUserInterfaceStyle = isMapDark ? .dark : .light
         
         let tapGesture = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         mapView.addGestureRecognizer(tapGesture)
@@ -46,6 +50,12 @@ struct MapKitMapView: UIViewRepresentable {
         context.coordinator.parent = self
         context.coordinator.mapView = mapView
         
+        // 0. Update Map Interface Style (Dark / Light Mode)
+        let style: UIUserInterfaceStyle = isMapDark ? .dark : .light
+        if mapView.overrideUserInterfaceStyle != style {
+            mapView.overrideUserInterfaceStyle = style
+        }
+        
         // 1. Update Map Type & Traffic Overlays
         if mapView.mapType != (isSatellite ? .hybrid : .standard) {
             mapView.mapType = isSatellite ? .hybrid : .standard
@@ -62,8 +72,15 @@ struct MapKitMapView: UIViewRepresentable {
             }
         }
         
-        // 3. Update Annotations (Destination Pin) — Diffing check
-        context.coordinator.updateDestinationAnnotation(on: mapView, coordinate: destinationCoordinate, title: destinationTitle)
+        // 2b. Handle Parked Bike Focus Trigger
+        if context.coordinator.lastFocusParkedTrigger != focusParkedTrigger, let parked = parkedLocation {
+            context.coordinator.lastFocusParkedTrigger = focusParkedTrigger
+            let region = MKCoordinateRegion(center: parked.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.005, longitudeDelta: 0.005))
+            mapView.setRegion(region, animated: true)
+        }
+        
+        // 3. Update Annotations (Destination Pin & Parked Location Pin)
+        context.coordinator.updateAnnotations(on: mapView, coordinate: destinationCoordinate, title: destinationTitle, parked: parkedLocation)
         
         // 4. Update Route Polyline — Diffing check
         context.coordinator.refreshPolylineOverlayIfNeeded(on: mapView)
@@ -90,11 +107,13 @@ struct MapKitMapView: UIViewRepresentable {
         var parent: MapKitMapView
         weak var mapView: MKMapView?
         var lastRecenterTrigger: Int = 0
+        var lastFocusParkedTrigger: Int = 0
         var lastRouteCount: Int = 0
         var lastFirstCoord: CLLocationCoordinate2D?
         var lastLastCoord: CLLocationCoordinate2D?
         var lastAnnotationCoord: CLLocationCoordinate2D?
         var lastAnnotationTitle: String?
+        var lastParkedCoord: CLLocationCoordinate2D?
         var lastFocusedDestination: CLLocationCoordinate2D?
         
         init(_ parent: MapKitMapView) {
@@ -114,14 +133,15 @@ struct MapKitMapView: UIViewRepresentable {
             }
         }
         
-        func updateDestinationAnnotation(on mapView: MKMapView, coordinate: CLLocationCoordinate2D?, title: String?) {
-            let coordChanged = (lastAnnotationCoord?.latitude != coordinate?.latitude || lastAnnotationCoord?.longitude != coordinate?.longitude)
-            let titleChanged = (lastAnnotationTitle != title)
+        func updateAnnotations(on mapView: MKMapView, coordinate: CLLocationCoordinate2D?, title: String?, parked: ParkedLocation?) {
+            let destChanged = (lastAnnotationCoord?.latitude != coordinate?.latitude || lastAnnotationCoord?.longitude != coordinate?.longitude || lastAnnotationTitle != title)
+            let parkedChanged = (lastParkedCoord?.latitude != parked?.latitude || lastParkedCoord?.longitude != parked?.longitude)
             
-            guard coordChanged || titleChanged else { return }
+            guard destChanged || parkedChanged else { return }
             
             lastAnnotationCoord = coordinate
             lastAnnotationTitle = title
+            lastParkedCoord = parked?.coordinate
             
             let currentAnnotations = mapView.annotations.filter { !($0 is MKUserLocation) }
             mapView.removeAnnotations(currentAnnotations)
@@ -130,6 +150,14 @@ struct MapKitMapView: UIViewRepresentable {
                 let annotation = MKPointAnnotation()
                 annotation.coordinate = dest
                 annotation.title = title ?? "Destination"
+                mapView.addAnnotation(annotation)
+            }
+            
+            if let p = parked {
+                let annotation = ParkedBikeAnnotation()
+                annotation.coordinate = p.coordinate
+                annotation.title = "\(p.displayName) Parked"
+                annotation.subtitle = p.address
                 mapView.addAnnotation(annotation)
             }
         }
@@ -201,6 +229,20 @@ struct MapKitMapView: UIViewRepresentable {
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
             guard !(annotation is MKUserLocation) else { return nil }
             
+            if annotation is ParkedBikeAnnotation {
+                let reuseId = "ParkedBikePin"
+                var pinView = mapView.dequeueReusableAnnotationView(withIdentifier: reuseId) as? MKMarkerAnnotationView
+                if pinView == nil {
+                    pinView = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: reuseId)
+                    pinView?.canShowCallout = true
+                } else {
+                    pinView?.annotation = annotation
+                }
+                pinView?.markerTintColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0) // KTM Orange
+                pinView?.glyphImage = UIImage(systemName: "motorcycle")
+                return pinView
+            }
+            
             let reuseId = "DestinationPin"
             var pinView = mapView.dequeueReusableAnnotationView(withIdentifier: reuseId) as? MKMarkerAnnotationView
             if pinView == nil {
@@ -215,3 +257,5 @@ struct MapKitMapView: UIViewRepresentable {
         }
     }
 }
+
+final class ParkedBikeAnnotation: MKPointAnnotation {}

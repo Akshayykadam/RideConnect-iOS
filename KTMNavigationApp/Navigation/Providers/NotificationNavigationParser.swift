@@ -21,9 +21,13 @@ struct NotificationNavigationParser {
         guard !fullText.isEmpty else { return nil }
         
         let lower = fullText.lowercased()
+        let distanceMeters = extractDistanceMeters(from: fullText)
         
-        // 1. Check for arrival
-        if lower.contains("arrived") || lower.contains("you have arrived") || lower.contains("destination is on") || lower.contains("destination on the") {
+        // 1. Check for arrival ONLY IF distance is <= 35m or text explicitly states arrival
+        let isExplicitArrivalText = lower.contains("you have arrived") || lower.contains("arrived at destination") || lower.contains("arrived at your destination")
+        let containsDestinationClause = lower.contains("destination is on") || lower.contains("destination on the") || lower.contains("arrived")
+        
+        if isExplicitArrivalText || (containsDestinationClause && distanceMeters <= 35) {
             return NavigationUpdate(
                 turnIcon: .end,
                 distanceToTurnMeters: 0,
@@ -36,13 +40,10 @@ struct NotificationNavigationParser {
             )
         }
         
-        // 2. Extract Distance
-        let distanceMeters = extractDistanceMeters(from: fullText)
-        
-        // 3. Extract Turn Direction / Icon
+        // 2. Extract Turn Direction / Icon
         let turnIcon = parseTurnIcon(from: fullText)
         
-        // 4. Extract Clean Instruction & Road Name
+        // 3. Extract Clean Instruction & Road Name
         let instruction = cleanInstruction(title: title, body: body)
         let roadName = extractRoadName(from: fullText)
         
@@ -95,6 +96,14 @@ struct NotificationNavigationParser {
     private static func parseTurnIcon(from text: String) -> TurnIcon {
         let lower = text.lowercased()
         
+        // Destination side turn checks for non-arrival cases (distance > 35m)
+        if lower.contains("destination is on the left") || lower.contains("destination on the left") {
+            return .turnLeft
+        }
+        if lower.contains("destination is on the right") || lower.contains("destination on the right") {
+            return .turnRight
+        }
+        
         // U-turns
         if lower.contains("u-turn") || lower.contains("uturn") {
             if lower.contains("left") { return .uturnLeft }
@@ -115,32 +124,37 @@ struct NotificationNavigationParser {
         }
         
         // Sharp turns
-        if lower.contains("sharp left") {
+        if lower.contains("sharp left") || lower.contains("hard left") {
             return .sharpLeft
         }
-        
-        // Standard Left / Right turns
-        if lower.contains("turn left") || lower.contains("take the left") || lower.contains("bear left") {
-            return .turnLeft
-        }
-        if lower.contains("turn right") || lower.contains("take the right") || lower.contains("bear right") {
+        if lower.contains("sharp right") || lower.contains("hard right") {
             return .turnRight
         }
         
-        // Keep Left / Keep Right (Forks)
-        if lower.contains("keep left") || lower.contains("stay left") {
+        // Keep Left / Keep Right / Slight / Highway forks
+        if lower.contains("slight left") || lower.contains("keep left") || lower.contains("stay left") || lower.contains("bear left") || lower.contains("fork left") || lower.contains("ramp left") || lower.contains("exit left") {
             return .keepLeft
         }
-        if lower.contains("keep right") || lower.contains("stay right") {
+        if lower.contains("slight right") || lower.contains("keep right") || lower.contains("stay right") || lower.contains("bear right") || lower.contains("fork right") || lower.contains("ramp right") || lower.contains("exit right") {
             return .keepRight
         }
         
-        // Highway exits / forks
-        if lower.contains("exit left") || lower.contains("ramp left") {
-            return .laneForkLeft
+        // Standard & Contextual Left turns ("turn left", "take left", "make left", "left onto", "left on ", "left at", "1st left", "left towards")
+        if lower.contains("turn left") || lower.contains("take left") || lower.contains("make left") || lower.contains("take a left") || lower.contains("take the left") || lower.contains("left onto") || lower.contains("left on ") || lower.contains("left at") || lower.contains("left towards") || lower.contains("left turn") || lower.range(of: "\\b\\d+(?:st|nd|rd|th)?\\s+left\\b", options: .regularExpression) != nil {
+            return .turnLeft
         }
-        if lower.contains("exit right") || lower.contains("take exit") || lower.contains("ramp right") {
-            return .exitRight
+        
+        // Standard & Contextual Right turns ("turn right", "take right", "make right", "right onto", "right on ", "right at", "1st right", "right towards")
+        if lower.contains("turn right") || lower.contains("take right") || lower.contains("make right") || lower.contains("take a right") || lower.contains("take the right") || lower.contains("right onto") || lower.contains("right on ") || lower.contains("right at") || lower.contains("right towards") || lower.contains("right turn") || lower.range(of: "\\b\\d+(?:st|nd|rd|th)?\\s+right\\b", options: .regularExpression) != nil {
+            return .turnRight
+        }
+        
+        // Standalone 'left' or 'right' keyword fallback if no conflicting straight terms
+        if lower.contains("left") && !lower.contains("right") && !lower.contains("straight") {
+            return .turnLeft
+        }
+        if lower.contains("right") && !lower.contains("left") && !lower.contains("straight") {
+            return .turnRight
         }
         
         // Head / Straight
@@ -162,15 +176,24 @@ struct NotificationNavigationParser {
     }
     
     private static func extractRoadName(from text: String) -> String {
-        let pattern = #"(?:onto|on|towards?)\s+([A-Z0-9\s/.-]+)"#
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"(?:onto|on|towards?|at|into|for|to)\s+([A-Z0-9\s/.-]+)"#
         if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-           let match = regex.firstMatch(in: text, options: [], range: NSRange(text.startIndex..., in: text)),
-           let roadRange = Range(match.range(at: 1), in: text) {
-            let candidate = String(text[roadRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !candidate.isEmpty && candidate.count < 30 {
+           let match = regex.firstMatch(in: clean, options: [], range: NSRange(clean.startIndex..., in: clean)),
+           let roadRange = Range(match.range(at: 1), in: clean) {
+            let candidate = String(clean[roadRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !candidate.isEmpty && candidate.count < 32 {
                 return candidate
             }
         }
+        
+        let lower = clean.lowercased()
+        let isActionInstruction = lower.hasPrefix("turn") || lower.hasPrefix("take") || lower.hasPrefix("keep") || lower.hasPrefix("head") || lower.hasPrefix("continue") || lower.hasPrefix("slight") || lower.hasPrefix("sharp") || lower.hasPrefix("make") || lower.hasPrefix("bear") || lower.hasPrefix("follow") || lower.hasPrefix("merge")
+        
+        if !isActionInstruction && clean.count <= 30 && !clean.isEmpty {
+            return clean
+        }
+        
         return "KTM Motorcycle Route"
     }
     
