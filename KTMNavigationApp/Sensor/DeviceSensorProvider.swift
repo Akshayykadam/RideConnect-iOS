@@ -1,9 +1,12 @@
 import Foundation
 import CoreLocation
 import Combine
+import UIKit
 import os.log
 
 /// Tracks device GPS location, heading (compass), altitude, and temperature.
+/// Manages continuous high-accuracy background location strictly during active navigation or ride recording,
+/// releasing background location tracking when idle so the Dynamic Island / status bar location icon disappears.
 final class DeviceSensorProvider: NSObject, ObservableObject {
     static let shared = DeviceSensorProvider()
     
@@ -14,23 +17,83 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
     
     private let locationManager = CLLocationManager()
     private let logger = Logger(subsystem: "com.ktmnav.ios", category: "DeviceSensorProvider")
+    private var isHighAccuracyActive = false
     
     private override init() {
         super.init()
         locationManager.delegate = self
-        locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
-        locationManager.distanceFilter = 1 // 1 meter
-        locationManager.headingFilter = 2 // 2 degrees
-        locationManager.allowsBackgroundLocationUpdates = true
-        locationManager.pausesLocationUpdatesAutomatically = false
+        locationManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        locationManager.distanceFilter = 5 // 5 meters for battery-efficient idle UI tracking
+        locationManager.headingFilter = 3 // 3 degrees
+        locationManager.pausesLocationUpdatesAutomatically = true
         
-        locationManager.requestAlwaysAuthorization()
+        locationManager.requestWhenInUseAuthorization()
         locationManager.startUpdatingLocation()
         locationManager.startUpdatingHeading()
+        
+        NotificationCenter.default.addObserver(self, selector: #selector(handleDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(handleWillEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
     
     func requestPermissions() {
         locationManager.requestAlwaysAuthorization()
+    }
+    
+    /// Enables or disables high-accuracy continuous background location updates.
+    /// When true (active ride recording or navigation), enables background updates and sub-meter precision.
+    /// When false (navigation/ride ended), disables background updates so the Dynamic Island indicator clears.
+    func enableHighAccuracyBackgroundTracking(_ enable: Bool) {
+        DispatchQueue.main.async {
+            self.isHighAccuracyActive = enable
+            if enable {
+                self.locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+                self.locationManager.distanceFilter = 1 // 1 meter
+                self.locationManager.headingFilter = 2 // 2 degrees
+                self.locationManager.pausesLocationUpdatesAutomatically = false
+                
+                let auth = self.locationManager.authorizationStatus
+                if auth == .authorizedAlways {
+                    self.locationManager.allowsBackgroundLocationUpdates = true
+                    self.locationManager.showsBackgroundLocationIndicator = true
+                }
+                self.locationManager.startUpdatingLocation()
+                self.locationManager.startUpdatingHeading()
+                self.logger.info("[SENSORS] High-accuracy background GPS tracking ENABLED")
+            } else {
+                self.locationManager.allowsBackgroundLocationUpdates = false
+                self.locationManager.showsBackgroundLocationIndicator = false
+                self.locationManager.pausesLocationUpdatesAutomatically = true
+                self.locationManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+                self.locationManager.distanceFilter = 5
+                
+                if UIApplication.shared.applicationState == .background {
+                    self.locationManager.stopUpdatingLocation()
+                    self.locationManager.stopUpdatingHeading()
+                    self.logger.info("[SENSORS] App in background & idle — stopped location updates (releasing Dynamic Island icon)")
+                }
+                self.logger.info("[SENSORS] High-accuracy background GPS tracking DISABLED")
+            }
+        }
+    }
+    
+    @objc private func handleDidEnterBackground() {
+        if !isHighAccuracyActive {
+            locationManager.allowsBackgroundLocationUpdates = false
+            locationManager.showsBackgroundLocationIndicator = false
+            locationManager.stopUpdatingLocation()
+            locationManager.stopUpdatingHeading()
+            logger.info("[SENSORS] App entered background while idle — paused location updates to release Dynamic Island icon")
+        }
+    }
+    
+    @objc private func handleWillEnterForeground() {
+        locationManager.startUpdatingLocation()
+        locationManager.startUpdatingHeading()
+        logger.info("[SENSORS] App entered foreground — resuming location updates for UI")
     }
 }
 

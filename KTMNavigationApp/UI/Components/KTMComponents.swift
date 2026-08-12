@@ -154,11 +154,30 @@ struct KTMImage {
                 Image(systemName: "motorcycle")
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .foregroundColor(KTMColors.orange)
             }
         }
     }
     
+    static func splashTextLogo() -> some View {
+        Group {
+            if let path = Bundle.main.path(forResource: "splash_text_logo", ofType: "png"),
+               let uiImage = UIImage(contentsOfFile: path) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            } else if let path = Bundle.main.path(forResource: "AppLogo", ofType: "png") ?? Bundle.main.path(forResource: "RideConnect", ofType: "png"),
+                      let uiImage = UIImage(contentsOfFile: path) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            } else {
+                Text("RIDECONNECT")
+                    .font(KTMFonts.titleLarge(size: 28))
+                    .foregroundColor(KTMColors.orange)
+            }
+        }
+    }
+
     static func appLogo() -> some View {
         Group {
             if let path = Bundle.main.path(forResource: "AppLogo", ofType: "png") ?? Bundle.main.path(forResource: "appstore", ofType: "png") ?? Bundle.main.path(forResource: "RideConnect", ofType: "png"),

@@ -141,4 +141,28 @@ enum TurnIcon: Int, CaseIterable, Codable {
         if isRoundaboutLht(code: code) { return code - 41 }
         return nil
     }
+    
+    static func exitNumberToSector(_ exitNumber: Int) -> Int {
+        switch exitNumber {
+        case 1: return 4
+        case 2: return 8
+        case 3: return 12
+        case 4: return 16
+        default: return max(1, min(16, exitNumber * 4))
+        }
+    }
+    
+    static func forRoundabout(exitNumber: Int, isLht: Bool = true) -> TurnIcon {
+        let sector = exitNumberToSector(exitNumber)
+        let code = isLht ? (41 + sector) : (25 + sector)
+        return fromCode(code)
+    }
+    
+    /// Returns the appropriate TurnIcon for a roundabout given a precise angle in degrees (0-360°).
+    static func forRoundaboutAngle(angleDegrees: Double, isLht: Bool = true) -> TurnIcon {
+        let normalized = ((angleDegrees.truncatingRemainder(dividingBy: 360.0)) + 360.0).truncatingRemainder(dividingBy: 360.0)
+        let sector = max(1, min(16, Int(round((normalized / 360.0) * 16.0))))
+        let code = isLht ? (41 + sector) : (25 + sector)
+        return fromCode(code)
+    }
 }

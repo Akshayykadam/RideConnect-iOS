@@ -40,9 +40,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         locationManager.distanceFilter = 5 // Update every 5 meters for tight turn tracking
-        locationManager.allowsBackgroundLocationUpdates = true
         locationManager.pausesLocationUpdatesAutomatically = false
-        locationManager.startUpdatingLocation()
     }
     
     func setDestination(_ coordinate: CLLocationCoordinate2D) {
@@ -139,6 +137,9 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         }
         
         if let route = route {
+            if locationManager.authorizationStatus == .authorizedAlways {
+                locationManager.allowsBackgroundLocationUpdates = true
+            }
             locationManager.startUpdatingLocation()
             
             // Check if Navigation Simulator is enabled in Settings
@@ -180,6 +181,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         await MainActor.run {
             self.isActive = false
             self.locationManager.stopUpdatingLocation()
+            self.locationManager.allowsBackgroundLocationUpdates = false
             NavigationSimulatorManager.shared.stopSimulation()
             self.activeRoute = nil
         }
@@ -561,9 +563,10 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         }
         
         // 2. Roundabouts
-        let isRoundabout = lower.contains("roundabout") || lower.range(of: "(?:\\b\\d+(?:st|nd|rd|th)?\\s+exit\\b|\\bexit\\s+\\d+\\b)", options: .regularExpression) != nil
+        let isRoundabout = lower.contains("roundabout") || lower.contains("rotary") || lower.contains("traffic circle") || lower.range(of: "(?:\\b\\d+(?:st|nd|rd|th)?\\s+exit\\b|\\bexit\\s+\\d+\\b)", options: .regularExpression) != nil
         if isRoundabout {
-            let pattern = "(?:(\\d+)(?:st|nd|rd|th)?\\s+exit|exit\\s+(\\d+))"
+            let pattern = "(?:take\\s+(?:the\\s+)?(\\d+)(?:st|nd|rd|th)?\\s+exit|(\\d+)(?:st|nd|rd|th)?\\s+exit|exit\\s+(\\d+))"
+            var exitNum = 2 // default to straight-ahead exit 2 (Sector 8 / 180°)
             if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
                 let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)) {
                 
@@ -572,16 +575,25 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                     exitStr = String(lower[r1])
                 } else if let r2 = Range(match.range(at: 2), in: lower), !lower[r2].isEmpty {
                     exitStr = String(lower[r2])
+                } else if let r3 = Range(match.range(at: 3), in: lower), !lower[r3].isEmpty {
+                    exitStr = String(lower[r3])
                 }
                 
                 if let rawExit = exitStr.flatMap(Int.init) {
-                    let clampedExit = min(max(rawExit, 1), 16)
-                    let isLht = isLeftHandTraffic()
-                    return TurnIcon.fromCode(isLht ? (41 + clampedExit) : (25 + clampedExit))
+                    exitNum = rawExit
                 }
+            } else if lower.contains("1st") || lower.contains("first") || lower.contains(" 1 exit") {
+                exitNum = 1
+            } else if lower.contains("2nd") || lower.contains("second") || lower.contains(" 2 exit") {
+                exitNum = 2
+            } else if lower.contains("3rd") || lower.contains("third") || lower.contains(" 3 exit") {
+                exitNum = 3
+            } else if lower.contains("4th") || lower.contains("fourth") || lower.contains(" 4 exit") {
+                exitNum = 4
             }
+            
             let isLht = isLeftHandTraffic()
-            return isLht ? .roundaboutLhtExit1 : .roundaboutRhtExit1
+            return TurnIcon.forRoundabout(exitNumber: exitNum, isLht: isLht)
         }
         
         // 3. Destination clause for non-arrival maneuver steps

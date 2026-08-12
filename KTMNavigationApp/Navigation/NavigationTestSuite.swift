@@ -51,7 +51,30 @@ struct NavigationTestSuite {
         let nearArrivalNav = NotificationNavigationParser.parseText(title: "In 20 m", body: "Arrived at destination")
         assertTest(nearArrivalNav?.turnIcon == .end, name: "Arrival Threshold <= 35m")
         
-        // ─── Test 4: Orthogonal Polyline Projection Math ─────────────────────
+        // ─── Test 4: Roundabout 16-Sector Mapping ────────────────────────────
+        let exit1Lht = TurnIcon.forRoundabout(exitNumber: 1, isLht: true)
+        assertTest(exit1Lht.rawValue == 45, name: "Roundabout Exit 1 LHT -> Sector 4 (Code 45)")
+        
+        let exit2Lht = TurnIcon.forRoundabout(exitNumber: 2, isLht: true)
+        assertTest(exit2Lht.rawValue == 49, name: "Roundabout Exit 2 LHT -> Sector 8 (Code 49)")
+        
+        let exit3Lht = TurnIcon.forRoundabout(exitNumber: 3, isLht: true)
+        assertTest(exit3Lht.rawValue == 53, name: "Roundabout Exit 3 LHT -> Sector 12 (Code 53)")
+        
+        let angle90Lht = TurnIcon.forRoundaboutAngle(angleDegrees: 90.0, isLht: true)
+        assertTest(angle90Lht.rawValue == 45, name: "Roundabout 90° Angle LHT -> Sector 4 (Code 45)")
+        
+        let roundNav = NotificationNavigationParser.parseText(title: "Take 2 exit and go", subtitle: "Goel Ganga Road", body: "20 m • ETA 2 min")
+        assertTest(roundNav?.turnIcon.rawValue == 49 && roundNav?.distanceToTurnMeters == 20, name: "Notification 'Take 2 exit and go' parsing")
+        
+        // ─── Test 5: Split Maneuver Distance vs Trip Summary ─────────────────
+        let splitNav = NotificationNavigationParser.parseText(title: "In 25 m", subtitle: "Turn left onto Main St", body: "522 m · 7 min")
+        assertTest(splitNav?.distanceToTurnMeters == 25 && splitNav?.remainingDistanceMeters == 522 && splitNav?.etaMinutes == 7, name: "Split Maneuver vs Trip Summary Parsing")
+        
+        let turnNowNav = NotificationNavigationParser.parseText(title: "Turn now", subtitle: "Turn left onto MG Road", body: "500 m · 6 min")
+        assertTest(turnNowNav?.distanceToTurnMeters == 0 && turnNowNav?.turnIcon == .turnLeft, name: "Turn Now 0m Maneuver Parsing")
+        
+        // ─── Test 6: Orthogonal Polyline Projection Math ─────────────────────
         let p1 = CLLocationCoordinate2D(latitude: 18.5204, longitude: 73.8567)
         let p2 = CLLocationCoordinate2D(latitude: 18.5254, longitude: 73.8567)
         let pUser = CLLocationCoordinate2D(latitude: 18.5229, longitude: 73.8570) // ~30m east of line

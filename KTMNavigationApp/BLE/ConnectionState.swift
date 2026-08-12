@@ -8,6 +8,7 @@ import Foundation
 /// Any state can transition back to Disconnected on error/timeout.
 enum ConnectionState: Equatable {
     case disconnected
+    case bluetoothOff
     case scanning
     case deviceFound(name: String, identifier: String)
     case connecting
@@ -20,6 +21,7 @@ enum ConnectionState: Equatable {
     var displayName: String {
         switch self {
         case .disconnected: return "Disconnected"
+        case .bluetoothOff: return "Bluetooth Off"
         case .scanning: return "Scanning"
         case .deviceFound: return "Device Found"
         case .connecting: return "Connecting"

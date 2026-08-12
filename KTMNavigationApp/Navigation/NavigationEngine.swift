@@ -109,6 +109,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         
         // Automatically start recording ride telemetry if not already recording
         Task { @MainActor in
+            DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(true)
             if !RideRecorder.shared.isRecording {
                 let activeMac = self.bleConnectionManager.connectionState.isConnected ? self.bleConnectionManager.bikeModel : nil
                 _ = RideRecorder.shared.startRecording(deviceMac: activeMac)
@@ -183,6 +184,11 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 
                 NavigationNotificationManager.shared.dismiss()
                 
+                // Release high accuracy background location to clear Dynamic Island indicator if not recording ride
+                if !RideRecorder.shared.isRecording {
+                    DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(false)
+                }
+                
                 // Send clear/hidden state to all TFT characteristics to turn off TFT nav card
                 if self.bleConnectionManager.connectionState.canWrite {
                     self.writeQueue.async {
@@ -234,6 +240,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 self.logger.info("[NAV-ENGINE] Auto-starting navigation from update")
                 DispatchQueue.main.async {
                     self.navState = .navigating
+                    DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(true)
                     if !RideRecorder.shared.isRecording {
                         let activeMac = self.bleConnectionManager.connectionState.isConnected ? self.bleConnectionManager.bikeModel : nil
                         _ = RideRecorder.shared.startRecording(deviceMac: activeMac)
@@ -282,6 +289,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     private func processUpdate(_ update: NavigationUpdate) {
         DispatchQueue.main.async {
             self.currentUpdate = update
+            NavigationNotificationManager.shared.showOrUpdate(update: update)
         }
         
         // Fast path: Don't write if BLE is not ready
@@ -318,9 +326,11 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         if update.turnIcon == .end {
             DispatchQueue.main.async {
                 self.navState = .arrived
+                NavigationNotificationManager.shared.showOrUpdate(update: update)
                 if RideRecorder.shared.isRecording {
                     _ = RideRecorder.shared.stopRecording()
                 }
+                DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(false)
             }
             
             // Automatically clear TFT screen after 6 seconds of arrival

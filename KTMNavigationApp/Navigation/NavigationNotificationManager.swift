@@ -73,6 +73,9 @@ final class NavigationNotificationManager: @unchecked Sendable {
         content.body = "Remaining: \(remDistStr) • KTM Connected"
         content.categoryIdentifier = Self.categoryId
         content.sound = nil // Silent updates
+        if #available(iOS 15.0, *) {
+            content.interruptionLevel = .timeSensitive
+        }
         
         let request = UNNotificationRequest(
             identifier: Self.notificationId,

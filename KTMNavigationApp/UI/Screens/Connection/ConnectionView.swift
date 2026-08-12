@@ -58,6 +58,35 @@ struct ConnectionView: View {
                         .padding(.horizontal)
                     }
                     
+                    // ─── Bluetooth Off Warning Card ──────────────────────────────
+                    // ─── Bluetooth Off Warning Card ──────────────────────────────
+                    if !viewModel.isBluetoothOn || viewModel.connectionState == .bluetoothOff {
+                        KTMCard {
+                            HStack(spacing: 14) {
+                                ZStack {
+                                    Circle()
+                                        .fill(KTMColors.error.opacity(0.18))
+                                        .frame(width: 48, height: 48)
+                                    
+                                    Image(systemName: "bluetooth.slash")
+                                        .font(.system(size: 22, weight: .bold))
+                                        .foregroundColor(KTMColors.error)
+                                }
+                                
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("BLUETOOTH IS TURNED OFF")
+                                        .font(KTMFonts.bodyBold(size: 14))
+                                        .foregroundColor(KTMColors.error)
+                                    
+                                    Text("Please turn on Bluetooth in iOS Control Center or Settings to discover and connect your KTM motorcycle screen.")
+                                        .font(KTMFonts.bodyRegular(size: 12))
+                                        .foregroundColor(KTMColors.textSecondary)
+                                }
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
+                    
                     // ─── Connection Control Button ───────────────────────────────
                     if viewModel.connectionState.isConnected {
                         KTMCard {
@@ -118,16 +147,25 @@ struct ConnectionView: View {
                         ScrollView {
                             LazyVStack(spacing: 12) {
                                 if viewModel.discoveredDevices.isEmpty {
-                                    KTMEmptyStateView(
-                                        iconName: "dot.radiowaves.left.and.right",
-                                        title: viewModel.isScanning ? "Scanning for KTM screens..." : "No scan active",
-                                        description: viewModel.isScanning ? "Bring your iPhone close to your KTM TFT dashboard with Bluetooth turned on." : "Tap the start scanning button above to search for nearby motorcycle screens.",
-                                        actionTitle: viewModel.isScanning ? nil : "START SCANNING",
-                                        action: viewModel.isScanning ? nil : {
-                                            viewModel.startScanning()
-                                        }
-                                    )
-                                    .padding(.top, 20)
+                                    if !viewModel.isBluetoothOn || viewModel.connectionState == .bluetoothOff {
+                                        KTMEmptyStateView(
+                                            iconName: "bluetooth.slash",
+                                            title: "Bluetooth Turned Off",
+                                            description: "Your iPhone's Bluetooth is turned off. Please turn on Bluetooth in iOS Control Center or Settings."
+                                        )
+                                        .padding(.top, 20)
+                                    } else {
+                                        KTMEmptyStateView(
+                                            iconName: "dot.radiowaves.left.and.right",
+                                            title: viewModel.isScanning ? "Scanning for KTM screens..." : "No scan active",
+                                            description: viewModel.isScanning ? "Bring your iPhone close to your KTM TFT dashboard with Bluetooth turned on." : "Tap the start scanning button above to search for nearby motorcycle screens.",
+                                            actionTitle: viewModel.isScanning ? nil : "START SCANNING",
+                                            action: viewModel.isScanning ? nil : {
+                                                viewModel.startScanning()
+                                            }
+                                        )
+                                        .padding(.top, 20)
+                                    }
                                 } else {
                                     ForEach(viewModel.discoveredDevices) { device in
                                         KTMCard {
@@ -191,6 +229,32 @@ struct ConnectionView: View {
                     }
                 }
             )
+        }
+    }
+    
+    private func openBluetoothSettings() {
+        let candidateSchemes = [
+            "App-Prefs:root=Bluetooth",
+            "App-Prefs:root=BLUETOOTH",
+            "prefs:root=Bluetooth",
+            "App-Prefs:Bluetooth"
+        ]
+        
+        for scheme in candidateSchemes {
+            if let url = URL(string: scheme), UIApplication.shared.canOpenURL(url) {
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
+                return
+            }
+        }
+        
+        if let bluetoothURL = URL(string: "App-Prefs:root=Bluetooth") {
+            UIApplication.shared.open(bluetoothURL, options: [:]) { success in
+                if !success, let appSettings = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(appSettings)
+                }
+            }
+        } else if let appSettings = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(appSettings)
         }
     }
 }

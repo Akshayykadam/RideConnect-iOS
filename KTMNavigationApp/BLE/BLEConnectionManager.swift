@@ -17,6 +17,7 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
     @Published var connectionState: ConnectionState = .disconnected
     @Published var bikeModel: String?
     @Published var isTelemetrySupported = false
+    @Published var isBluetoothOn = true
     
     let scanner = BLEScanner()
     let diagnostics = BLEDiagnostics()
@@ -45,6 +46,7 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
     // Keepalive throttle
     private var lastChallengeTime: Date = .distantPast
     private var lastLoggedDiscoveredDevices: [String: Date] = [:]
+    private var hasBeenAuthenticatedInSession = false
     
     private override init() {
         super.init()
@@ -63,6 +65,10 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
     func startScan() {
         guard centralManager.state == .poweredOn else {
             logger.warning("Cannot scan: Bluetooth not powered on")
+            DispatchQueue.main.async {
+                self.isBluetoothOn = false
+                self.connectionState = .bluetoothOff
+            }
             return
         }
         connectionState = .scanning
@@ -81,6 +87,7 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
         connectionState = .connecting
         connectionStartTime = Date()
         userWantsDisconnect = false
+        hasBeenAuthenticatedInSession = false
         diagnostics.recordConnectionAttempt()
         
         let peripheral = scanResult.peripheral
@@ -101,6 +108,14 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
         userWantsDisconnect = true
         reconnectTask?.cancel()
         reconnectTask = nil
+        
+        let wasActiveBikeSession = hasBeenAuthenticatedInSession
+        hasBeenAuthenticatedInSession = false
+        
+        if wasActiveBikeSession, let currentLocation = DeviceSensorProvider.shared.location?.coordinate {
+            ParkedLocationManager.shared.updateParkedLocation(coordinate: currentLocation, bikeModel: self.bikeModel)
+            logger.info("[PARKED] Saved parked location on manual disconnect from active session")
+        }
         
         if let peripheral = connectedPeripheral {
             logger.info("Disconnecting from \(peripheral.name ?? "Unknown")")
@@ -362,6 +377,7 @@ final class BLEConnectionManager: NSObject, ObservableObject, @unchecked Sendabl
                 KTMLogCollector.shared.add("[BLE] 🔐 Auth response sent (\(response.count) bytes)")
                 
                 if authProvider.isAuthenticated {
+                    self.hasBeenAuthenticatedInSession = true
                     await MainActor.run {
                         if self.connectionState != .ready {
                             self.connectionState = .ready
@@ -397,6 +413,14 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         logger.info("Bluetooth state: \(central.state.rawValue)")
         KTMLogCollector.shared.add("[BLE] Bluetooth State: \(central.state == .poweredOn ? "Powered ON" : "State \(central.state.rawValue)")")
+        let isOn = (central.state == .poweredOn)
+        DispatchQueue.main.async {
+            self.isBluetoothOn = isOn
+            if central.state == .poweredOff {
+                self.connectionState = .bluetoothOff
+            }
+        }
+        
         if central.state == .poweredOn {
             // Auto-reconnect to known KTM peripheral
             if let uuidStr = UserDefaults.standard.string(forKey: "last_connected_ble_uuid"),
@@ -436,7 +460,7 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
             startScan()
         } else {
             DispatchQueue.main.async {
-                self.connectionState = .disconnected
+                self.connectionState = (central.state == .poweredOff) ? .bluetoothOff : .disconnected
             }
         }
     }
@@ -476,6 +500,7 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
     }
     
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        hasBeenAuthenticatedInSession = false
         logger.info("Connected to \(peripheral.name ?? "Unknown")")
         KTMLogCollector.shared.add("[BLE] Connected to \(peripheral.name ?? "KTM TFT"). Discovering GATT services...")
         DispatchQueue.main.async {
@@ -498,6 +523,9 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         logger.info("Disconnected from \(peripheral.name ?? "Unknown"): \(error?.localizedDescription ?? "clean")")
         
+        let wasActiveBikeSession = hasBeenAuthenticatedInSession
+        hasBeenAuthenticatedInSession = false
+        
         authProvider.reset()
         discoveredCharacteristics.removeAll()
         subscribedCharacteristics.removeAll()
@@ -506,8 +534,11 @@ extension BLEConnectionManager: CBCentralManagerDelegate {
             self.connectionState = .disconnected
             self.isTelemetrySupported = false
             
-            if let currentLocation = DeviceSensorProvider.shared.location?.coordinate {
+            if wasActiveBikeSession, let currentLocation = DeviceSensorProvider.shared.location?.coordinate {
                 ParkedLocationManager.shared.updateParkedLocation(coordinate: currentLocation, bikeModel: self.bikeModel)
+                self.logger.info("[PARKED] Saved parked location after active session disconnect")
+            } else {
+                self.logger.debug("[PARKED] Disconnect ignored for parked location (was not an active authenticated session)")
             }
         }
         
@@ -614,6 +645,7 @@ extension BLEConnectionManager: CBPeripheralDelegate {
             } else {
                 // No auth characteristic — this bike doesn't use encryption, mark as ready immediately
                 KTMLogCollector.shared.add("[BLE] ⚠️ No auth characteristic — marking ready (unencrypted mode)")
+                self.hasBeenAuthenticatedInSession = true
                 DispatchQueue.main.async {
                     if self.connectionState != .ready {
                         self.connectionState = .ready

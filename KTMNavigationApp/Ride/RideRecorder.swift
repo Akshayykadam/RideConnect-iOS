@@ -74,6 +74,7 @@ final class RideRecorder: ObservableObject {
         }
         
         logger.info("Started recording ride: \(ride.id.uuidString)")
+        DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(true)
         return ride.id
     }
     
@@ -168,6 +169,9 @@ final class RideRecorder: ObservableObject {
             isRecording = false
             currentRideId = nil
             currentStats = nil
+            if NavigationEngine.shared.navState == .idle {
+                DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(false)
+            }
             return nil
         } else {
             // Auto-resolve ride name based on location asynchronously
@@ -189,9 +193,20 @@ final class RideRecorder: ObservableObject {
                 await RideAnalyzer.shared.matchSegmentsAndSave(rideId: rideId)
             }
             
+            // Update parked location to the final coordinate of the finished ride
+            if let lastPoint = pointsCopy.last {
+                let coord = CLLocationCoordinate2D(latitude: lastPoint.latitude, longitude: lastPoint.longitude)
+                let model = UserDefaults.standard.string(forKey: "connected_bike_model")
+                ParkedLocationManager.shared.updateParkedLocation(coordinate: coord, bikeModel: model)
+                logger.info("[PARKED] Auto-saved parked location on ride completion: (\(lastPoint.latitude), \(lastPoint.longitude))")
+            }
+            
             isRecording = false
             currentRideId = nil
             currentStats = nil
+            if NavigationEngine.shared.navState == .idle {
+                DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(false)
+            }
             logger.info("Stopped and saved ride: \(ride.id.uuidString)")
             return ride
         }

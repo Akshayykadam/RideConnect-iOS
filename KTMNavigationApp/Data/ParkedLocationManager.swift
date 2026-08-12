@@ -70,10 +70,44 @@ final class ParkedLocationManager: ObservableObject, @unchecked Sendable {
         loadParkedLocation()
     }
     
-    /// Updates and persists the motorcycle's last parked location with reverse geocoded address
+    /// Updates and persists the motorcycle's last parked location with 0ms instant UI update and async reverse geocoding
     func updateParkedLocation(coordinate: CLLocationCoordinate2D, bikeModel: String? = nil) {
-        let loc = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        var modelName = bikeModel ?? (UserDefaults.standard.string(forKey: "connected_bike_model") ?? "KTM Duke 390")
+        let trimmed = modelName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty && CharacterSet.decimalDigits.isSuperset(of: CharacterSet(charactersIn: trimmed)) {
+            let selected = UserDefaults.standard.string(forKey: "ktm_selected_bike") ?? "DUKE_390"
+            switch selected {
+            case "ADVENTURE_390": modelName = "KTM 390 Adventure"
+            case "DUKE_250": modelName = "KTM Duke 250"
+            case "ADVENTURE_250": modelName = "KTM 250 Adventure"
+            default: modelName = "KTM Duke 390"
+            }
+        }
         
+        let initialAddress: String
+        if let existing = parkedLocation, existing.latitude == coordinate.latitude && existing.longitude == coordinate.longitude && !existing.address.isEmpty {
+            initialAddress = existing.address
+        } else {
+            initialAddress = "Parked Location"
+        }
+        
+        let immediateParked = ParkedLocation(
+            latitude: coordinate.latitude,
+            longitude: coordinate.longitude,
+            timestamp: Date(),
+            address: initialAddress,
+            bikeModel: modelName
+        )
+        
+        // 1. Instantly update on MainActor and persist so UI responds with 0ms latency
+        DispatchQueue.main.async {
+            self.parkedLocation = immediateParked
+            self.saveParkedLocation(immediateParked)
+            self.logger.info("[PARKED] Instant parked location recorded: (\(coordinate.latitude), \(coordinate.longitude))")
+        }
+        
+        // 2. Asynchronously resolve human-readable street address via CLGeocoder
+        let loc = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
         geocoder.reverseGeocodeLocation(loc) { [weak self] placemarks, error in
             guard let self = self else { return }
             
@@ -90,29 +124,18 @@ final class ParkedLocationManager: ObservableObject, @unchecked Sendable {
                 }
             }
             
-            var modelName = bikeModel ?? (UserDefaults.standard.string(forKey: "connected_bike_model") ?? "KTM Duke 390")
-            if CharacterSet.decimalDigits.isSuperset(of: CharacterSet(charactersIn: modelName)) {
-                let selected = UserDefaults.standard.string(forKey: "ktm_selected_bike") ?? "DUKE_390"
-                switch selected {
-                case "ADVENTURE_390": modelName = "KTM 390 Adventure"
-                case "DUKE_250": modelName = "KTM Duke 250"
-                case "ADVENTURE_250": modelName = "KTM 250 Adventure"
-                default: modelName = "KTM Duke 390"
-                }
-            }
-            
-            let newParked = ParkedLocation(
+            let updatedParked = ParkedLocation(
                 latitude: coordinate.latitude,
                 longitude: coordinate.longitude,
-                timestamp: Date(),
+                timestamp: immediateParked.timestamp,
                 address: addressText,
                 bikeModel: modelName
             )
             
             DispatchQueue.main.async {
-                self.parkedLocation = newParked
-                self.saveParkedLocation(newParked)
-                self.logger.info("[PARKED] Updated parked location: \(addressText) (\(coordinate.latitude), \(coordinate.longitude))")
+                self.parkedLocation = updatedParked
+                self.saveParkedLocation(updatedParked)
+                self.logger.info("[PARKED] Reverse-geocoded address: \(addressText)")
             }
         }
     }

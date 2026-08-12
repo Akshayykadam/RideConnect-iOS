@@ -47,6 +47,11 @@
 	</array>
 	<key>UIRequiresFullScreen</key>
 	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>App-Prefs</string>
+		<string>prefs</string>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

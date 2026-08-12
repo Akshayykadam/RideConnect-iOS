@@ -693,7 +693,7 @@ struct DashboardView: View {
             return KTMColors.warning
         case .disconnected:
             return KTMColors.surfaceHighlight
-        case .error:
+        case .bluetoothOff, .error:
             return KTMColors.error
         }
     }
@@ -706,6 +706,8 @@ struct DashboardView: View {
             return "CONNECTING"
         case .disconnected:
             return "NOT CONNECTED"
+        case .bluetoothOff:
+            return "BLUETOOTH OFF"
         case .error:
             return "ERROR"
         }

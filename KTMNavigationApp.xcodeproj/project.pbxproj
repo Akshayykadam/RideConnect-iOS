@@ -81,12 +81,14 @@
 		F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D82A2EAE2F00000001 /* RideConnect.png */; };
 		F1F001EA2A2EAE2F00000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1F001E92A2EAE2F00000001 /* Assets.xcassets */; };
 		F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001EC2A2EAE2F00000001 /* AppLogo.png */; };
+		F1F001ED2A2EAE2F00000001 /* splash_text_logo.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001EE2A2EAE2F00000001 /* splash_text_logo.png */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		E2A000012A2EAE2F00000001 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KTMNavigationApp/ShareExtension/ShareViewController.swift"; sourceTree = SOURCE_ROOT; };
 		E2A000022A2EAE2F00000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "KTMNavigationApp/ShareExtension/Info.plist"; sourceTree = SOURCE_ROOT; };
 		E2A000032A2EAE2F00000003 /* RideConnectShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RideConnectShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F1F001EE2A2EAE2F00000001 /* splash_text_logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = splash_text_logo.png; sourceTree = "<group>"; };
 
 		856D472C05F38B8D31817FD8 /* KTMLogCollector.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; name = KTMLogCollector.swift; path = ../../Services/KTMLogCollector.swift; sourceTree = "<group>"; };
 		B66A3CA2A879B47EA52D4CBD /* ProfileChartView.swift */ = {isa = PBXFileReference; explicitFileType = sourcecode.swift; name = ProfileChartView.swift; path = ../../../../../UI/Screens/Rides/Detail/ProfileChartView.swift; sourceTree = "<group>"; };
@@ -653,6 +655,7 @@
 				F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */,
 				F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */,
 				F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */,
+				F1F001ED2A2EAE2F00000001 /* splash_text_logo.png in Resources */,
 				F1F001EA2A2EAE2F00000001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -6,6 +6,7 @@ final class ConnectionViewModel: ObservableObject {
     @Published var discoveredDevices: [BLEScanner.ScanResultData] = []
     @Published var isScanning = false
     @Published var connectionState: ConnectionState = .disconnected
+    @Published var isBluetoothOn = true
     @Published var totalBytesWritten = 0
     @Published var totalBytesRead = 0
     
@@ -13,6 +14,10 @@ final class ConnectionViewModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     
     init() {
+        bleConnectionManager.$isBluetoothOn
+            .receive(on: RunLoop.main)
+            .assign(to: &$isBluetoothOn)
+
         bleConnectionManager.scanner.$discoveredDevices
             .receive(on: RunLoop.main)
             .assign(to: &$discoveredDevices)

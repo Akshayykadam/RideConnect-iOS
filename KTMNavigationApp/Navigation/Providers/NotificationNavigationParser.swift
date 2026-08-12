@@ -17,17 +17,20 @@ struct NotificationNavigationParser {
     }
     
     static func parseText(title: String, subtitle: String = "", body: String = "") -> NavigationUpdate? {
-        let fullText = "\(title) \(subtitle) \(body)".trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !fullText.isEmpty else { return nil }
+        let rawTexts = [title, subtitle, body].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !rawTexts.isEmpty else { return nil }
         
+        let fullText = rawTexts.joined(separator: " ")
         let lower = fullText.lowercased()
-        let distanceMeters = extractDistanceMeters(from: fullText)
         
-        // 1. Check for arrival ONLY IF distance is <= 35m or text explicitly states arrival
+        // 1. Maneuver Distance Extraction (Separate from trip summary)
+        let turnDistance = parseTurnDistance(texts: rawTexts) ?? 100
+        
+        // 2. Check for arrival ONLY IF distance is <= 35m or text explicitly states arrival
         let isExplicitArrivalText = lower.contains("you have arrived") || lower.contains("arrived at destination") || lower.contains("arrived at your destination")
         let containsDestinationClause = lower.contains("destination is on") || lower.contains("destination on the") || lower.contains("arrived")
         
-        if isExplicitArrivalText || (containsDestinationClause && distanceMeters <= 35) {
+        if isExplicitArrivalText || (containsDestinationClause && turnDistance <= 35) {
             return NavigationUpdate(
                 turnIcon: .end,
                 distanceToTurnMeters: 0,
@@ -40,63 +43,186 @@ struct NotificationNavigationParser {
             )
         }
         
-        // 2. Extract Turn Direction / Icon
-        let turnIcon = parseTurnIcon(from: fullText)
+        // 3. Extract Turn Direction / Icon
+        let turnIcon = parseTurnIcon(from: fullText, texts: rawTexts)
         
-        // 3. Extract Clean Instruction & Road Name
-        let instruction = cleanInstruction(title: title, body: body)
-        let roadName = extractRoadName(from: fullText)
+        // 4. Extract Clean Instruction & Road Name
+        let instruction = extractInstruction(texts: rawTexts, fullText: fullText)
+        let roadName = extractRoadName(texts: rawTexts, fullText: fullText)
+        
+        // 5. Trip Summary (Remaining distance and ETA)
+        let (remainingDist, parsedEta) = parseRemainingDistanceAndEta(texts: rawTexts, turnDistance: turnDistance)
+        let finalEta = parsedEta > 0 ? parsedEta : max(1, Int(ceil(Double(remainingDist) / 500.0)))
         
         return NavigationUpdate(
             turnIcon: turnIcon,
-            distanceToTurnMeters: distanceMeters,
+            distanceToTurnMeters: turnDistance,
             turnInstruction: instruction,
             turnExtraInfo: roadName,
-            etaMinutes: max(1, Int(ceil(Double(distanceMeters) / 500.0))),
-            remainingDistanceMeters: distanceMeters,
+            etaMinutes: finalEta,
+            remainingDistanceMeters: remainingDist,
             isActive: true,
             providerName: "Google Maps / Navigation"
         )
     }
     
-    // MARK: - Distance Extraction
+    // MARK: - Maneuver Distance Parsing
     
-    private static func extractDistanceMeters(from text: String) -> Int {
-        // Match patterns like "in 200 m", "200m", "1.5 km", "500 ft", "2 mi"
-        let pattern = #"(?:in\s+)?(\d+(?:[.,]\d+)?)\s*(km|kilometers?|m|meters?|mi|miles?|ft|feet)\b"#
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-              let match = regex.firstMatch(in: text, options: [], range: NSRange(text.startIndex..., in: text)) else {
-            return 100 // default reasonable fallback
+    private static func parseTurnDistance(texts: [String]) -> Int? {
+        // 1. Check title/instruction lines (non-summary lines first)
+        for text in texts {
+            let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            if isTripSummaryLine(lower) { continue }
+            
+            if let dist = parseManeuverDistanceFromString(lower) {
+                return dist
+            }
         }
         
-        guard let numRange = Range(match.range(at: 1), in: text),
-              let unitRange = Range(match.range(at: 2), in: text) else {
-            return 100
+        // 2. If no distance found in non-summary lines, check leading distance in summary line
+        // (e.g. "20 m • ETA 2 min" -> 20m)
+        if let summaryLine = texts.first(where: { isTripSummaryLine($0.lowercased()) }) {
+            let parts = summaryLine.components(separatedBy: CharacterSet(charactersIn: "·•-–—"))
+            if let firstPart = parts.first {
+                if let dist = parseManeuverDistanceFromString(firstPart.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    return dist
+                }
+            }
         }
         
-        let numStr = String(text[numRange]).replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(numStr) else { return 100 }
+        return nil
+    }
+    
+    private static func parseManeuverDistanceFromString(_ text: String) -> Int? {
+        let lower = text.trimmingCharacters(in: .whitespacesAndNewlines)
         
-        let unit = String(text[unitRange]).lowercased()
-        if unit.hasPrefix("km") {
-            return Int(value * 1000.0)
-        } else if unit.hasPrefix("m") && !unit.hasPrefix("mi") {
-            return Int(value)
-        } else if unit.hasPrefix("mi") {
-            return Int(value * 1609.34)
-        } else if unit.hasPrefix("ft") {
-            return Int(value * 0.3048)
+        // Immediate 0m keywords
+        if lower == "now" || lower == "turn now" || lower == "immediately" || lower == "in 0 m" || lower == "0 m" || lower == "0m" {
+            return 0
         }
         
-        return Int(value)
+        // Meters (e.g. "50 m", "in 50 m", "50m", "50 meters", "50m - turn left")
+        let mPattern = #"(?:in\s+)?(\d+)\s*m(?!k)(?:\b|eter|etre)"#
+        if let regex = try? NSRegularExpression(pattern: mPattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+           let r = Range(match.range(at: 1), in: lower) {
+            return Int(lower[r])
+        }
+        
+        // Kilometers (e.g. "1.5 km", "in 1.5 km", "1,5 km")
+        let kmPattern = #"(?:in\s+)?(\d+(?:[.,]\d+)?)\s*km\b"#
+        if let regex = try? NSRegularExpression(pattern: kmPattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+           let r = Range(match.range(at: 1), in: lower) {
+            let numStr = String(lower[r]).replacingOccurrences(of: ",", with: ".")
+            if let val = Double(numStr) {
+                return Int(val * 1000.0)
+            }
+        }
+        
+        // Miles
+        let miPattern = #"(?:in\s+)?(\d+(?:[.,]\d+)?)\s*mi(?:le|les)?\b"#
+        if let regex = try? NSRegularExpression(pattern: miPattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+           let r = Range(match.range(at: 1), in: lower) {
+            let numStr = String(lower[r]).replacingOccurrences(of: ",", with: ".")
+            if let val = Double(numStr) {
+                return Int(val * 1609.34)
+            }
+        }
+        
+        // Feet
+        let ftPattern = #"(?:in\s+)?(\d+(?:[.,]\d+)?)\s*ft(?:eet)?\b"#
+        if let regex = try? NSRegularExpression(pattern: ftPattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+           let r = Range(match.range(at: 1), in: lower) {
+            let numStr = String(lower[r]).replacingOccurrences(of: ",", with: ".")
+            if let val = Double(numStr) {
+                return Int(val * 0.3048)
+            }
+        }
+        
+        return nil
+    }
+    
+    private static func isTripSummaryLine(_ lower: String) -> Bool {
+        let hasTime = lower.contains("min") || lower.contains("hr") || lower.contains("hour") || lower.contains("eta") || lower.contains("arriv")
+        let hasSeparator = lower.contains("·") || lower.contains("•") || lower.contains("-")
+        return hasTime && (hasSeparator || lower.contains("km") || lower.contains("mi") || lower.contains("m"))
+    }
+    
+    // MARK: - Trip Remaining Distance & ETA Parsing
+    
+    private static func parseRemainingDistanceAndEta(texts: [String], turnDistance: Int) -> (remainingMeters: Int, etaMinutes: Int) {
+        guard let summaryLine = texts.first(where: { isTripSummaryLine($0.lowercased()) }) else {
+            return (turnDistance, max(1, Int(ceil(Double(turnDistance) / 500.0))))
+        }
+        
+        let lower = summaryLine.lowercased()
+        
+        // ETA Minutes extraction (e.g. "7 min", "1 hr 15 min", "ETA 12 min")
+        var etaMin = 0
+        let hrPattern = #"(\d+)\s*(?:hr|hour)"#
+        if let regex = try? NSRegularExpression(pattern: hrPattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+           let r = Range(match.range(at: 1), in: lower),
+           let hrs = Int(lower[r]) {
+            etaMin += hrs * 60
+        }
+        let minPattern = #"(\d+)\s*min"#
+        if let regex = try? NSRegularExpression(pattern: minPattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+           let r = Range(match.range(at: 1), in: lower),
+           let mins = Int(lower[r]) {
+            etaMin += mins
+        }
+        
+        // Remaining Distance extraction from summary line (e.g. "522 m · 7 min", "2.1 km · 9 min")
+        var remDist = turnDistance
+        
+        let kmPattern = #"(\d+(?:[.,]\d+)?)\s*km\b"#
+        if let regex = try? NSRegularExpression(pattern: kmPattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+           let r = Range(match.range(at: 1), in: lower) {
+            let numStr = String(lower[r]).replacingOccurrences(of: ",", with: ".")
+            if let val = Double(numStr) {
+                remDist = Int(val * 1000.0)
+            }
+        } else {
+            let miPattern = #"(\d+(?:[.,]\d+)?)\s*mi(?:le|les)?\b"#
+            if let regex = try? NSRegularExpression(pattern: miPattern, options: .caseInsensitive),
+               let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+               let r = Range(match.range(at: 1), in: lower) {
+                let numStr = String(lower[r]).replacingOccurrences(of: ",", with: ".")
+                if let val = Double(numStr) {
+                    remDist = Int(val * 1609.34)
+                }
+            } else {
+                let mPattern = #"(?:·|-|•|\()\s*(\d+)\s*m\b|(\d+)\s*m\b"#
+                if let regex = try? NSRegularExpression(pattern: mPattern, options: .caseInsensitive),
+                   let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)) {
+                    var mVal: String?
+                    if let r1 = Range(match.range(at: 1), in: lower), !lower[r1].isEmpty {
+                        mVal = String(lower[r1])
+                    } else if let r2 = Range(match.range(at: 2), in: lower), !lower[r2].isEmpty {
+                        mVal = String(lower[r2])
+                    }
+                    if let meters = mVal.flatMap(Int.init) {
+                        remDist = meters
+                    }
+                }
+            }
+        }
+        
+        return (remDist, etaMin)
     }
     
     // MARK: - Turn Direction Extraction
     
-    private static func parseTurnIcon(from text: String) -> TurnIcon {
+    private static func parseTurnIcon(from text: String, texts: [String]) -> TurnIcon {
         let lower = text.lowercased()
         
-        // Destination side turn checks for non-arrival cases (distance > 35m)
+        // Destination side turn checks for non-arrival cases
         if lower.contains("destination is on the left") || lower.contains("destination on the left") {
             return .turnLeft
         }
@@ -107,20 +233,43 @@ struct NotificationNavigationParser {
         // U-turns
         if lower.contains("u-turn") || lower.contains("uturn") {
             if lower.contains("left") { return .uturnLeft }
-            return .uturnRight
+            if lower.contains("right") { return .uturnRight }
+            return isLeftHandTraffic() ? .uturnRight : .uturnLeft
         }
         
         // Roundabouts
-        if lower.contains("roundabout") || lower.contains("rotary") || lower.contains("traffic circle") {
-            let isLht = isLeftHandTraffic()
-            if lower.contains("2nd exit") || lower.contains("second exit") {
-                return isLht ? .roundaboutLhtExit2 : .roundaboutRhtExit2
-            } else if lower.contains("3rd exit") || lower.contains("third exit") {
-                return isLht ? .roundaboutLhtExit3 : .roundaboutRhtExit3
-            } else if lower.contains("4th exit") || lower.contains("fourth exit") {
-                return isLht ? .roundaboutLhtExit4 : .roundaboutRhtExit4
+        let isRoundabout = lower.contains("roundabout") || lower.contains("rotary") || lower.contains("traffic circle") ||
+            lower.range(of: #"(?:\btake\s+(?:the\s+)?(?:\d+(?:st|nd|rd|th)?|first|second|third|fourth|fifth|sixth)\s+exit\b|\b\d+(?:st|nd|rd|th)?\s+exit\b|\bexit\s+\d+\b)"#, options: .regularExpression) != nil
+        if isRoundabout {
+            let pattern = #"(?:take\s+(?:the\s+)?(\d+)(?:st|nd|rd|th)?\s+exit|take\s+(\d+)\s+exit|(\d+)(?:st|nd|rd|th)?\s+exit|exit\s+(\d+))"#
+            var exitNum: Int = 2 // default to straight-through exit 2 (Sector 8)
+            if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+               let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)) {
+                var exitStr: String?
+                for idx in 1...4 {
+                    if let r = Range(match.range(at: idx), in: lower), !lower[r].isEmpty {
+                        exitStr = String(lower[r])
+                        break
+                    }
+                }
+                if let rawExit = exitStr.flatMap(Int.init) {
+                    exitNum = rawExit
+                }
+            } else if lower.contains("1st") || lower.contains("first") || lower.contains(" 1 exit") {
+                exitNum = 1
+            } else if lower.contains("2nd") || lower.contains("second") || lower.contains(" 2 exit") {
+                exitNum = 2
+            } else if lower.contains("3rd") || lower.contains("third") || lower.contains(" 3 exit") {
+                exitNum = 3
+            } else if lower.contains("4th") || lower.contains("fourth") || lower.contains(" 4 exit") {
+                exitNum = 4
+            } else if lower.contains("5th") || lower.contains("fifth") || lower.contains(" 5 exit") {
+                exitNum = 5
+            } else if lower.contains("6th") || lower.contains("sixth") || lower.contains(" 6 exit") {
+                exitNum = 6
             }
-            return isLht ? .roundaboutLhtExit1 : .roundaboutRhtExit1
+            let isLht = isLeftHandTraffic()
+            return TurnIcon.forRoundabout(exitNumber: exitNum, isLht: isLht)
         }
         
         // Sharp turns
@@ -139,13 +288,13 @@ struct NotificationNavigationParser {
             return .keepRight
         }
         
-        // Standard & Contextual Left turns ("turn left", "take left", "make left", "left onto", "left on ", "left at", "1st left", "left towards")
-        if lower.contains("turn left") || lower.contains("take left") || lower.contains("make left") || lower.contains("take a left") || lower.contains("take the left") || lower.contains("left onto") || lower.contains("left on ") || lower.contains("left at") || lower.contains("left towards") || lower.contains("left turn") || lower.range(of: "\\b\\d+(?:st|nd|rd|th)?\\s+left\\b", options: .regularExpression) != nil {
+        // Standard & Contextual Left turns
+        if lower.contains("turn left") || lower.contains("take left") || lower.contains("make left") || lower.contains("take a left") || lower.contains("take the left") || lower.contains("left onto") || lower.contains("left on ") || lower.contains("left at") || lower.contains("left towards") || lower.contains("left turn") || lower.range(of: #"(\b|\d+(?:st|nd|rd|th)?\s+)left\b"#, options: .regularExpression) != nil {
             return .turnLeft
         }
         
-        // Standard & Contextual Right turns ("turn right", "take right", "make right", "right onto", "right on ", "right at", "1st right", "right towards")
-        if lower.contains("turn right") || lower.contains("take right") || lower.contains("make right") || lower.contains("take a right") || lower.contains("take the right") || lower.contains("right onto") || lower.contains("right on ") || lower.contains("right at") || lower.contains("right towards") || lower.contains("right turn") || lower.range(of: "\\b\\d+(?:st|nd|rd|th)?\\s+right\\b", options: .regularExpression) != nil {
+        // Standard & Contextual Right turns
+        if lower.contains("turn right") || lower.contains("take right") || lower.contains("make right") || lower.contains("take a right") || lower.contains("take the right") || lower.contains("right onto") || lower.contains("right on ") || lower.contains("right at") || lower.contains("right towards") || lower.contains("right turn") || lower.range(of: #"(\b|\d+(?:st|nd|rd|th)?\s+)right\b"#, options: .regularExpression) != nil {
             return .turnRight
         }
         
@@ -165,18 +314,47 @@ struct NotificationNavigationParser {
         return .goStraight
     }
     
-    private static func cleanInstruction(title: String, body: String) -> String {
-        if !body.isEmpty && body.count > 5 {
-            return body
+    private static func extractInstruction(texts: [String], fullText: String) -> String {
+        // Priority 1: Text containing explicit direction words
+        for text in texts {
+            let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            if isTripSummaryLine(lower) || isTimingOrDistanceOnly(lower) { continue }
+            
+            if lower.contains("left") || lower.contains("right") || lower.contains("straight") ||
+               lower.contains("u-turn") || lower.contains("roundabout") || lower.contains("exit") ||
+               lower.contains("keep") || lower.contains("head") || lower.contains("continue") ||
+               lower.contains("merge") || lower.contains("destination") || lower.contains("arriving") ||
+               lower.contains("arrived") || lower.contains("onto") || lower.contains("toward") {
+                return text
+            }
         }
-        if !title.isEmpty {
-            return title
+        
+        // Priority 2: Text containing road keywords
+        for text in texts {
+            let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            if isTripSummaryLine(lower) || isTimingOrDistanceOnly(lower) { continue }
+            
+            if lower.contains("road") || lower.contains("street") || lower.contains("ave") ||
+               lower.contains("highway") || lower.contains("hwy") || lower.contains("dr") ||
+               lower.contains("way") || lower.contains("blvd") || lower.contains("lane") ||
+               lower.contains("rd") || lower.contains("marg") || lower.contains("path") {
+                return text
+            }
         }
-        return "Follow motorcycle route"
+        
+        // Priority 3: First text that is not just timing or distance
+        for text in texts {
+            let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            if !isTripSummaryLine(lower) && !isTimingOrDistanceOnly(lower) {
+                return text
+            }
+        }
+        
+        return texts.first ?? "Follow motorcycle route"
     }
     
-    private static func extractRoadName(from text: String) -> String {
-        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    private static func extractRoadName(texts: [String], fullText: String) -> String {
+        let clean = fullText.trimmingCharacters(in: .whitespacesAndNewlines)
         let pattern = #"(?:onto|on|towards?|at|into|for|to)\s+([A-Z0-9\s/.-]+)"#
         if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
            let match = regex.firstMatch(in: clean, options: [], range: NSRange(clean.startIndex..., in: clean)),
@@ -187,14 +365,21 @@ struct NotificationNavigationParser {
             }
         }
         
-        let lower = clean.lowercased()
-        let isActionInstruction = lower.hasPrefix("turn") || lower.hasPrefix("take") || lower.hasPrefix("keep") || lower.hasPrefix("head") || lower.hasPrefix("continue") || lower.hasPrefix("slight") || lower.hasPrefix("sharp") || lower.hasPrefix("make") || lower.hasPrefix("bear") || lower.hasPrefix("follow") || lower.hasPrefix("merge")
-        
-        if !isActionInstruction && clean.count <= 30 && !clean.isEmpty {
-            return clean
+        for text in texts {
+            let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+            if isTripSummaryLine(lower) || isTimingOrDistanceOnly(lower) { continue }
+            let isAction = lower.hasPrefix("turn") || lower.hasPrefix("take") || lower.hasPrefix("keep") || lower.hasPrefix("head") || lower.hasPrefix("continue")
+            if !isAction && text.count <= 30 && !text.isEmpty {
+                return text
+            }
         }
         
         return "KTM Motorcycle Route"
+    }
+    
+    private static func isTimingOrDistanceOnly(_ lower: String) -> Bool {
+        return lower == "now" || lower == "turn now" || lower == "immediately" ||
+               lower.range(of: #"^(?:in\s+)?\d+(?:[.,]\d+)?\s*(?:m|km|mi|ft|miles|feet)$"#, options: .regularExpression) != nil
     }
     
     private static func isLeftHandTraffic() -> Bool {
@@ -207,3 +392,4 @@ struct NotificationNavigationParser {
         return false
     }
 }
+
