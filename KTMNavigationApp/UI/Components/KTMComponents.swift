@@ -158,6 +158,21 @@ struct KTMImage {
         }
     }
     
+    static func guideImage(named name: String) -> some View {
+        Group {
+            if let path = Bundle.main.path(forResource: name, ofType: "png") ?? Bundle.main.path(forResource: name, ofType: "webp"),
+               let uiImage = UIImage(contentsOfFile: path) {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            } else {
+                Image(systemName: "hand.tap.fill")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+            }
+        }
+    }
+    
     static func splashTextLogo() -> some View {
         Group {
             if let path = Bundle.main.path(forResource: "splash_text_logo", ofType: "png"),

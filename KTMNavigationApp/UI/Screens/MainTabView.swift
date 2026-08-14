@@ -55,7 +55,7 @@ struct MainTabView: View {
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
     
     enum Tab {
-        case dashboard, navigation, rides, settings
+        case dashboard, navigation, rides, fuel, settings
     }
     
     var body: some View {
@@ -81,6 +81,11 @@ struct MainTabView: View {
                     .padding(.bottom, 80)
                     .opacity(selectedTab == .rides ? 1.0 : 0.0)
                     .allowsHitTesting(selectedTab == .rides)
+
+                FuelTabView()
+                    .padding(.bottom, 80)
+                    .opacity(selectedTab == .fuel ? 1.0 : 0.0)
+                    .allowsHitTesting(selectedTab == .fuel)
                 
                 SettingsTabView()
                     .padding(.bottom, 80)
@@ -102,12 +107,14 @@ struct MainTabView: View {
                     .frame(height: 1)
                 
                 HStack(spacing: 4) {
-                    TabButton(type: .dashboard, label: "DASHBOARD", systemImage: "square.grid.2x2.fill", showBadge: viewModel.isBluetoothConnected, badgeColor: KTMColors.success)
+                    TabButton(type: .dashboard, label: "DASH", systemImage: "square.grid.2x2.fill", showBadge: viewModel.isBluetoothConnected, badgeColor: KTMColors.success)
                     
-                    TabButton(type: .navigation, label: "NAVIGATION", systemImage: "location.fill", showBadge: viewModel.isNavigating, badgeColor: KTMColors.orange)
+                    TabButton(type: .navigation, label: "NAV", systemImage: "location.fill", showBadge: viewModel.isNavigating, badgeColor: KTMColors.orange)
                     
                     TabButton(type: .rides, label: "RIDES", systemImage: "clock.arrow.circlepath", showBadge: viewModel.isRecording, badgeColor: KTMColors.error)
-                    
+
+                    TabButton(type: .fuel, label: "FUEL", systemImage: "fuelpump.fill", showBadge: false, badgeColor: .clear)
+
                     TabButton(type: .settings, label: "SETTINGS", systemImage: "gearshape.fill", showBadge: false, badgeColor: .clear)
                 }
                 .padding(.horizontal, 8)
@@ -120,9 +127,23 @@ struct MainTabView: View {
             }
         }
         .edgesIgnoringSafeArea(.bottom)
-        .onReceive(NotificationCenter.default.publisher(for: .didReceiveSharedLocationUrl)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .didReceiveSharedLocationUrl).receive(on: RunLoop.main)) { _ in
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
                 selectedTab = .navigation
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .didSelectAppTab).receive(on: RunLoop.main)) { notification in
+            if let tabName = notification.object as? String {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                    switch tabName.lowercased() {
+                    case "dash", "dashboard": selectedTab = .dashboard
+                    case "nav", "navigation": selectedTab = .navigation
+                    case "rides", "history": selectedTab = .rides
+                    case "fuel", "service": selectedTab = .fuel
+                    case "settings": selectedTab = .settings
+                    default: break
+                    }
+                }
             }
         }
     }

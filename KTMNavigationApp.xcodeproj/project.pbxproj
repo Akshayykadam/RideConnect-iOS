@@ -73,6 +73,7 @@
 		B1F0029A2A2EAE2F00000099 /* Guide/SetupGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F002992A2EAE2F00000099 /* Guide/SetupGuideView.swift */; };
 		B1F0029B2A2EAE2F0000009A /* MapKitMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */; };
 		B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */; };
+		B1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */; };
 		F1F001FD2A2EAE2F0000003F /* NotificationNavigationParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001FE2A2EAE2F0000003F /* NotificationNavigationParser.swift */; };
 		F1F001D12A2EAE2F00000001 /* img_ktm_adventure.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D02A2EAE2F00000001 /* img_ktm_adventure.png */; };
 		F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */; };
@@ -82,6 +83,13 @@
 		F1F001EA2A2EAE2F00000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1F001E92A2EAE2F00000001 /* Assets.xcassets */; };
 		F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001EC2A2EAE2F00000001 /* AppLogo.png */; };
 		F1F001ED2A2EAE2F00000001 /* splash_text_logo.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001EE2A2EAE2F00000001 /* splash_text_logo.png */; };
+		G1F001EE2A2EAE2F00000001 /* img_guide_step_9.png in Resources */ = {isa = PBXBuildFile; fileRef = G1F001EF2A2EAE2F00000001 /* img_guide_step_9.png */; };
+		FB00F001000000000000001 /* FuelModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00F001000000000000001 /* FuelModels.swift */; };
+		FB00F001000000000000002 /* FuelViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00F001000000000000002 /* FuelViewModel.swift */; };
+		FB00F001000000000000003 /* AddFuelSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00F001000000000000003 /* AddFuelSheet.swift */; };
+		FB00F001000000000000004 /* AddServiceSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00F001000000000000004 /* AddServiceSheet.swift */; };
+		FB00F001000000000000005 /* BillPhotoViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00F001000000000000005 /* BillPhotoViewer.swift */; };
+		FB00F001000000000000006 /* FuelTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00F001000000000000006 /* FuelTabView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -109,6 +117,7 @@
 		F1F001D82A2EAE2F00000001 /* RideConnect.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = RideConnect.png; sourceTree = "<group>"; };
 		F1F001E92A2EAE2F00000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Assets.xcassets; sourceTree = "<group>"; };
 		F1F001EC2A2EAE2F00000001 /* AppLogo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = AppLogo.png; sourceTree = "<group>"; };
+		G1F001EF2A2EAE2F00000001 /* img_guide_step_9.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_guide_step_9.png; sourceTree = "<group>"; };
 		F1F001D92A2EAE2F0000000A /* NavigationState.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationState.swift; sourceTree = "<group>"; };
 		F1F001DB2A2EAE2F0000000B /* KTMProtocolEncoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMProtocolEncoder.swift; sourceTree = "<group>"; };
 		F1F001DD2A2EAE2F0000000C /* KTMProtocolDecoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMProtocolDecoder.swift; sourceTree = "<group>"; };
@@ -163,6 +172,13 @@
 		F1F002992A2EAE2F00000099 /* Guide/SetupGuideView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Guide/SetupGuideView.swift; sourceTree = "<group>"; };
 		F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MapKitMapView.swift; sourceTree = "<group>"; };
 		F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GoogleMapsUrlParser.swift; sourceTree = "<group>"; };
+		F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlusCodeDecoder.swift; sourceTree = "<group>"; };
+		FA00F001000000000000001 /* FuelModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FuelModels.swift; sourceTree = "<group>"; };
+		FA00F001000000000000002 /* FuelViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FuelViewModel.swift; sourceTree = "<group>"; };
+		FA00F001000000000000003 /* AddFuelSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AddFuelSheet.swift; sourceTree = "<group>"; };
+		FA00F001000000000000004 /* AddServiceSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AddServiceSheet.swift; sourceTree = "<group>"; };
+		FA00F001000000000000005 /* BillPhotoViewer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BillPhotoViewer.swift; sourceTree = "<group>"; };
+		FA00F001000000000000006 /* FuelTabView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FuelTabView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -345,6 +361,7 @@
 				F1F001F32A2EAE2F00000017 /* GPXParser.swift */,
 				F1F001F52A2EAE2F00000018 /* LocationResolver.swift */,
 				F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */,
+				F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -395,6 +412,7 @@
 				F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */,
 				F1F001D82A2EAE2F00000001 /* RideConnect.png */,
 				F1F001EC2A2EAE2F00000001 /* AppLogo.png */,
+				G1F001EF2A2EAE2F00000001 /* img_guide_step_9.png */,
 				F1F001E92A2EAE2F00000001 /* Assets.xcassets */,
 			);
 			path = App;
@@ -424,6 +442,7 @@
 			isa = PBXGroup;
 			children = (
 				F1F002292A2EAE2F00000032 /* Models.swift */,
+				FA00F001000000000000001 /* FuelModels.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -460,6 +479,7 @@
 				F1F001ED2A2EAE2F000000F2 /* Navigation */,
 				F1F001ED2A2EAE2F000000F3 /* Rides */,
 				F1F001ED2A2EAE2F000000F9 /* Settings */,
+				FA00F001000000000000007 /* Fuel */,
 			);
 			path = Screens;
 			sourceTree = "<group>";
@@ -536,6 +556,19 @@
 				F1F002212A2EAE2F0000002E /* SegmentLeaderboardView.swift */,
 			);
 			path = Segment;
+			sourceTree = "<group>";
+		};
+
+		FA00F001000000000000007 /* Fuel */ = {
+			isa = PBXGroup;
+			children = (
+				FA00F001000000000000002 /* FuelViewModel.swift */,
+				FA00F001000000000000003 /* AddFuelSheet.swift */,
+				FA00F001000000000000004 /* AddServiceSheet.swift */,
+				FA00F001000000000000005 /* BillPhotoViewer.swift */,
+				FA00F001000000000000006 /* FuelTabView.swift */,
+			);
+			path = Fuel;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -656,6 +689,7 @@
 				F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */,
 				F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */,
 				F1F001ED2A2EAE2F00000001 /* splash_text_logo.png in Resources */,
+				G1F001EE2A2EAE2F00000001 /* img_guide_step_9.png in Resources */,
 				F1F001EA2A2EAE2F00000001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -736,10 +770,17 @@
 				B1F0029A2A2EAE2F00000099 /* Guide/SetupGuideView.swift in Sources */,
 				B1F0029B2A2EAE2F0000009A /* MapKitMapView.swift in Sources */,
 				B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */,
+				B1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift in Sources */,
 				B1F0022A2A2EAE2F00000032 /* Models.swift in Sources */,
 				B1F0022C2A2EAE2F00000033 /* PersistenceController.swift in Sources */,
 				7B7309A2A91DBF96EB27A8F1 /* KTMLogCollector.swift in Sources */,
 				AB8DE05EE69D24003A7C0143 /* ProfileChartView.swift in Sources */,
+				FB00F001000000000000001 /* FuelModels.swift in Sources */,
+				FB00F001000000000000002 /* FuelViewModel.swift in Sources */,
+				FB00F001000000000000003 /* AddFuelSheet.swift in Sources */,
+				FB00F001000000000000004 /* AddServiceSheet.swift in Sources */,
+				FB00F001000000000000005 /* BillPhotoViewer.swift in Sources */,
+				FB00F001000000000000006 /* FuelTabView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

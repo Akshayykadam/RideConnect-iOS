@@ -3,6 +3,7 @@ import SwiftData
 import os.log
 
 /// Exports recorded ride data into standard GPX 1.1 format or JSON.
+@MainActor
 final class GPXExporter {
     static let shared = GPXExporter()
     

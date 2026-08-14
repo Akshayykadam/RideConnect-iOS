@@ -3,7 +3,23 @@ import SwiftUI
 struct ConnectionView: View {
     @StateObject private var viewModel = ConnectionViewModel()
     @State private var showSetupGuide = false
+    @State private var showHandlebarPopup = false
+    @State private var pendingDevice: BLEScanner.ScanResultData? = nil
     @Environment(\.presentationMode) var presentationMode
+    
+    private func isNewDevice(_ device: BLEScanner.ScanResultData) -> Bool {
+        let lastUuid = UserDefaults.standard.string(forKey: "last_connected_ble_uuid")
+        let pairedIds = UserDefaults.standard.stringArray(forKey: "paired_ble_device_ids") ?? []
+        return device.id != lastUuid && !pairedIds.contains(device.id)
+    }
+    
+    private func markDeviceAsPaired(_ device: BLEScanner.ScanResultData) {
+        var pairedIds = UserDefaults.standard.stringArray(forKey: "paired_ble_device_ids") ?? []
+        if !pairedIds.contains(device.id) {
+            pairedIds.append(device.id)
+            UserDefaults.standard.set(pairedIds, forKey: "paired_ble_device_ids")
+        }
+    }
     
     var body: some View {
         NavigationView {
@@ -58,7 +74,6 @@ struct ConnectionView: View {
                         .padding(.horizontal)
                     }
                     
-                    // ─── Bluetooth Off Warning Card ──────────────────────────────
                     // ─── Bluetooth Off Warning Card ──────────────────────────────
                     if !viewModel.isBluetoothOn || viewModel.connectionState == .bluetoothOff {
                         KTMCard {
@@ -191,7 +206,14 @@ struct ConnectionView: View {
                                                 .padding(.trailing, 8)
                                                 
                                                 KTMTactileButton(action: {
-                                                    viewModel.connect(to: device)
+                                                    if isNewDevice(device) {
+                                                        pendingDevice = device
+                                                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                                                            showHandlebarPopup = true
+                                                        }
+                                                    } else {
+                                                        viewModel.connect(to: device)
+                                                    }
                                                 }) {
                                                     Text("CONNECT")
                                                         .font(KTMFonts.bodyBold(size: 12))
@@ -227,6 +249,26 @@ struct ConnectionView: View {
                             }
                         }
                     }
+                    
+                    if showHandlebarPopup, let device = pendingDevice {
+                        HandlebarPairingGuidanceDialog(
+                            deviceName: device.name,
+                            onConfirm: {
+                                markDeviceAsPaired(device)
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    showHandlebarPopup = false
+                                }
+                                viewModel.connect(to: device)
+                                pendingDevice = nil
+                            },
+                            onDismiss: {
+                                withAnimation(.easeOut(duration: 0.2)) {
+                                    showHandlebarPopup = false
+                                }
+                                pendingDevice = nil
+                            }
+                        )
+                    }
                 }
             )
         }
@@ -256,5 +298,141 @@ struct ConnectionView: View {
         } else if let appSettings = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(appSettings)
         }
+    }
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+//  Handlebar Pairing Guidance Dialog
+// ═════════════════════════════════════════════════════════════════════════
+
+struct HandlebarPairingGuidanceDialog: View {
+    let deviceName: String
+    let onConfirm: () -> Void
+    let onDismiss: () -> Void
+    
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.85)
+                .edgesIgnoringSafeArea(.all)
+                .onTapGesture {
+                    onDismiss()
+                }
+            
+            VStack(spacing: 0) {
+                // Orange Accent Top Bar
+                Rectangle()
+                    .fill(KTMColors.orangeGradient)
+                    .frame(height: 4)
+                
+                VStack(spacing: 16) {
+                    // Header
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("TFT DASHBOARD PAIRING")
+                                .font(KTMFonts.labelSmall(size: 10))
+                                .foregroundColor(KTMColors.orange)
+                                .tracking(1.5)
+                            
+                            Text("Accept Handlebar Popup")
+                                .font(KTMFonts.titleLarge(size: 20))
+                                .foregroundColor(KTMColors.textPrimary)
+                        }
+                        
+                        Spacer()
+                        
+                        Button(action: {
+                            KTMHaptics.light()
+                            onDismiss()
+                        }) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(KTMColors.textSecondary)
+                                .padding(8)
+                                .background(KTMColors.surfaceHighlight)
+                                .clipShape(Circle())
+                        }
+                    }
+                    
+                    // TFT Display Image
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(Color.black)
+                        
+                        KTMImage.guideImage(named: "img_guide_step_9")
+                            .aspectRatio(contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+                    .frame(height: 180)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+                    )
+                    
+                    // Description
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Navigate to Bluetooth. When prompted \"Do you want to register a new KTM app?\", press the RIGHT arrow button to confirm.")
+                            .font(KTMFonts.bodyRegular(size: 14))
+                            .foregroundColor(KTMColors.textPrimary)
+                            .lineSpacing(3)
+                        
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundColor(KTMColors.warning)
+                                .padding(.top, 2)
+                            
+                            Text("If you don't press the RIGHT arrow button on your handlebar switchcube, the bike will reject the connection.")
+                                .font(KTMFonts.bodyRegular(size: 12))
+                                .foregroundColor(KTMColors.textSecondary)
+                        }
+                        .padding(10)
+                        .background(KTMColors.warning.opacity(0.1))
+                        .clipShape(KTMCutCornerShape(cutSize: 6))
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 6)
+                                .stroke(KTMColors.warning.opacity(0.3), lineWidth: 1)
+                        )
+                    }
+                    
+                    // Action Buttons
+                    HStack(spacing: 12) {
+                        KTMTactileButton(action: {
+                            onDismiss()
+                        }) {
+                            Text("CANCEL")
+                                .font(KTMFonts.bodyBold(size: 13))
+                                .foregroundColor(KTMColors.textSecondary)
+                                .padding(.vertical, 14)
+                                .frame(maxWidth: .infinity)
+                                .background(KTMColors.surfaceHighlight)
+                                .clipShape(KTMCutCornerShape(cutSize: 6))
+                        }
+                        
+                        KTMTactileButton(action: {
+                            onConfirm()
+                        }) {
+                            Text("CONNECT TO BIKE")
+                                .font(KTMFonts.bodyBold(size: 13))
+                                .foregroundColor(KTMColors.black)
+                                .padding(.vertical, 14)
+                                .frame(maxWidth: .infinity)
+                                .background(KTMColors.orange)
+                                .clipShape(KTMCutCornerShape(cutSize: 6))
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+                .padding(20)
+                .background(KTMColors.darkGray)
+            }
+            .clipShape(KTMCutCornerShape(cutSize: 16))
+            .overlay(
+                KTMCutCornerShape(cutSize: 16)
+                    .stroke(KTMColors.orange.opacity(0.6), lineWidth: 1.5)
+            )
+            .padding(.horizontal, 20)
+            .shadow(color: Color.black.opacity(0.7), radius: 20, x: 0, y: 10)
+        }
+        .transition(.opacity.combined(with: .scale(scale: 0.95)))
     }
 }

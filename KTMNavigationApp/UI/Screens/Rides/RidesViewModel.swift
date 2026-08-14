@@ -5,8 +5,27 @@ import SwiftData
 @MainActor
 final class RidesViewModel: ObservableObject {
     @Published var rides: [RideModel] = []
+    @Published var isRecording: Bool = false
+    @Published var currentStats: RideRecorder.RideStats?
     
     private let context = PersistenceController.shared.containerContext
+    private var cancellables = Set<AnyCancellable>()
+    
+    init() {
+        RideRecorder.shared.$isRecording
+            .receive(on: RunLoop.main)
+            .sink { [weak self] recording in
+                self?.isRecording = recording
+                if !recording {
+                    self?.fetchRides()
+                }
+            }
+            .store(in: &cancellables)
+            
+        RideRecorder.shared.$currentStats
+            .receive(on: RunLoop.main)
+            .assign(to: &$currentStats)
+    }
     
     func fetchRides() {
         var descriptor = FetchDescriptor<RideModel>(
@@ -20,6 +39,16 @@ final class RidesViewModel: ObservableObject {
         } catch {
             // Log: print("Failed to fetch rides: \(error.localizedDescription)")
         }
+    }
+    
+    func startRecording() {
+        let activeMac = BLEConnectionManager.shared.connectionState.isConnected ? BLEConnectionManager.shared.bikeModel : nil
+        _ = RideRecorder.shared.startRecording(deviceMac: activeMac)
+    }
+    
+    func stopRecording() {
+        _ = RideRecorder.shared.stopRecording()
+        fetchRides()
     }
     
     func deleteRide(_ ride: RideModel) {

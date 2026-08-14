@@ -3,6 +3,7 @@ import SwiftData
 import os.log
 
 /// Analyzes GPS points within rides to detect telemetry events and match segment efforts.
+@MainActor
 final class RideAnalyzer {
     static let shared = RideAnalyzer()
     

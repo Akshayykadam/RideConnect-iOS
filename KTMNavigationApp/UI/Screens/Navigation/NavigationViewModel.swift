@@ -90,39 +90,114 @@ final class NavigationViewModel: NSObject, ObservableObject {
         searchQuery = query
         searchCompleter.queryFragment = query
         
-        // If query looks like a shared URL or coordinate, parse directly
-        if query.contains("http") || query.contains("geo:") || query.contains(",") {
+        // If query looks like a shared URL or Geo URI, parse immediately
+        let lower = query.lowercased()
+        if lower.contains("http://") || lower.contains("https://") || lower.contains("geo:") || lower.contains("maps.app.goo.gl") || lower.contains("goo.gl") {
             Task {
                 await handleSharedUrlOrText(query)
             }
         }
     }
     
+    func handleSearchSubmit() {
+        guard !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        Task {
+            await handleSharedUrlOrText(searchQuery)
+        }
+    }
+    
     func handleSharedUrlOrText(_ text: String) async {
         let result = await GoogleMapsUrlParser.parseSharedText(text)
         switch result {
-        case .location(let location):
-            self.searchQuery = ""
-            self.searchResults = []
-            await self.selectAndStartNavigation(coordinate: location.coordinate, title: location.title)
-        case .searchQuery(let cleanQuery):
-            self.searchQuery = cleanQuery
-            self.searchResults = []
-            let searchRequest = MKLocalSearch.Request()
-            searchRequest.naturalLanguageQuery = cleanQuery
-            if let currentLoc = DeviceSensorProvider.shared.location {
-                searchRequest.region = MKCoordinateRegion(center: currentLoc.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.2, longitudeDelta: 0.2))
+        case .location(let lat, let lon, let title):
+            await MainActor.run {
+                self.searchQuery = ""
+                self.searchResults = []
             }
-            let search = MKLocalSearch(request: searchRequest)
-            search.start { [weak self] response, error in
-                guard let self = self, let item = response?.mapItems.first else { return }
-                let title = item.name ?? cleanQuery
-                Task {
-                    await self.selectAndStartNavigation(coordinate: item.placemark.coordinate, title: title)
+            let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+            await self.selectAndStartNavigation(coordinate: coordinate, title: title)
+            
+        case .searchQuery(let cleanQuery, let biasLocation):
+            await MainActor.run {
+                self.searchQuery = cleanQuery
+                self.searchResults = []
+            }
+            
+            let bias = biasLocation ?? DeviceSensorProvider.shared.location?.coordinate
+            let primaryName = GoogleMapsUrlParser.extractPrimaryPlaceTitle(cleanQuery)
+            
+            // 1. MKLocalSearch with full clean query
+            if let coord = await performMKLocalSearch(query: cleanQuery, bias: bias) {
+                await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+                return
+            }
+            
+            // 2. CLGeocoder with full clean query
+            if let coord = await performCLGeocode(query: cleanQuery, bias: bias) {
+                await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+                return
+            }
+            
+            // 3. MKLocalSearch with primary place name
+            if primaryName != cleanQuery && primaryName.count >= 3 {
+                if let coord = await performMKLocalSearch(query: primaryName, bias: bias) {
+                    await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+                    return
+                }
+                
+                // 4. CLGeocoder with primary place name
+                if let coord = await performCLGeocode(query: primaryName, bias: bias) {
+                    await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+                    return
                 }
             }
+            
         case .notFound:
             break
+        }
+    }
+    
+    private struct GeocodeResult {
+        let coordinate: CLLocationCoordinate2D
+        let title: String
+    }
+    
+    private func performMKLocalSearch(query: String, bias: CLLocationCoordinate2D?) async -> GeocodeResult? {
+        await withCheckedContinuation { continuation in
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = query
+            if let bias = bias {
+                request.region = MKCoordinateRegion(
+                    center: bias,
+                    span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.35)
+                )
+            }
+            let search = MKLocalSearch(request: request)
+            search.start { response, _ in
+                if let item = response?.mapItems.first {
+                    let title = item.name ?? query
+                    continuation.resume(returning: GeocodeResult(coordinate: item.placemark.coordinate, title: title))
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
+    }
+    
+    private func performCLGeocode(query: String, bias: CLLocationCoordinate2D?) async -> GeocodeResult? {
+        await withCheckedContinuation { continuation in
+            let geocoder = CLGeocoder()
+            let region: CLRegion? = bias.map {
+                CLCircularRegion(center: $0, radius: 50_000, identifier: "searchBias")
+            }
+            geocoder.geocodeAddressString(query, in: region) { placemarks, _ in
+                if let pm = placemarks?.first, let loc = pm.location {
+                    let title = pm.name ?? pm.locality ?? query
+                    continuation.resume(returning: GeocodeResult(coordinate: loc.coordinate, title: title))
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
         }
     }
     

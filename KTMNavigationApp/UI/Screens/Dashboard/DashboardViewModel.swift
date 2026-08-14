@@ -74,7 +74,13 @@ final class DashboardViewModel: ObservableObject {
         // Monitor ride recorder
         rideRecorder.$isRecording
             .receive(on: RunLoop.main)
-            .assign(to: &$isRecordingRide)
+            .sink { [weak self] recording in
+                self?.isRecordingRide = recording
+                if !recording {
+                    self?.fetchRidesAndStats()
+                }
+            }
+            .store(in: &cancellables)
             
         rideRecorder.$currentStats
             .receive(on: RunLoop.main)

@@ -411,6 +411,89 @@ struct DashboardView: View {
                             .padding(.horizontal, 24)
                         }
                         
+                        // ─── Active Ride Recording Card (if recording) ────────────────
+                        if viewModel.isRecordingRide {
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(KTMColors.orange)
+                                            .frame(width: 8, height: 8)
+                                        Text("RECORDING RIDE")
+                                            .font(KTMFonts.labelSmall(size: 10))
+                                            .foregroundColor(KTMColors.orange)
+                                            .tracking(1.2)
+                                    }
+                                    
+                                    Spacer()
+                                    
+                                    KTMTactileButton(action: {
+                                        viewModel.stopRideRecording()
+                                    }) {
+                                        Text("FINISH RIDE")
+                                            .font(KTMFonts.bodyBold(size: 11))
+                                            .foregroundColor(KTMColors.black)
+                                            .padding(.horizontal, 12)
+                                            .padding(.vertical, 6)
+                                            .background(
+                                                KTMCutCornerShape(cutSize: 4, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                                    .fill(KTMColors.orange)
+                                            )
+                                    }
+                                }
+                                
+                                Rectangle()
+                                    .fill(KTMColors.surfaceHighlight)
+                                    .frame(height: 1)
+                                
+                                HStack(spacing: 0) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(UnitFormatter.formatDistance(meters: Int(viewModel.currentRideDistance)))
+                                            .font(KTMFonts.titleLarge(size: 20))
+                                            .foregroundColor(KTMColors.textPrimary)
+                                        Text("DISTANCE")
+                                            .font(KTMFonts.labelSmall(size: 9))
+                                            .foregroundColor(KTMColors.textTertiary)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    
+                                    Divider().background(KTMColors.surfaceHighlight).frame(height: 28)
+                                    
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        let mins = viewModel.currentRideDuration / 60
+                                        let secs = viewModel.currentRideDuration % 60
+                                        Text(String(format: "%02d:%02d", mins, secs))
+                                            .font(KTMFonts.titleLarge(size: 20))
+                                            .foregroundColor(KTMColors.textPrimary)
+                                        Text("DURATION")
+                                            .font(KTMFonts.labelSmall(size: 9))
+                                            .foregroundColor(KTMColors.textTertiary)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.leading, 16)
+                                }
+                            }
+                            .padding(16)
+                            .background(
+                                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [
+                                                Color(red: 0.14, green: 0.08, blue: 0.05),
+                                                Color(red: 0.09, green: 0.09, blue: 0.11)
+                                            ],
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing
+                                        )
+                                    )
+                            )
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    .stroke(KTMColors.orange.opacity(0.6), lineWidth: 1.2)
+                            )
+                            .padding(.horizontal, 24)
+                        }
+                        
                         // ─── Active Navigation Card (if running) ──────────────────────
                         if viewModel.isNavigating, let update = viewModel.currentUpdate {
                             KTMCard {

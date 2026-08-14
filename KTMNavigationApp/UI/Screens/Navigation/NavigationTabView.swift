@@ -113,6 +113,7 @@ struct NavigationTabView: View {
                             .focused($isSearchFocused)
                             .onSubmit {
                                 dismissKeyboard()
+                                viewModel.handleSearchSubmit()
                             }
                             
                             if !viewModel.searchQuery.isEmpty {

@@ -7,8 +7,14 @@ final class PersistenceController {
     
     let container: ModelContainer
     
+    @MainActor
     var containerContext: ModelContext {
-        ModelContext(container)
+        container.mainContext
+    }
+    
+    @MainActor
+    var mainContext: ModelContext {
+        container.mainContext
     }
     
     private init() {
@@ -19,7 +25,9 @@ final class PersistenceController {
             RouteModel.self,
             NavigationSessionModel.self,
             SegmentModel.self,
-            SegmentEffortModel.self
+            SegmentEffortModel.self,
+            FuelEntryModel.self,
+            ServiceExpenseModel.self
         ])
         
         let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)

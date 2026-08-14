@@ -56,7 +56,7 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
                 self.locationManager.pausesLocationUpdatesAutomatically = false
                 
                 let auth = self.locationManager.authorizationStatus
-                if auth == .authorizedAlways {
+                if auth == .authorizedAlways || auth == .authorizedWhenInUse {
                     self.locationManager.allowsBackgroundLocationUpdates = true
                     self.locationManager.showsBackgroundLocationIndicator = true
                 }

@@ -94,6 +94,103 @@ struct RidesTabView: View {
                             )
                             .padding(.horizontal, 24)
                             
+                            // ─── Live Ride Recording Card (if recording) ─────────────
+                            if viewModel.isRecording, let stats = viewModel.currentStats {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    HStack {
+                                        HStack(spacing: 6) {
+                                            Circle()
+                                                .fill(KTMColors.orange)
+                                                .frame(width: 8, height: 8)
+                                            
+                                            Text("RECORDING RIDE IN PROGRESS")
+                                                .font(KTMFonts.labelSmall(size: 10))
+                                                .foregroundColor(KTMColors.orange)
+                                                .tracking(1.2)
+                                        }
+                                        
+                                        Spacer()
+                                        
+                                        KTMTactileButton(action: {
+                                            viewModel.stopRecording()
+                                        }) {
+                                            Text("FINISH RIDE")
+                                                .font(KTMFonts.bodyBold(size: 11))
+                                                .foregroundColor(KTMColors.black)
+                                                .padding(.horizontal, 14)
+                                                .padding(.vertical, 7)
+                                                .background(
+                                                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                                        .fill(KTMColors.orange)
+                                                )
+                                        }
+                                    }
+                                    
+                                    Rectangle()
+                                        .fill(KTMColors.surfaceHighlight)
+                                        .frame(height: 1)
+                                    
+                                    HStack(spacing: 0) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(UnitFormatter.formatDistance(meters: Int(stats.distanceMeters)))
+                                                .font(KTMFonts.titleLarge(size: 20))
+                                                .foregroundColor(KTMColors.textPrimary)
+                                            Text("DISTANCE")
+                                                .font(KTMFonts.labelSmall(size: 9))
+                                                .foregroundColor(KTMColors.textTertiary)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        
+                                        Divider().background(KTMColors.surfaceHighlight).frame(height: 28)
+                                        
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            let mins = stats.durationSeconds / 60
+                                            let secs = stats.durationSeconds % 60
+                                            Text(String(format: "%02d:%02d", mins, secs))
+                                                .font(KTMFonts.titleLarge(size: 20))
+                                                .foregroundColor(KTMColors.textPrimary)
+                                            Text("DURATION")
+                                                .font(KTMFonts.labelSmall(size: 9))
+                                                .foregroundColor(KTMColors.textTertiary)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.leading, 12)
+                                        
+                                        Divider().background(KTMColors.surfaceHighlight).frame(height: 28)
+                                        
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(String(format: "%.0f km/h", stats.avgSpeedKmh))
+                                                .font(KTMFonts.titleLarge(size: 20))
+                                                .foregroundColor(KTMColors.textPrimary)
+                                            Text("AVG SPEED")
+                                                .font(KTMFonts.labelSmall(size: 9))
+                                                .foregroundColor(KTMColors.textTertiary)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.leading, 12)
+                                    }
+                                }
+                                .padding(16)
+                                .background(
+                                    KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [
+                                                    Color(red: 0.14, green: 0.08, blue: 0.05),
+                                                    Color(red: 0.09, green: 0.09, blue: 0.11)
+                                                ],
+                                                startPoint: .topLeading,
+                                                endPoint: .bottomTrailing
+                                            )
+                                        )
+                                )
+                                .overlay(
+                                    KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                        .stroke(KTMColors.orange.opacity(0.6), lineWidth: 1.2)
+                                )
+                                .padding(.horizontal, 24)
+                            }
+                            
                             // ─── Statistics Header Widget ───────────────────────────
                             if selectedSubTab == 0 {
                                 HStack(spacing: 0) {
@@ -135,6 +232,13 @@ struct RidesTabView: View {
                                         )
                                 )
                                 .padding(.horizontal, 24)
+                                
+                                if !viewModel.isRecording {
+                                    KTMButton(text: "START MANUAL RIDE RECORDING", icon: "record.circle") {
+                                        viewModel.startRecording()
+                                    }
+                                    .padding(.horizontal, 24)
+                                }
                             } else {
                                 // Import GPX Button on Routes page
                                 KTMButton(text: "IMPORT OFFLINE GPX", icon: "square.and.arrow.down.fill") {
@@ -152,9 +256,9 @@ struct RidesTabView: View {
                                 KTMEmptyStateView(
                                     iconName: selectedSubTab == 0 ? "helmet" : "square.and.arrow.down",
                                     title: selectedSubTab == 0 ? "NO RIDES RECORDED YET" : "NO IMPORTED GPX ROUTES",
-                                    description: selectedSubTab == 0 ? "Start a ride from the dashboard or tap record to log your GPS telemetry, speed, and route." : "Import GPX route files to view trackpoints, elevation profiles, and stream navigation to your KTM TFT screen.",
-                                    actionTitle: selectedSubTab == 0 ? nil : "IMPORT GPX FILE",
-                                    action: selectedSubTab == 0 ? nil : {
+                                    description: selectedSubTab == 0 ? "Start a ride, connect to your bike, or tap record to log your GPS telemetry, speed, and route." : "Import GPX route files to view trackpoints, elevation profiles, and stream navigation to your KTM TFT screen.",
+                                    actionTitle: selectedSubTab == 0 ? (viewModel.isRecording ? nil : "RECORD A RIDE") : "IMPORT GPX FILE",
+                                    action: selectedSubTab == 0 ? (viewModel.isRecording ? nil : { viewModel.startRecording() }) : {
                                         showFileImporter = true
                                     }
                                 )

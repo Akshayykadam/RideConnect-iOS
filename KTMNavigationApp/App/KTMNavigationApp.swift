@@ -17,6 +17,7 @@ struct KTMNavigationApp: App {
 
 extension Notification.Name {
     static let didReceiveSharedLocationUrl = Notification.Name("didReceiveSharedLocationUrl")
+    static let didSelectAppTab = Notification.Name("didSelectAppTab")
 }
 
 struct ContentView: View {
@@ -50,11 +51,20 @@ struct ContentView: View {
             
             let urlString = url.absoluteString
             if url.scheme == "ktmnav",
-               let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
-               let sharedUrl = components.queryItems?.first(where: { $0.name == "url" })?.value {
-                NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: sharedUrl)
+               let components = URLComponents(url: url, resolvingAgainstBaseURL: true) {
+                if let tabName = components.queryItems?.first(where: { $0.name == "tab" || $0.name == "name" })?.value ?? (components.host == "tab" ? components.queryItems?.first(where: { $0.name == "name" })?.value : nil) {
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(name: .didSelectAppTab, object: tabName)
+                    }
+                } else if let sharedUrl = components.queryItems?.first(where: { $0.name == "url" })?.value {
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: sharedUrl)
+                    }
+                }
             } else if urlString.contains("http") || urlString.contains("geo:") || urlString.contains("maps") {
-                NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: urlString)
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: urlString)
+                }
             } else if let data = try? Data(contentsOf: url) {
                 Task { @MainActor in
                     let ridesViewModel = RidesViewModel()
@@ -76,7 +86,9 @@ struct ContentView: View {
            !pending.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             defaults.removeObject(forKey: "pendingSharedLocation")
             defaults.synchronize()
-            NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: pending)
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: pending)
+            }
         }
     }
 }
