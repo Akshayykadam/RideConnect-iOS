@@ -74,6 +74,7 @@
 		B1F0029B2A2EAE2F0000009A /* MapKitMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */; };
 		B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */; };
 		B1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */; };
+		B1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift */; };
 		F1F001FD2A2EAE2F0000003F /* NotificationNavigationParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001FE2A2EAE2F0000003F /* NotificationNavigationParser.swift */; };
 		F1F001D12A2EAE2F00000001 /* img_ktm_adventure.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D02A2EAE2F00000001 /* img_ktm_adventure.png */; };
 		F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */; };
@@ -173,6 +174,7 @@
 		F1F0029C2A2EAE2F0000009A /* MapKitMapView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MapKitMapView.swift; sourceTree = "<group>"; };
 		F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GoogleMapsUrlParser.swift; sourceTree = "<group>"; };
 		F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlusCodeDecoder.swift; sourceTree = "<group>"; };
+		F1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DistanceQuantizer.swift; sourceTree = "<group>"; };
 		FA00F001000000000000001 /* FuelModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FuelModels.swift; sourceTree = "<group>"; };
 		FA00F001000000000000002 /* FuelViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FuelViewModel.swift; sourceTree = "<group>"; };
 		FA00F001000000000000003 /* AddFuelSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AddFuelSheet.swift; sourceTree = "<group>"; };
@@ -362,6 +364,7 @@
 				F1F001F52A2EAE2F00000018 /* LocationResolver.swift */,
 				F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */,
 				F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */,
+				F1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -771,6 +774,7 @@
 				B1F0029B2A2EAE2F0000009A /* MapKitMapView.swift in Sources */,
 				B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */,
 				B1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift in Sources */,
+				B1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift in Sources */,
 				B1F0022A2A2EAE2F00000032 /* Models.swift in Sources */,
 				B1F0022C2A2EAE2F00000033 /* PersistenceController.swift in Sources */,
 				7B7309A2A91DBF96EB27A8F1 /* KTMLogCollector.swift in Sources */,
@@ -791,6 +795,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = A3XSATPZS9;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KTMNavigationApp/ShareExtension/Info.plist;
@@ -800,6 +805,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.akshayysk.rideconnect.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -813,6 +819,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = A3XSATPZS9;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KTMNavigationApp/ShareExtension/Info.plist;
@@ -822,6 +829,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.akshayysk.rideconnect.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -969,7 +977,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = A3XSATPZS9;
 				ENABLE_PREVIEWS = YES;
@@ -983,7 +991,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.0.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.akshayysk.rideconnect;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -1002,7 +1010,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_ASSET_PATHS = "";
 				DEVELOPMENT_TEAM = A3XSATPZS9;
 				ENABLE_PREVIEWS = YES;
@@ -1016,7 +1024,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.0.1;
+				MARKETING_VERSION = 0.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.akshayysk.rideconnect;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

@@ -34,6 +34,13 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     private var lastWriteTimeMs: Int64 = 0
     private var pendingUpdateOnReconnect: NavigationUpdate?
     
+    private var lastSentTurnIcon: TurnIcon?
+    private var lastSentTurnDistanceStr: String?
+    private var lastSentTurnInfo: String?
+    private var lastSentTurnExtraInfo: String?
+    private var lastSentEta: Int?
+    private var lastSentRemainingDistanceStr: String?
+    
     private let bleConnectionManager = BLEConnectionManager.shared
     private let authProvider = AESChallengeAuth.shared
     
@@ -199,7 +206,17 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         }
     }
     
+    private func resetLastSentCache() {
+        lastSentTurnIcon = nil
+        lastSentTurnDistanceStr = nil
+        lastSentTurnInfo = nil
+        lastSentTurnExtraInfo = nil
+        lastSentEta = nil
+        lastSentRemainingDistanceStr = nil
+    }
+    
     private func clearTftDisplay() {
+        resetLastSentCache()
         logger.info("[NAV-ENGINE] Clearing TFT display characteristics and terminating TBT session")
         KTMLogCollector.shared.add("[NAV-ENGINE] 🛑 Terminating TBT session (070C:200) & clearing TFT display")
         
@@ -344,12 +361,37 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     }
     
     private func writeTurnData(_ update: NavigationUpdate) {
-        writeTurnIcon(update.turnIcon)
-        writeTurnDistance(update.distanceToTurnMeters)
-        writeTurnInfo(update.turnInstruction)
-        writeTurnExtraInfo(update.turnExtraInfo)
-        writeEta(update.etaMinutes)
-        writeRemainingDistance(update.remainingDistanceMeters)
+        if update.turnIcon != lastSentTurnIcon {
+            writeTurnIcon(update.turnIcon)
+            lastSentTurnIcon = update.turnIcon
+        }
+        
+        let turnDistStr = DistanceQuantizer.formatTurnDistanceForTft(update.distanceToTurnMeters)
+        if turnDistStr != lastSentTurnDistanceStr {
+            writeTurnDistance(update.distanceToTurnMeters)
+            lastSentTurnDistanceStr = turnDistStr
+        }
+        
+        if update.turnInstruction != lastSentTurnInfo {
+            writeTurnInfo(update.turnInstruction)
+            lastSentTurnInfo = update.turnInstruction
+        }
+        
+        if update.turnExtraInfo != lastSentTurnExtraInfo {
+            writeTurnExtraInfo(update.turnExtraInfo)
+            lastSentTurnExtraInfo = update.turnExtraInfo
+        }
+        
+        if update.etaMinutes != lastSentEta {
+            writeEta(update.etaMinutes)
+            lastSentEta = update.etaMinutes
+        }
+        
+        let remDistStr = DistanceQuantizer.formatRemainingDistanceForTft(update.remainingDistanceMeters)
+        if remDistStr != lastSentRemainingDistanceStr {
+            writeRemainingDistance(update.remainingDistanceMeters)
+            lastSentRemainingDistanceStr = remDistStr
+        }
     }
     
     func flashTurnExtraInfo(_ info: String) {

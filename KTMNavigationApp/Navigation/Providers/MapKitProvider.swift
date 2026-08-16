@@ -30,6 +30,8 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     private var stepPolylineIndices: [Int] = []
     private var isCalculatingRoute = false
     private var offRouteCount = 0
+    private var lastTrackedStepIdx = -1
+    private var minObservedTurnDist = Double.greatestFiniteMagnitude
     
     private let locationManager = CLLocationManager()
     private var cancellables = Set<AnyCancellable>()
@@ -184,6 +186,8 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             self.locationManager.allowsBackgroundLocationUpdates = false
             NavigationSimulatorManager.shared.stopSimulation()
             self.activeRoute = nil
+            self.lastTrackedStepIdx = -1
+            self.minObservedTurnDist = Double.greatestFiniteMagnitude
         }
     }
     
@@ -337,6 +341,25 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             }
         }
         
+        // Anti-jitter filtering: prevents small GPS micro-drift from bouncing distance backwards
+        if currentStepIndex != lastTrackedStepIdx {
+            lastTrackedStepIdx = currentStepIndex
+            minObservedTurnDist = distanceToTurnMeters
+        } else {
+            if distanceToTurnMeters < minObservedTurnDist {
+                minObservedTurnDist = distanceToTurnMeters
+            } else if distanceToTurnMeters > minObservedTurnDist + 20.0 {
+                // Legitimate move away or missed turn
+                minObservedTurnDist = distanceToTurnMeters
+            } else {
+                distanceToTurnMeters = minObservedTurnDist
+            }
+        }
+        
+        let quantizedTurnDist = DistanceQuantizer.quantizeTurnDistance(Int(distanceToTurnMeters))
+        let quantizedRemaining = DistanceQuantizer.quantizeRemainingDistance(remainingInt)
+        self.remainingDistanceMeters = quantizedRemaining
+        
         // 4. Update ETA
         let progressRatio = route.distance > 0 ? remainingMeters / route.distance : 0
         let eta = Int((route.expectedTravelTime * progressRatio) / 60)
@@ -363,7 +386,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             return
         }
         
-        sendUpdate(targetStep: targetStep, currentStep: currentStep, distance: Int(distanceToTurnMeters), remaining: remainingInt, eta: eta)
+        sendUpdate(targetStep: targetStep, currentStep: currentStep, distance: quantizedTurnDist, remaining: quantizedRemaining, eta: eta)
     }
     
     private func projectPointOntoSegment(_ p: CLLocationCoordinate2D, segmentStart a: CLLocationCoordinate2D, segmentEnd b: CLLocationCoordinate2D) -> CLLocationCoordinate2D {

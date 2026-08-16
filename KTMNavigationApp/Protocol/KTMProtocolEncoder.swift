@@ -32,7 +32,7 @@ struct KTMProtocolEncoder {
     /// Encodes distance-to-turn as formatted string with visibility byte.
     /// Layout: [0x03 (visible), ASCII "150 m"] or [0x01 (hidden)]
     static func encodeTurnDistance(_ distanceMeters: Int) -> Data {
-        let str = formatDistanceForTft(distanceMeters)
+        let str = DistanceQuantizer.formatTurnDistanceForTft(distanceMeters)
         return encodeStringWithVisibility(str)
     }
     
@@ -73,7 +73,7 @@ struct KTMProtocolEncoder {
     
     /// Encodes remaining distance as formatted string with visibility byte.
     static func encodeRemainingDistance(_ distanceMeters: Int) -> Data {
-        let str = formatDistanceForTft(distanceMeters)
+        let str = DistanceQuantizer.formatRemainingDistanceForTft(distanceMeters)
         return encodeStringWithVisibility(str)
     }
     
