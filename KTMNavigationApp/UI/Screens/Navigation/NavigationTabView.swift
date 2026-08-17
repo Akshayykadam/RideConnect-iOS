@@ -19,6 +19,8 @@ struct NavigationTabView: View {
     @State private var showSquadSheet = false
     @State private var focusMemberTrigger = 0
     @State private var focusedMemberCoordinate: CLLocationCoordinate2D? = nil
+    @State private var fitAllSquadTrigger = 0
+    @State private var dismissedDestination: String? = nil
     @State private var mapCenterCoordinate = CLLocationCoordinate2D(latitude: 18.5204, longitude: 73.8567) // Default Pune
     
     @FocusState private var isOriginFocused: Bool
@@ -44,6 +46,7 @@ struct NavigationTabView: View {
                 squadMembers: squadManager.squadMembers,
                 focusMemberTrigger: focusMemberTrigger,
                 focusedMemberCoordinate: focusedMemberCoordinate,
+                fitAllSquadTrigger: fitAllSquadTrigger,
                 mapCenterCoordinate: $mapCenterCoordinate
             )
             .edgesIgnoringSafeArea(.all)
@@ -146,31 +149,15 @@ struct NavigationTabView: View {
                         ScrollView {
                             VStack(spacing: 0) {
                                 ForEach(viewModel.searchResults, id: \.self) { result in
-                                    Button(action: {
-                                        KTMHaptics.medium()
-                                        dismissKeyboard()
-                                        viewModel.selectSearchResult(result)
-                                    }) {
-                                        HStack(spacing: 12) {
-                                            Image(systemName: viewModel.activeSearchTarget == .origin ? "location.north.circle.fill" : "mappin.circle.fill")
-                                                .foregroundColor(viewModel.activeSearchTarget == .origin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
-                                                .font(.system(size: 18))
-                                            
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(result.title)
-                                                    .font(.system(size: 14, weight: .medium))
-                                                    .foregroundColor(.white)
-                                                Text(result.subtitle)
-                                                    .font(.system(size: 11, weight: .regular))
-                                                    .foregroundColor(Color.white.opacity(0.55))
-                                                    .lineLimit(1)
-                                            }
-                                            Spacer()
+                                    SearchResultItemRow(
+                                        result: result,
+                                        isOrigin: viewModel.activeSearchTarget == .origin,
+                                        onSelect: {
+                                            KTMHaptics.medium()
+                                            dismissKeyboard()
+                                            viewModel.selectSearchResult(result)
                                         }
-                                        .padding(.horizontal, 16)
-                                        .padding(.vertical, 11)
-                                        .contentShape(Rectangle())
-                                    }
+                                    )
                                     Divider().background(Color.white.opacity(0.08))
                                 }
                             }
@@ -213,8 +200,9 @@ struct NavigationTabView: View {
                             Divider().background(Color.white.opacity(0.12))
                             
                             ForEach(viewModel.searchHistory.prefix(3)) { item in
-                                HStack(spacing: 12) {
-                                    Button(action: {
+                                SearchHistoryItemRow(
+                                    item: item,
+                                    onSelect: {
                                         KTMHaptics.medium()
                                         dismissKeyboard()
                                         if viewModel.activeSearchTarget == .origin {
@@ -222,42 +210,12 @@ struct NavigationTabView: View {
                                         } else {
                                             viewModel.selectDestinationCoordinate(item.coordinate, title: item.title)
                                         }
-                                    }) {
-                                        HStack(spacing: 12) {
-                                            Image(systemName: "clock.arrow.circlepath")
-                                                .foregroundColor(KTMColors.orange)
-                                                .font(.system(size: 16))
-                                            
-                                            VStack(alignment: .leading, spacing: 2) {
-                                                Text(item.title)
-                                                    .font(.system(size: 13, weight: .semibold))
-                                                    .foregroundColor(.white)
-                                                    .lineLimit(1)
-                                                if !item.subtitle.isEmpty {
-                                                    Text(item.subtitle)
-                                                        .font(.system(size: 11, weight: .regular))
-                                                        .foregroundColor(Color.white.opacity(0.5))
-                                                        .lineLimit(1)
-                                                }
-                                            }
-                                            Spacer()
-                                        }
-                                        .contentShape(Rectangle())
-                                    }
-                                    
-                                    Button(action: {
+                                    },
+                                    onRemove: {
                                         KTMHaptics.light()
                                         viewModel.removeSearchHistoryItem(item)
-                                    }) {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .font(.system(size: 16))
-                                            .foregroundColor(Color.white.opacity(0.35))
-                                            .padding(6)
                                     }
-                                }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 10)
-                                
+                                )
                                 Divider().background(Color.white.opacity(0.06))
                             }
                         }
@@ -277,28 +235,70 @@ struct NavigationTabView: View {
                 
                 // Live Squad Connected Floating Pill
                 if squadManager.isInSquad, let squad = squadManager.currentSquad {
-                    Button(action: {
-                        KTMHaptics.medium()
-                        showSquadSheet = true
-                    }) {
+                    VStack(spacing: 4) {
                         HStack(spacing: 8) {
-                            PulsingBadge(color: KTMColors.success)
-                            Text("SQUAD: \(squad.code)")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundColor(KTMColors.orange)
-                                .tracking(0.8)
-                            Text("•")
-                                .foregroundColor(Color.white.opacity(0.4))
-                            Text("\(squadManager.squadMembers.count) RIDERS")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(.white)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundColor(KTMColors.orange)
+                            Button(action: {
+                                KTMHaptics.medium()
+                                showSquadSheet = true
+                            }) {
+                                HStack(spacing: 8) {
+                                    PulsingBadge(color: KTMColors.success)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("SQUAD: \(squad.code)")
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundColor(KTMColors.orange)
+                                            .tracking(0.8)
+                                        
+                                        let leader = squad.getLeader()
+                                        let sweeper = squad.getSweeper()
+                                        let distLeader = leader.flatMap { squadManager.distanceToMemberMeters($0) } ?? 0.0
+                                        let distSweeper = sweeper.flatMap { squadManager.distanceToMemberMeters($0) } ?? 0.0
+                                        
+                                        let subInfo: String = {
+                                            var text = "\(squadManager.squadMembers.count) RIDERS"
+                                            if let leader = leader, leader.id != squadManager.myUserId, distLeader > 10 {
+                                                let lStr = distLeader >= 1000 ? String(format: "%.1fkm", distLeader / 1000.0) : "\(Int(distLeader))m"
+                                                text += " · ★ \(lStr)"
+                                            }
+                                            if let sweeper = sweeper, sweeper.id != squadManager.myUserId, distSweeper > 10 {
+                                                let sStr = distSweeper >= 1000 ? String(format: "%.1fkm", distSweeper / 1000.0) : "\(Int(distSweeper))m"
+                                                text += " · 🛡 \(sStr)"
+                                            }
+                                            return text
+                                        }()
+                                        
+                                        Text(subInfo)
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundColor(KTMColors.success)
+                                    }
+                                    
+                                    Spacer()
+                                    
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 11, weight: .bold))
+                                        .foregroundColor(KTMColors.orange)
+                                }
+                            }
+                            
+                            // "FIT SQUAD" Map Zoom Button
+                            Button(action: {
+                                KTMHaptics.light()
+                                fitAllSquadTrigger += 1
+                            }) {
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(KTMColors.orange)
+                                    .frame(width: 32, height: 32)
+                                    .background(KTMColors.surface)
+                                    .clipShape(KTMCutCornerShape(cutSize: 6))
+                                    .overlay(
+                                        KTMCutCornerShape(cutSize: 6)
+                                            .stroke(KTMColors.orange.opacity(0.4), lineWidth: 1)
+                                    )
+                            }
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
                         .background(
                             KTMCutCornerShape(cutSize: 8)
                                 .fill(Color(red: 0.10, green: 0.11, blue: 0.13).opacity(0.95))
@@ -307,6 +307,86 @@ struct NavigationTabView: View {
                             KTMCutCornerShape(cutSize: 8)
                                 .stroke(KTMColors.orange.opacity(0.5), lineWidth: 1)
                         )
+                        
+                        // Straggler Alert HUD Banner
+                        if let alertMsg = squadManager.stragglerAlert {
+                            HStack {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .foregroundColor(Color(red: 1.0, green: 0.7, blue: 0.0))
+                                Text(alertMsg)
+                                    .font(KTMFonts.labelSmall(size: 10))
+                                    .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.5))
+                                    .lineLimit(1)
+                                Spacer()
+                                Button("DISMISS") {
+                                    squadManager.dismissStragglerAlert()
+                                }
+                                .font(KTMFonts.labelSmall(size: 9))
+                                .foregroundColor(.white)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color(red: 0.2, green: 0.15, blue: 0.0))
+                            .clipShape(KTMCutCornerShape(cutSize: 6))
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 6)
+                                    .stroke(Color(red: 1.0, green: 0.7, blue: 0.0), lineWidth: 1)
+                            )
+                        }
+                        
+                        // Leader Destination Sync Interactive Banner
+                        if let squadDest = squad.destination,
+                           !squadDest.name.isEmpty,
+                           !squad.isLeader(squadManager.myUserId),
+                           squadDest.name != dismissedDestination {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text("LEADER SET DESTINATION")
+                                        .font(KTMFonts.labelSmall(size: 9))
+                                        .foregroundColor(KTMColors.orange)
+                                        .tracking(0.6)
+                                    Text(squadDest.name)
+                                        .font(KTMFonts.titleLarge(size: 11))
+                                        .foregroundColor(.white)
+                                        .lineLimit(1)
+                                }
+                                
+                                Spacer()
+                                
+                                Button("REROUTE") {
+                                    KTMHaptics.success()
+                                    dismissedDestination = squadDest.name
+                                    let coord = CLLocationCoordinate2D(latitude: squadDest.latitude, longitude: squadDest.longitude)
+                                    viewModel.selectedDestination = coord
+                                    viewModel.selectedDestinationTitle = squadDest.name
+                                    viewModel.startMapKitNavigation(to: coord, title: squadDest.name)
+                                }
+                                .font(KTMFonts.bodyBold(size: 10))
+                                .foregroundColor(.black)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(KTMColors.orange)
+                                .clipShape(KTMCutCornerShape(cutSize: 4))
+                                
+                                Button(action: {
+                                    KTMHaptics.light()
+                                    dismissedDestination = squadDest.name
+                                }) {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(KTMColors.textTertiary)
+                                }
+                                .padding(.leading, 4)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color(red: 0.10, green: 0.12, blue: 0.16))
+                            .clipShape(KTMCutCornerShape(cutSize: 6))
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 6)
+                                    .stroke(KTMColors.orange.opacity(0.8), lineWidth: 1)
+                            )
+                        }
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 2)
@@ -324,8 +404,10 @@ struct NavigationTabView: View {
                         isActive: squadManager.isInSquad
                     ) {
                         KTMHaptics.medium()
+                        FtueManager.shared.onTargetInteracted(key: .squadButton)
                         showSquadSheet = true
                     }
+                    .ftueTarget(.squadButton, shape: .cutCorner)
                     
                     // 2. Parked Bike Location Button
                     PremiumMapButton(
@@ -363,16 +445,18 @@ struct NavigationTabView: View {
                         }
                     }
                     
-                    // 5. Toggle Route Planner Expansion
+                    // 5. Toggle Route Planner Expansion / Camera Mode
                     PremiumMapButton(
                         icon: "arrow.triangle.swap",
                         isActive: viewModel.isRoutePlannerExpanded
                     ) {
                         KTMHaptics.medium()
+                        FtueManager.shared.onTargetInteracted(key: .mapModeButton)
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                             viewModel.isRoutePlannerExpanded.toggle()
                         }
                     }
+                    .ftueTarget(.mapModeButton, shape: .cutCorner)
                     
                     // 6. Recenter to Current Location
                     PremiumMapButton(icon: "location.fill", isActive: false) {
@@ -852,6 +936,12 @@ struct DualRoutePlannerHeader: View {
                 )
                 .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 6)
                 .padding(.horizontal, 16)
+                .ftueTarget(.searchBar, shape: .cutCorner)
+                .onChange(of: isDestFocused) { focused in
+                    if focused {
+                        FtueManager.shared.onTargetInteracted(key: .searchBar)
+                    }
+                }
             }
         }
     }
@@ -1142,5 +1232,81 @@ struct StatBox: View {
                 .foregroundColor(.white)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// ─── Search History Item Row ─────────────────────────────────────────
+
+struct SearchHistoryItemRow: View {
+    let item: SearchHistoryItem
+    let onSelect: () -> Void
+    let onRemove: () -> Void
+    
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onSelect) {
+                HStack(spacing: 12) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .foregroundColor(KTMColors.orange)
+                        .font(.system(size: 16))
+                    
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                        if !item.subtitle.isEmpty {
+                            Text(item.subtitle)
+                                .font(.system(size: 11, weight: .regular))
+                                .foregroundColor(Color.white.opacity(0.5))
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            
+            Button(action: onRemove) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 16))
+                    .foregroundColor(Color.white.opacity(0.35))
+                    .padding(6)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+}
+
+// ─── Search Result Item Row ──────────────────────────────────────────
+
+struct SearchResultItemRow: View {
+    let result: MKLocalSearchCompletion
+    let isOrigin: Bool
+    let onSelect: () -> Void
+    
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(spacing: 12) {
+                Image(systemName: isOrigin ? "location.north.circle.fill" : "mappin.circle.fill")
+                    .foregroundColor(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
+                    .font(.system(size: 18))
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(result.title)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(.white)
+                    Text(result.subtitle)
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundColor(Color.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .contentShape(Rectangle())
+        }
     }
 }

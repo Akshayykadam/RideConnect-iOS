@@ -52,6 +52,7 @@ class MainTabViewModel: ObservableObject {
 struct MainTabView: View {
     @State private var selectedTab: Tab = .dashboard
     @StateObject private var viewModel = MainTabViewModel()
+    @ObservedObject private var ftueManager = FtueManager.shared
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
     
     enum Tab {
@@ -108,10 +109,12 @@ struct MainTabView: View {
                 
                 HStack(spacing: 4) {
                     TabButton(type: .dashboard, label: "DASH", systemImage: "square.grid.2x2.fill", showBadge: viewModel.isBluetoothConnected, badgeColor: KTMColors.success)
+                        .ftueTarget(.dashboardTab, shape: .roundedRect)
                     
                     TabButton(type: .navigation, label: "NAV", systemImage: "location.fill", showBadge: viewModel.isNavigating, badgeColor: KTMColors.orange)
                     
                     TabButton(type: .rides, label: "RIDES", systemImage: "clock.arrow.circlepath", showBadge: viewModel.isRecording, badgeColor: KTMColors.error)
+                        .ftueTarget(.ridesTab, shape: .roundedRect)
 
                     TabButton(type: .fuel, label: "FUEL", systemImage: "fuelpump.fill", showBadge: false, badgeColor: .clear)
 
@@ -124,6 +127,27 @@ struct MainTabView: View {
                     Color(red: 0.08, green: 0.08, blue: 0.10).opacity(0.96)
                         .edgesIgnoringSafeArea(.bottom)
                 )
+            }
+
+            // Fullscreen Interactive FTUE Guided Tour Overlay
+            FtueOverlayView()
+        }
+        .coordinateSpace(name: "FtueCoordinateSpace")
+        .onPreferenceChange(FtueTargetPreferenceKey.self) { targets in
+            ftueManager.updateTargets(targets)
+        }
+        .onAppear {
+            ftueManager.checkAutoStart()
+        }
+        .onChange(of: ftueManager.currentStepIndex) { _ in
+            if ftueManager.isActive, let step = ftueManager.currentStep {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    if step.targetTab == "navigation" && selectedTab != .navigation {
+                        selectedTab = .navigation
+                    } else if step.targetTab == "dashboard" && selectedTab != .dashboard {
+                        selectedTab = .dashboard
+                    }
+                }
             }
         }
         .edgesIgnoringSafeArea(.bottom)
@@ -156,6 +180,11 @@ struct MainTabView: View {
         
         KTMTactileButton(action: {
             selectedTab = type
+            if type == .rides {
+                ftueManager.onTargetInteracted(key: .ridesTab)
+            } else if type == .dashboard {
+                ftueManager.onTargetInteracted(key: .dashboardTab)
+            }
         }) {
             VStack(spacing: 3) {
                 // Active State Indicator Pill at the top

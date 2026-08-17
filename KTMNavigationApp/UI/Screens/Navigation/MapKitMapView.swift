@@ -18,6 +18,7 @@ struct MapKitMapView: UIViewRepresentable {
     var squadMembers: [SquadMember] = []
     var focusMemberTrigger: Int = 0
     var focusedMemberCoordinate: CLLocationCoordinate2D? = nil
+    var fitAllSquadTrigger: Int = 0
     @Binding var mapCenterCoordinate: CLLocationCoordinate2D
     
     func makeUIView(context: Context) -> MKMapView {
@@ -132,6 +133,37 @@ struct MapKitMapView: UIViewRepresentable {
         } else if routePolylineCoordinates.isEmpty {
             context.coordinator.lastFocusedDestination = nil
         }
+        
+        // Fit all squad members camera animation
+        if fitAllSquadTrigger > 0 && fitAllSquadTrigger != context.coordinator.lastFitAllSquadTrigger {
+            context.coordinator.lastFitAllSquadTrigger = fitAllSquadTrigger
+            var points: [CLLocationCoordinate2D] = []
+            if let userLoc = mapView.userLocation.location?.coordinate {
+                points.append(userLoc)
+            }
+            let validMembers = squadMembers.filter { $0.lat != 0.0 && $0.lng != 0.0 }
+            points.append(contentsOf: validMembers.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) })
+            
+            if points.count == 1 {
+                let region = MKCoordinateRegion(center: points[0], span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02))
+                mapView.setRegion(region, animated: true)
+            } else if points.count > 1 {
+                var minLat = points[0].latitude
+                var maxLat = points[0].latitude
+                var minLng = points[0].longitude
+                var maxLng = points[0].longitude
+                for pt in points {
+                    minLat = min(minLat, pt.latitude)
+                    maxLat = max(maxLat, pt.latitude)
+                    minLng = min(minLng, pt.longitude)
+                    maxLng = max(maxLng, pt.longitude)
+                }
+                let center = CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2)
+                let span = MKCoordinateSpan(latitudeDelta: max(abs(maxLat - minLat) * 1.5, 0.02), longitudeDelta: max(abs(maxLng - minLng) * 1.5, 0.02))
+                let region = MKCoordinateRegion(center: center, span: span)
+                mapView.setRegion(region, animated: true)
+            }
+        }
     }
     
     func makeCoordinator() -> Coordinator {
@@ -144,6 +176,7 @@ struct MapKitMapView: UIViewRepresentable {
         var lastRecenterTrigger: Int = 0
         var lastFocusParkedTrigger: Int = 0
         var lastFocusMemberTrigger: Int = 0
+        var lastFitAllSquadTrigger: Int = 0
         var lastRouteCount: Int = 0
         var lastFirstCoord: CLLocationCoordinate2D?
         var lastLastCoord: CLLocationCoordinate2D?

@@ -1,4 +1,6 @@
 import SwiftUI
+import CoreImage.CIFilterBuiltins
+import AVFoundation
 
 public struct SquadBottomSheet: View {
     @ObservedObject var viewModel: SquadViewModel
@@ -14,6 +16,9 @@ public struct SquadBottomSheet: View {
     @State private var isShowingShareSheet: Bool = false
     @State private var shareText: String = ""
     @State private var isCopiedAlert: Bool = false
+    @State private var isShowingQrModal: Bool = false
+    @State private var isShowingScannerSheet: Bool = false
+    @State private var selectedMemberForAction: SquadMember? = nil
     
     private var isNameValid: Bool {
         !displayNameInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -139,6 +144,58 @@ public struct SquadBottomSheet: View {
             displayNameInput = viewModel.getDisplayName()
             selectedBikeModel = viewModel.getBikeModel()
             selectedColorHex = viewModel.getRiderColor()
+        }
+        .sheet(isPresented: $isShowingQrModal) {
+            if let squad = viewModel.currentSquad {
+                SquadQrCodeSheet(code: squad.code, squadName: squad.name)
+            }
+        }
+        .sheet(isPresented: $isShowingScannerSheet) {
+            SquadQrScannerSheet { scannedCode in
+                isShowingScannerSheet = false
+                joinCodeInput = scannedCode
+                viewModel.joinSquad(
+                    code: scannedCode,
+                    customName: displayNameInput,
+                    customBike: selectedBikeModel
+                )
+            }
+        }
+        .confirmationDialog(
+            "Manage Rider: \(selectedMemberForAction?.name ?? "")",
+            isPresented: Binding(
+                get: { selectedMemberForAction != nil },
+                set: { if !$0 { selectedMemberForAction = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let member = selectedMemberForAction {
+                Button("Make Squad Leader") {
+                    viewModel.transferLeadership(newLeaderId: member.id)
+                    selectedMemberForAction = nil
+                }
+                
+                let isSweeper = viewModel.currentSquad?.sweeperId == member.id
+                Button(isSweeper ? "Remove as Sweeper" : "Assign as Sweeper") {
+                    viewModel.toggleSweeper(memberId: member.id)
+                    selectedMemberForAction = nil
+                }
+                
+                Button("Focus on Map") {
+                    onNavigateToMember?(member)
+                    selectedMemberForAction = nil
+                    onDismiss()
+                }
+                
+                Button("Remove from Squad", role: .destructive) {
+                    viewModel.removeMember(memberId: member.id)
+                    selectedMemberForAction = nil
+                }
+                
+                Button("Cancel", role: .cancel) {
+                    selectedMemberForAction = nil
+                }
+            }
         }
     }
     
@@ -386,18 +443,34 @@ public struct SquadBottomSheet: View {
     private var JoinSquadSection: some View {
         VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Squad Code (e.g. KTM-4829 or ADV-726)")
+                Text("Enter Squad Code")
                     .font(KTMFonts.labelSmall(size: 10))
                     .foregroundColor(KTMColors.textSecondary)
                 
                 HStack {
-                    TextField("Enter Code", text: $joinCodeInput)
+                    TextField("Enter Squad Code", text: $joinCodeInput)
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(KTMColors.orange)
                         .autocapitalization(.allCharacters)
                         .disableAutocorrection(true)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
+                    
+                    Button(action: {
+                        KTMHaptics.light()
+                        isShowingScannerSheet = true
+                    }) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "qrcode.viewfinder")
+                            Text("SCAN")
+                        }
+                        .font(KTMFonts.labelSmall(size: 10))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(KTMColors.surfaceHighlight)
+                        .clipShape(KTMCutCornerShape(cutSize: 4))
+                    }
                     
                     if let clipString = UIPasteboard.general.string, !clipString.isEmpty {
                         Button(action: {
@@ -407,11 +480,11 @@ public struct SquadBottomSheet: View {
                             Text("PASTE")
                                 .font(KTMFonts.labelSmall(size: 10))
                                 .foregroundColor(KTMColors.orange)
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, 8)
                                 .padding(.vertical, 6)
                                 .background(KTMColors.orange.opacity(0.15))
                                 .clipShape(KTMCutCornerShape(cutSize: 4))
-                                .padding(.trailing, 10)
+                                .padding(.trailing, 8)
                         }
                     }
                 }
@@ -486,6 +559,23 @@ public struct SquadBottomSheet: View {
                 Spacer()
                 
                 HStack(spacing: 8) {
+                    // QR Code Button
+                    Button(action: {
+                        KTMHaptics.light()
+                        isShowingQrModal = true
+                    }) {
+                        Image(systemName: "qrcode")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(KTMColors.orange)
+                            .frame(width: 38, height: 38)
+                            .background(KTMColors.surface)
+                            .clipShape(KTMCutCornerShape(cutSize: 6))
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 6)
+                                    .stroke(KTMColors.orange.opacity(0.4), lineWidth: 1)
+                            )
+                    }
+
                     // Copy Button (2-Cut styling)
                     Button(action: {
                         UIPasteboard.general.string = squad.code
@@ -524,7 +614,7 @@ public struct SquadBottomSheet: View {
                     // Share Button (2-Cut styling with Native ShareHelper)
                     Button(action: {
                         KTMHaptics.medium()
-                        let message = "Join my KTM Squad ride on RideConnect!\nSquad Code: \(squad.code)\n\nEnter this code in the app to join our live group radar."
+                        let message = "🏍️ Join my KTM Squad Ride on RideConnect!\nSquad Code: \(squad.code)\nTap to join: ktmnav://squad?code=\(squad.code)"
                         ShareHelper.share(text: message)
                     }) {
                         Image(systemName: "square.and.arrow.up")
@@ -547,6 +637,30 @@ public struct SquadBottomSheet: View {
                 KTMCutCornerShape(cutSize: 12)
                     .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
             )
+            
+            // Straggler Alert Warning Chip
+            if let alertMsg = viewModel.stragglerAlert {
+                HStack {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundColor(Color(red: 1.0, green: 0.7, blue: 0.0))
+                    Text(alertMsg)
+                        .font(KTMFonts.labelSmall(size: 11))
+                        .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.5))
+                    Spacer()
+                    Button("DISMISS") {
+                        viewModel.dismissStragglerAlert()
+                    }
+                    .font(KTMFonts.labelSmall(size: 10))
+                    .foregroundColor(.white)
+                }
+                .padding(10)
+                .background(Color(red: 0.2, green: 0.15, blue: 0.0))
+                .clipShape(KTMCutCornerShape(cutSize: 8))
+                .overlay(
+                    KTMCutCornerShape(cutSize: 8)
+                        .stroke(Color(red: 1.0, green: 0.7, blue: 0.0), lineWidth: 1)
+                )
+            }
             
             // Radar Header
             HStack {
@@ -572,8 +686,12 @@ public struct SquadBottomSheet: View {
                     SquadMemberRowCard(member: member, isMe: member.id == viewModel.myUserId) {
                         if member.id != viewModel.myUserId {
                             KTMHaptics.medium()
-                            onNavigateToMember?(member)
-                            onDismiss()
+                            if isLeader {
+                                selectedMemberForAction = member
+                            } else {
+                                onNavigateToMember?(member)
+                                onDismiss()
+                            }
                         }
                     }
                 }
@@ -838,5 +956,318 @@ public enum ShareHelper {
         }
         
         topVC.present(activityVC, animated: true, completion: nil)
+    }
+}
+
+// MARK: - Squad QR Code Modal View
+
+public struct SquadQrCodeSheet: View {
+    let code: String
+    let squadName: String
+    @Environment(\.dismiss) private var dismiss
+    
+    private var qrImage: UIImage? {
+        let uri = "ktmnav://squad?code=\(code)"
+        let data = Data(uri.utf8)
+        let filter = CIFilter.qrCodeGenerator()
+        filter.setValue(data, forKey: "inputMessage")
+        filter.setValue("Q", forKey: "inputCorrectionLevel")
+        
+        guard let outputImage = filter.outputImage else { return nil }
+        let transform = CGAffineTransform(scaleX: 10, y: 10)
+        let scaledImage = outputImage.transformed(by: transform)
+        
+        let context = CIContext()
+        guard let cgImage = context.createCGImage(scaledImage, from: scaledImage.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+    
+    public var body: some View {
+        ZStack {
+            KTMColors.black.edgesIgnoringSafeArea(.all)
+            
+            VStack(spacing: 20) {
+                Capsule()
+                    .fill(KTMColors.surfaceHighlight)
+                    .frame(width: 36, height: 4)
+                    .padding(.top, 10)
+                
+                Text("SQUAD QR CODE")
+                    .font(KTMFonts.titleLarge(size: 18))
+                    .foregroundColor(KTMColors.orange)
+                    .tracking(1.0)
+                
+                Text(squadName)
+                    .font(KTMFonts.bodyRegular(size: 13))
+                    .foregroundColor(KTMColors.textSecondary)
+                
+                ZStack {
+                    KTMCutCornerShape(cutSize: 12)
+                        .fill(Color.white)
+                        .frame(width: 240, height: 240)
+                    
+                    if let image = qrImage {
+                        Image(uiImage: image)
+                            .interpolation(.none)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 216, height: 216)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .overlay(
+                    KTMCutCornerShape(cutSize: 12)
+                        .stroke(KTMColors.orange, lineWidth: 2)
+                )
+                
+                Text("CODE: \(code)")
+                    .font(KTMFonts.titleLarge(size: 20))
+                    .foregroundColor(.white)
+                    .tracking(2.0)
+                
+                Text("Scan from another rider's KTM app to join")
+                    .font(KTMFonts.labelSmall(size: 11))
+                    .foregroundColor(KTMColors.textTertiary)
+                
+                Spacer()
+                
+                Button("DONE") {
+                    dismiss()
+                }
+                .font(KTMFonts.bodyBold(size: 14))
+                .foregroundColor(.black)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(KTMColors.orange)
+                .clipShape(KTMCutCornerShape(cutSize: 10))
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
+            }
+        }
+    }
+}
+
+// MARK: - Squad QR Scanner Sheet
+
+public struct SquadQrScannerSheet: View {
+    let onCodeScanned: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    
+    @State private var isTorchOn: Bool = false
+    @State private var cameraPermission: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
+    @State private var laserOffset: CGFloat = -110
+    
+    public var body: some View {
+        ZStack {
+            KTMColors.black.edgesIgnoringSafeArea(.all)
+            
+            if cameraPermission == .denied || cameraPermission == .restricted {
+                // Permission Denied View
+                VStack(spacing: 16) {
+                    ZStack {
+                        KTMCutCornerShape(cutSize: 10)
+                            .fill(KTMColors.orange.opacity(0.18))
+                            .frame(width: 60, height: 60)
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 28))
+                            .foregroundColor(KTMColors.orange)
+                    }
+                    
+                    Text("CAMERA ACCESS REQUIRED")
+                        .font(KTMFonts.titleLarge(size: 17))
+                        .foregroundColor(.white)
+                        .tracking(0.8)
+                    
+                    Text("Please enable camera access in iOS Settings to scan Squad QR codes.")
+                        .font(KTMFonts.bodyRegular(size: 13))
+                        .foregroundColor(KTMColors.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 32)
+                    
+                    Button("OPEN SETTINGS") {
+                        if let settingsUrl = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(settingsUrl)
+                        }
+                    }
+                    .font(KTMFonts.bodyBold(size: 13))
+                    .foregroundColor(.black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background(KTMColors.orange)
+                    .clipShape(KTMCutCornerShape(cutSize: 8))
+                    .padding(.horizontal, 40)
+                    .padding(.top, 8)
+                    
+                    Button("CANCEL") {
+                        dismiss()
+                    }
+                    .font(KTMFonts.labelSmall(size: 11))
+                    .foregroundColor(.white.opacity(0.7))
+                }
+            } else {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("SCAN SQUAD QR CODE")
+                            .font(KTMFonts.titleLarge(size: 16))
+                            .foregroundColor(KTMColors.orange)
+                            .tracking(0.8)
+                        
+                        Spacer()
+                        
+                        // Torch Button
+                        Button(action: {
+                            KTMHaptics.light()
+                            isTorchOn.toggle()
+                            toggleTorch(on: isTorchOn)
+                        }) {
+                            Image(systemName: isTorchOn ? "bolt.fill" : "bolt.slash.fill")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(isTorchOn ? .black : .white)
+                                .frame(width: 34, height: 34)
+                                .background(isTorchOn ? KTMColors.orange : KTMColors.darkGray)
+                                .clipShape(Circle())
+                        }
+                        .padding(.trailing, 8)
+                        
+                        Button("CANCEL") {
+                            dismiss()
+                        }
+                        .font(KTMFonts.labelSmall(size: 11))
+                        .foregroundColor(.white)
+                    }
+                    .padding(16)
+                    
+                    ZStack {
+                        QrCameraScannerView { scannedPayload in
+                            let extracted = extractSquadCode(from: scannedPayload)
+                            KTMHaptics.success()
+                            onCodeScanned(extracted)
+                            dismiss()
+                        }
+                        
+                        // Scanning Reticle & Animated Laser
+                        ZStack {
+                            KTMCutCornerShape(cutSize: 16)
+                                .stroke(KTMColors.orange, lineWidth: 2)
+                                .frame(width: 240, height: 240)
+                            
+                            Rectangle()
+                                .fill(LinearGradient(colors: [KTMColors.orange.opacity(0.0), KTMColors.orange, KTMColors.orange.opacity(0.0)], startPoint: .leading, endPoint: .trailing))
+                                .frame(width: 236, height: 3)
+                                .offset(y: laserOffset)
+                        }
+                    }
+                    .edgesIgnoringSafeArea(.bottom)
+                    .onAppear {
+                        withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
+                            laserOffset = 110
+                        }
+                    }
+                }
+            }
+        }
+        .onAppear {
+            if cameraPermission == .notDetermined {
+                AVCaptureDevice.requestAccess(for: .video) { granted in
+                    DispatchQueue.main.async {
+                        self.cameraPermission = granted ? .authorized : .denied
+                    }
+                }
+            }
+        }
+    }
+    
+    private func toggleTorch(on: Bool) {
+        guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else { return }
+        try? device.lockForConfiguration()
+        device.torchMode = on ? .on : .off
+        device.unlockForConfiguration()
+    }
+    
+    private func extractSquadCode(from payload: String) -> String {
+        let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: trimmed), let components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            if let codeParam = components.queryItems?.first(where: { $0.name.lowercased() == "code" })?.value {
+                return SquadCodeGenerator.normalize(codeParam)
+            }
+            if let lastSeg = url.pathComponents.last, !lastSeg.isEmpty, lastSeg != "/" {
+                return SquadCodeGenerator.normalize(lastSeg)
+            }
+        }
+        return SquadCodeGenerator.normalize(trimmed)
+    }
+}
+
+public struct QrCameraScannerView: UIViewControllerRepresentable {
+    let onCodeScanned: (String) -> Void
+    
+    public func makeUIViewController(context: Context) -> QrScannerViewController {
+        let vc = QrScannerViewController()
+        vc.onCodeScanned = onCodeScanned
+        return vc
+    }
+    
+    public func updateUIViewController(_ uiViewController: QrScannerViewController, context: Context) {}
+}
+
+public final class QrScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+    var onCodeScanned: ((String) -> Void)?
+    private var captureSession: AVCaptureSession?
+    private var previewLayer: AVCaptureVideoPreviewLayer?
+    private var hasDetected: Bool = false
+    
+    public override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        setupCamera()
+    }
+    
+    private func setupCamera() {
+        guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }
+        let session = AVCaptureSession()
+        guard let device = AVCaptureDevice.default(for: .video),
+              let input = try? AVCaptureDeviceInput(device: device) else {
+            return
+        }
+        
+        if session.canAddInput(input) {
+            session.addInput(input)
+        }
+        
+        let output = AVCaptureMetadataOutput()
+        if session.canAddOutput(output) {
+            session.addOutput(output)
+            output.setMetadataObjectsDelegate(self, queue: DispatchQueue.main)
+            output.metadataObjectTypes = [.qr]
+        }
+        
+        let preview = AVCaptureVideoPreviewLayer(session: session)
+        preview.videoGravity = .resizeAspectFill
+        preview.frame = view.bounds
+        view.layer.addSublayer(preview)
+        
+        self.previewLayer = preview
+        self.captureSession = session
+        
+        DispatchQueue.global(qos: .userInitiated).async {
+            session.startRunning()
+        }
+    }
+    
+    public override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        previewLayer?.frame = view.bounds
+    }
+    
+    public func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
+        guard !hasDetected,
+              let metadataObj = metadataObjects.first as? AVMetadataMachineReadableCodeObject,
+              let stringVal = metadataObj.stringValue else {
+            return
+        }
+        hasDetected = true
+        captureSession?.stopRunning()
+        onCodeScanned?(stringVal)
     }
 }

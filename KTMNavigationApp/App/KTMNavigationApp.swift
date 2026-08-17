@@ -52,7 +52,15 @@ struct ContentView: View {
             let urlString = url.absoluteString
             if url.scheme == "ktmnav",
                let components = URLComponents(url: url, resolvingAgainstBaseURL: true) {
-                if let tabName = components.queryItems?.first(where: { $0.name == "tab" || $0.name == "name" })?.value ?? (components.host == "tab" ? components.queryItems?.first(where: { $0.name == "name" })?.value : nil) {
+                if url.host == "squad" || components.path.contains("squad") {
+                    let code = components.queryItems?.first(where: { $0.name.lowercased() == "code" })?.value ?? url.lastPathComponent
+                    if !code.isEmpty {
+                        let normalized = SquadCodeGenerator.normalize(code)
+                        Task {
+                            try? await SquadManager.shared.joinSquad(code: normalized)
+                        }
+                    }
+                } else if let tabName = components.queryItems?.first(where: { $0.name == "tab" || $0.name == "name" })?.value ?? (components.host == "tab" ? components.queryItems?.first(where: { $0.name == "name" })?.value : nil) {
                     DispatchQueue.main.async {
                         NotificationCenter.default.post(name: .didSelectAppTab, object: tabName)
                     }

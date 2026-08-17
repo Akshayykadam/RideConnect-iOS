@@ -84,6 +84,10 @@ struct SettingsTabView: View {
                         
                         // ─── About Section ────────────────────────────────────────
                         SettingsSection(title: "ABOUT") {
+                            SettingsItemRow(iconName: "safari.fill", title: "Interactive Guided Tour", subtitle: "Restart interactive spotlight walkthrough") {
+                                FtueManager.shared.resetTour()
+                            }
+                            
                             SettingsItemRow(iconName: "info.circle", title: "iOS Setup Guide", subtitle: "4-step minimal iOS setup walkthrough") {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showSetupGuide = true

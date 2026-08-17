@@ -97,6 +97,10 @@
 		SQB0F001000000000000004 /* SquadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000004 /* SquadManager.swift */; };
 		SQB0F001000000000000005 /* SquadViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000005 /* SquadViewModel.swift */; };
 		SQB0F001000000000000006 /* SquadBottomSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000006 /* SquadBottomSheet.swift */; };
+		FTUB0F01000000000000001 /* FtueModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FTU00F01000000000000001 /* FtueModels.swift */; };
+		FTUB0F01000000000000002 /* FtueManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FTU00F01000000000000002 /* FtueManager.swift */; };
+		FTUB0F01000000000000003 /* FtueTargetModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = FTU00F01000000000000003 /* FtueTargetModifier.swift */; };
+		FTUB0F01000000000000004 /* FtueOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FTU00F01000000000000004 /* FtueOverlayView.swift */; };
 		G000F0010000000000000002 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = G000F0010000000000000001 /* GoogleService-Info.plist */; };
 /* End PBXBuildFile section */
 
@@ -194,6 +198,10 @@
 		SQ00F001000000000000004 /* SquadManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadManager.swift; sourceTree = "<group>"; };
 		SQ00F001000000000000005 /* SquadViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadViewModel.swift; sourceTree = "<group>"; };
 		SQ00F001000000000000006 /* SquadBottomSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadBottomSheet.swift; sourceTree = "<group>"; };
+		FTU00F01000000000000001 /* FtueModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FtueModels.swift; sourceTree = "<group>"; };
+		FTU00F01000000000000002 /* FtueManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FtueManager.swift; sourceTree = "<group>"; };
+		FTU00F01000000000000003 /* FtueTargetModifier.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FtueTargetModifier.swift; sourceTree = "<group>"; };
+		FTU00F01000000000000004 /* FtueOverlayView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FtueOverlayView.swift; sourceTree = "<group>"; };
 		G000F0010000000000000001 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -500,6 +508,7 @@
 				F1F001ED2A2EAE2F000000F9 /* Settings */,
 				FA00F001000000000000007 /* Fuel */,
 				SQ00F001000000000000008 /* Squad */,
+				FTU00F01000000000000009 /* Ftue */,
 			);
 			path = Screens;
 			sourceTree = "<group>";
@@ -609,6 +618,17 @@
 				SQ00F001000000000000006 /* SquadBottomSheet.swift */,
 			);
 			path = Squad;
+			sourceTree = "<group>";
+		};
+		FTU00F01000000000000009 /* Ftue */ = {
+			isa = PBXGroup;
+			children = (
+				FTU00F01000000000000001 /* FtueModels.swift */,
+				FTU00F01000000000000002 /* FtueManager.swift */,
+				FTU00F01000000000000003 /* FtueTargetModifier.swift */,
+				FTU00F01000000000000004 /* FtueOverlayView.swift */,
+			);
+			path = Ftue;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -829,6 +849,10 @@
 				SQB0F001000000000000004 /* SquadManager.swift in Sources */,
 				SQB0F001000000000000005 /* SquadViewModel.swift in Sources */,
 				SQB0F001000000000000006 /* SquadBottomSheet.swift in Sources */,
+				FTUB0F01000000000000001 /* FtueModels.swift in Sources */,
+				FTUB0F01000000000000002 /* FtueManager.swift in Sources */,
+				FTUB0F01000000000000003 /* FtueTargetModifier.swift in Sources */,
+				FTUB0F01000000000000004 /* FtueOverlayView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

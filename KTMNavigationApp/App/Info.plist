@@ -30,6 +30,8 @@
 	<string>This app requires location access in the background to calculate turn-by-turn navigation steps and record GPS tracks of your motorcycle rides.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>This app requires location access to track active navigation routes and log coordinates during rides.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>This app requires camera access to scan Squad ride QR codes and instantly join group rides.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

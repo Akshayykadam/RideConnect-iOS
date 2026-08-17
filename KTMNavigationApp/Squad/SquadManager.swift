@@ -11,6 +11,7 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
     @Published public private(set) var isInSquad: Bool = false
     @Published public private(set) var squadMembers: [SquadMember] = []
     @Published public private(set) var squadAlerts: [SquadAlert] = []
+    @Published public private(set) var stragglerAlert: String? = nil
     
     public private(set) var myUserId: String = ""
     
@@ -399,10 +400,64 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
         }
     }
     
+    public func dismissStragglerAlert() {
+        DispatchQueue.main.async {
+            self.stragglerAlert = nil
+        }
+    }
+    
     public func assignSweeper(memberId: String) {
         guard let squad = currentSquad, squad.isLeader(myUserId) else { return }
         Task {
             try? await firebaseService.setSweeper(code: squad.code, memberId: memberId)
+        }
+    }
+    
+    public func toggleSweeper(memberId: String) {
+        guard let squad = currentSquad, squad.isLeader(myUserId) else { return }
+        let newSweeper = squad.sweeperId == memberId ? "" : memberId
+        Task {
+            try? await firebaseService.setSweeper(code: squad.code, memberId: newSweeper)
+        }
+    }
+    
+    public func transferLeadership(newLeaderId: String) {
+        guard let squad = currentSquad, squad.isLeader(myUserId) else { return }
+        Task {
+            try? await firebaseService.transferLeadership(code: squad.code, oldLeaderId: myUserId, newLeaderId: newLeaderId)
+            let newLeaderName = squad.members.first(where: { $0.id == newLeaderId })?.name ?? "rider"
+            sendAlert(type: .routeChanged, message: "Leadership transferred to \(newLeaderName)")
+        }
+    }
+    
+    public func removeMember(memberId: String) {
+        guard let squad = currentSquad, squad.isLeader(myUserId), memberId != myUserId else { return }
+        Task {
+            try? await firebaseService.removeMember(code: squad.code, userId: memberId)
+        }
+    }
+    
+    public func clearDestination() {
+        guard let squad = currentSquad, squad.isLeader(myUserId) else { return }
+        Task {
+            try? await firebaseService.clearDestination(code: squad.code)
+        }
+    }
+    
+    private func checkStragglers(_ members: [SquadMember]) {
+        guard let squad = currentSquad, squad.isLeader(myUserId) else { return }
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        for member in members where member.id != myUserId {
+            if let dist = distanceToMemberMeters(member) {
+                // If a rider is > 1.5 km behind or stopped while rest are moving
+                if dist > 1500 && (nowMs - member.lastUpdate) < 120_000 {
+                    let formatted = dist >= 1000 ? String(format: "%.1f km", dist / 1000.0) : "\(Int(dist)) m"
+                    DispatchQueue.main.async {
+                        self.stragglerAlert = "⚠️ Rider \(member.name) is \(formatted) behind!"
+                    }
+                    return
+                }
+            }
         }
     }
     
@@ -464,6 +519,9 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
         
         // Process new incoming alerts
         processIncomingAlerts(squad.alerts)
+        
+        // Straggler detection for Leader
+        checkStragglers(squad.members)
     }
     
     private func processIncomingAlerts(_ alerts: [SquadAlert]) {

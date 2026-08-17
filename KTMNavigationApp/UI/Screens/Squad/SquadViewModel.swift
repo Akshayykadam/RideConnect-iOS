@@ -8,6 +8,7 @@ public final class SquadViewModel: ObservableObject {
     @Published public var isInSquad: Bool = false
     @Published public var squadMembers: [SquadMember] = []
     @Published public var squadAlerts: [SquadAlert] = []
+    @Published public var stragglerAlert: String? = nil
     
     @Published public var isBusy: Bool = false
     @Published public var errorMessage: String? = nil
@@ -35,6 +36,10 @@ public final class SquadViewModel: ObservableObject {
         squadManager.$squadAlerts
             .receive(on: RunLoop.main)
             .assign(to: &$squadAlerts)
+            
+        squadManager.$stragglerAlert
+            .receive(on: RunLoop.main)
+            .assign(to: &$stragglerAlert)
             
         // Reactively trigger view updates when user's GPS coordinates update
         DeviceSensorProvider.shared.$location
@@ -152,6 +157,26 @@ public final class SquadViewModel: ObservableObject {
     
     public func assignSweeper(memberId: String) {
         squadManager.assignSweeper(memberId: memberId)
+    }
+    
+    public func toggleSweeper(memberId: String) {
+        squadManager.toggleSweeper(memberId: memberId)
+    }
+    
+    public func transferLeadership(newLeaderId: String) {
+        squadManager.transferLeadership(newLeaderId: newLeaderId)
+    }
+    
+    public func removeMember(memberId: String) {
+        squadManager.removeMember(memberId: memberId)
+    }
+    
+    public func clearDestination() {
+        squadManager.clearDestination()
+    }
+    
+    public func dismissStragglerAlert() {
+        squadManager.dismissStragglerAlert()
     }
     
     public func distanceToMemberMeters(_ member: SquadMember) -> Double? {

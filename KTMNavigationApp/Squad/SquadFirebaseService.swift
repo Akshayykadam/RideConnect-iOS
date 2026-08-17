@@ -366,6 +366,32 @@ public final class SquadFirebaseService: NSObject, @unchecked Sendable {
         }
     }
     
+    public func transferLeadership(code: String, oldLeaderId: String, newLeaderId: String) async throws {
+        let url = try await buildUrl(path: "squads/\(code)")
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let patchData: [String: Any] = [
+            "leaderId": newLeaderId,
+            "members/\(oldLeaderId)/role": SquadRole.rider.rawValue,
+            "members/\(newLeaderId)/role": SquadRole.leader.rawValue
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: patchData)
+        
+        let (respData, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-FIREBASE] transferLeadership failed: \(String(data: respData, encoding: .utf8) ?? "")")
+            throw URLError(.badServerResponse)
+        }
+    }
+    
+    public func clearDestination(code: String) async throws {
+        let url = try await buildUrl(path: "squads/\(code)/destination")
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        _ = try await URLSession.shared.data(for: request)
+    }
+    
     // MARK: - JSON Parsing
     
     public func parseSquadJson(data: Data, code: String) -> SquadInfo? {
