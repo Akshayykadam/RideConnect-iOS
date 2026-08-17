@@ -29,6 +29,37 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         return true
     }
     
+    private var backgroundTaskIdentifier: UIBackgroundTaskIdentifier = .invalid
+    
+    func applicationDidEnterBackground(_ application: UIApplication) {
+        logger.info("Application entered background — ensuring active services are sustained")
+        DeviceSensorProvider.shared.refreshTrackingState()
+        
+        backgroundTaskIdentifier = application.beginBackgroundTask(withName: "KTMAppBackgroundSync") { [weak self] in
+            guard let self = self else { return }
+            if self.backgroundTaskIdentifier != .invalid {
+                application.endBackgroundTask(self.backgroundTaskIdentifier)
+                self.backgroundTaskIdentifier = .invalid
+            }
+        }
+        
+        DispatchQueue.global().asyncAfter(deadline: .now() + 25) { [weak self] in
+            guard let self = self else { return }
+            if self.backgroundTaskIdentifier != .invalid {
+                application.endBackgroundTask(self.backgroundTaskIdentifier)
+                self.backgroundTaskIdentifier = .invalid
+            }
+        }
+    }
+    
+    func applicationWillEnterForeground(_ application: UIApplication) {
+        if backgroundTaskIdentifier != .invalid {
+            application.endBackgroundTask(backgroundTaskIdentifier)
+            backgroundTaskIdentifier = .invalid
+        }
+        DeviceSensorProvider.shared.refreshTrackingState()
+    }
+    
     // Intercept notifications while app is in foreground
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,

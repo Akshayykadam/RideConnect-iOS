@@ -498,8 +498,23 @@ final class SquadRiderAnnotationView: MKAnnotationView {
         case .sweeper: rolePrefix = "SWEEPER: "
         default: rolePrefix = ""
         }
-        let speedStr = member.speed > 2 ? " · \(Int(member.speed)) km/h" : ""
-        let fullText = "\(rolePrefix)\(member.name)\(speedStr)"
+        
+        let extraStr: String
+        if let dist = SquadManager.shared.distanceToMemberMeters(member) {
+            if dist < 10 {
+                extraStr = " · Nearby"
+            } else if dist < 1000 {
+                extraStr = " · \(Int(dist))m"
+            } else {
+                extraStr = String(format: " · %.1fkm", dist / 1000.0)
+            }
+        } else if member.speed > 2 {
+            extraStr = " · \(Int(member.speed)) km/h"
+        } else {
+            extraStr = ""
+        }
+        
+        let fullText = "\(rolePrefix)\(member.name)\(extraStr)"
         pillLabel.text = fullText
         
         // Resize pill to fit text

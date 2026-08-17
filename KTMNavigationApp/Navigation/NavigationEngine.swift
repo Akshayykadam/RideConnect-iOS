@@ -116,7 +116,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         
         // Automatically start recording ride telemetry if not already recording
         Task { @MainActor in
-            DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(true)
+            DeviceSensorProvider.shared.refreshTrackingState()
             if !RideRecorder.shared.isRecording {
                 let activeMac = self.bleConnectionManager.connectionState.isConnected ? self.bleConnectionManager.bikeModel : nil
                 _ = RideRecorder.shared.startRecording(deviceMac: activeMac)
@@ -191,10 +191,8 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 
                 NavigationNotificationManager.shared.dismiss()
                 
-                // Release high accuracy background location to clear Dynamic Island indicator if not recording ride
-                if !RideRecorder.shared.isRecording {
-                    DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(false)
-                }
+                // Refresh background location tracking state based on active sessions
+                DeviceSensorProvider.shared.refreshTrackingState()
                 
                 // Send clear/hidden state to all TFT characteristics to turn off TFT nav card
                 if self.bleConnectionManager.connectionState.canWrite {
@@ -257,7 +255,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 self.logger.info("[NAV-ENGINE] Auto-starting navigation from update")
                 DispatchQueue.main.async {
                     self.navState = .navigating
-                    DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(true)
+                    DeviceSensorProvider.shared.refreshTrackingState()
                     if !RideRecorder.shared.isRecording {
                         let activeMac = self.bleConnectionManager.connectionState.isConnected ? self.bleConnectionManager.bikeModel : nil
                         _ = RideRecorder.shared.startRecording(deviceMac: activeMac)
@@ -347,7 +345,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 if RideRecorder.shared.isRecording {
                     _ = RideRecorder.shared.stopRecording()
                 }
-                DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(false)
+                DeviceSensorProvider.shared.refreshTrackingState()
             }
             
             // Automatically clear TFT screen after 6 seconds of arrival

@@ -74,7 +74,7 @@ final class RideRecorder: ObservableObject {
         }
         
         logger.info("Started recording ride: \(ride.id.uuidString)")
-        DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(true)
+        DeviceSensorProvider.shared.refreshTrackingState()
         return ride.id
     }
     
@@ -169,9 +169,7 @@ final class RideRecorder: ObservableObject {
             isRecording = false
             currentRideId = nil
             currentStats = nil
-            if NavigationEngine.shared.navState == .idle {
-                DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(false)
-            }
+            DeviceSensorProvider.shared.refreshTrackingState()
             return nil
         } else {
             // Auto-resolve ride name based on location asynchronously
@@ -204,9 +202,7 @@ final class RideRecorder: ObservableObject {
             isRecording = false
             currentRideId = nil
             currentStats = nil
-            if NavigationEngine.shared.navState == .idle {
-                DeviceSensorProvider.shared.enableHighAccuracyBackgroundTracking(false)
-            }
+            DeviceSensorProvider.shared.refreshTrackingState()
             logger.info("Stopped and saved ride: \(ride.id.uuidString)")
             return ride
         }

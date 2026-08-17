@@ -35,6 +35,14 @@ public final class SquadViewModel: ObservableObject {
         squadManager.$squadAlerts
             .receive(on: RunLoop.main)
             .assign(to: &$squadAlerts)
+            
+        // Reactively trigger view updates when user's GPS coordinates update
+        DeviceSensorProvider.shared.$location
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.objectWillChange.send()
+            }
+            .store(in: &cancellables)
     }
     
     public func getDisplayName() -> String {
@@ -146,7 +154,7 @@ public final class SquadViewModel: ObservableObject {
         squadManager.assignSweeper(memberId: memberId)
     }
     
-    public func distanceToMemberMeters(_ member: SquadMember) -> Double {
+    public func distanceToMemberMeters(_ member: SquadMember) -> Double? {
         squadManager.distanceToMemberMeters(member)
     }
 }

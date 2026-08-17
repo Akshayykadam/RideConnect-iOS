@@ -98,7 +98,8 @@ public struct SquadMember: Codable, Identifiable, Equatable, Sendable {
         if status == RiderStatus.sos.rawValue {
             return .sos
         }
-        if lastUpdate > 0 && (nowMs - lastUpdate) > 45_000 {
+        // Increased from 45s to 60s to avoid false offline state during background GPS throttle
+        if lastUpdate > 0 && (nowMs - lastUpdate) > 60_000 {
             return .offline
         }
         if speed < 3.0 {

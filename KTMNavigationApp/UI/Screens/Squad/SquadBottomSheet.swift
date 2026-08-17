@@ -723,11 +723,25 @@ public struct SquadBottomSheet: View {
                 Spacer()
                 
                 VStack(alignment: .trailing, spacing: 3) {
-                    if !isMe && distanceM > 0 {
-                        let formattedDist = distanceM >= 1000 ? String(format: "%.1f km", distanceM / 1000.0) : "\(Int(distanceM)) m"
-                        Text(formattedDist)
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(KTMColors.orange)
+                    if !isMe {
+                        if let dist = distanceM {
+                            let formattedDist: String = {
+                                if dist < 10 {
+                                    return "< 10 m"
+                                } else if dist < 1000 {
+                                    return "\(Int(dist)) m"
+                                } else {
+                                    return String(format: "%.1f km", dist / 1000.0)
+                                }
+                            }()
+                            Text(formattedDist)
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(KTMColors.orange)
+                        } else {
+                            Text("Locating...")
+                                .font(KTMFonts.labelSmall(size: 9))
+                                .foregroundColor(KTMColors.textTertiary)
+                        }
                     }
                     
                     let (statusLabel, statusColor) = resolveStatusUI(status)

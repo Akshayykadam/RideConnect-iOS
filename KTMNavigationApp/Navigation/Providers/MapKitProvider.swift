@@ -149,8 +149,10 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         }
         
         if let route = route {
-            if locationManager.authorizationStatus == .authorizedAlways {
+            let auth = locationManager.authorizationStatus
+            if auth == .authorizedAlways || auth == .authorizedWhenInUse {
                 locationManager.allowsBackgroundLocationUpdates = true
+                locationManager.showsBackgroundLocationIndicator = true
             }
             locationManager.startUpdatingLocation()
             

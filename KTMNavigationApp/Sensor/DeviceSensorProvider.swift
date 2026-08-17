@@ -43,57 +43,86 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
         locationManager.requestAlwaysAuthorization()
     }
     
+    /// Checks if any active subsystem requires continuous background GPS tracking.
+    @MainActor
+    var isSessionActive: Bool {
+        SquadManager.shared.isInSquad ||
+        RideRecorder.shared.isRecording ||
+        NavigationEngine.shared.navState == .navigating
+    }
+    
+    /// Refreshes the GPS accuracy, background permissions, and update frequencies based on active app sessions.
+    @MainActor
+    func refreshTrackingState() {
+        let active = self.isSessionActive
+        self.isHighAccuracyActive = active
+        
+        if active {
+            self.locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+            self.locationManager.distanceFilter = 1 // 1 meter resolution
+            self.locationManager.headingFilter = 2 // 2 degrees resolution
+            self.locationManager.pausesLocationUpdatesAutomatically = false
+            
+            let auth = self.locationManager.authorizationStatus
+            if auth == .authorizedAlways || auth == .authorizedWhenInUse {
+                self.locationManager.allowsBackgroundLocationUpdates = true
+                self.locationManager.showsBackgroundLocationIndicator = true
+            }
+            self.locationManager.startUpdatingLocation()
+            self.locationManager.startUpdatingHeading()
+            self.logger.info("[SENSORS] Active session detected (Squad/Ride/Nav) — Continuous background tracking ENABLED")
+        } else {
+            self.locationManager.allowsBackgroundLocationUpdates = false
+            self.locationManager.showsBackgroundLocationIndicator = false
+            self.locationManager.pausesLocationUpdatesAutomatically = true
+            self.locationManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+            self.locationManager.distanceFilter = 5
+            
+            if UIApplication.shared.applicationState == .background {
+                self.locationManager.stopUpdatingLocation()
+                self.locationManager.stopUpdatingHeading()
+                self.logger.info("[SENSORS] App in background & idle — stopped location updates (releasing Dynamic Island icon)")
+            }
+            self.logger.info("[SENSORS] Idle state — High-accuracy background GPS tracking DISABLED")
+        }
+    }
+    
     /// Enables or disables high-accuracy continuous background location updates.
-    /// When true (active ride recording or navigation), enables background updates and sub-meter precision.
-    /// When false (navigation/ride ended), disables background updates so the Dynamic Island indicator clears.
     func enableHighAccuracyBackgroundTracking(_ enable: Bool) {
-        DispatchQueue.main.async {
-            self.isHighAccuracyActive = enable
-            if enable {
-                self.locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
-                self.locationManager.distanceFilter = 1 // 1 meter
-                self.locationManager.headingFilter = 2 // 2 degrees
-                self.locationManager.pausesLocationUpdatesAutomatically = false
-                
+        Task { @MainActor in
+            self.refreshTrackingState()
+        }
+    }
+    
+    @objc private func handleDidEnterBackground() {
+        Task { @MainActor in
+            if self.isSessionActive {
                 let auth = self.locationManager.authorizationStatus
                 if auth == .authorizedAlways || auth == .authorizedWhenInUse {
                     self.locationManager.allowsBackgroundLocationUpdates = true
                     self.locationManager.showsBackgroundLocationIndicator = true
                 }
+                self.locationManager.pausesLocationUpdatesAutomatically = false
                 self.locationManager.startUpdatingLocation()
                 self.locationManager.startUpdatingHeading()
-                self.logger.info("[SENSORS] High-accuracy background GPS tracking ENABLED")
+                self.logger.info("[SENSORS] App entered background with active session — continuous background tracking PRESERVED")
             } else {
                 self.locationManager.allowsBackgroundLocationUpdates = false
                 self.locationManager.showsBackgroundLocationIndicator = false
-                self.locationManager.pausesLocationUpdatesAutomatically = true
-                self.locationManager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-                self.locationManager.distanceFilter = 5
-                
-                if UIApplication.shared.applicationState == .background {
-                    self.locationManager.stopUpdatingLocation()
-                    self.locationManager.stopUpdatingHeading()
-                    self.logger.info("[SENSORS] App in background & idle — stopped location updates (releasing Dynamic Island icon)")
-                }
-                self.logger.info("[SENSORS] High-accuracy background GPS tracking DISABLED")
+                self.locationManager.stopUpdatingLocation()
+                self.locationManager.stopUpdatingHeading()
+                self.logger.info("[SENSORS] App entered background while idle — paused location updates to release Dynamic Island icon")
             }
-        }
-    }
-    
-    @objc private func handleDidEnterBackground() {
-        if !isHighAccuracyActive {
-            locationManager.allowsBackgroundLocationUpdates = false
-            locationManager.showsBackgroundLocationIndicator = false
-            locationManager.stopUpdatingLocation()
-            locationManager.stopUpdatingHeading()
-            logger.info("[SENSORS] App entered background while idle — paused location updates to release Dynamic Island icon")
         }
     }
     
     @objc private func handleWillEnterForeground() {
         locationManager.startUpdatingLocation()
         locationManager.startUpdatingHeading()
-        logger.info("[SENSORS] App entered foreground — resuming location updates for UI")
+        Task { @MainActor in
+            self.refreshTrackingState()
+        }
+        logger.info("[SENSORS] App entered foreground — refreshed location updates")
     }
 }
 
@@ -143,6 +172,9 @@ extension DeviceSensorProvider: CLLocationManagerDelegate {
     
     func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
         logger.info("Location authorization changed: \(status.rawValue)")
+        Task { @MainActor in
+            self.refreshTrackingState()
+        }
     }
     
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

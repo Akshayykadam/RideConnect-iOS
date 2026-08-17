@@ -114,8 +114,11 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
         let code = SquadCodeGenerator.generateCode()
         let name = squadName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "KTM Squad Ride" : squadName.trimmingCharacters(in: .whitespacesAndNewlines)
         
-        let myLat = lastBroadcastLat != 0.0 ? lastBroadcastLat : 18.5204
-        let myLng = lastBroadcastLng != 0.0 ? lastBroadcastLng : 73.8567
+        let currentCoord = DeviceSensorProvider.shared.location?.coordinate
+        let myLat = currentCoord?.latitude ?? (lastBroadcastLat != 0.0 ? lastBroadcastLat : 18.5204)
+        let myLng = currentCoord?.longitude ?? (lastBroadcastLng != 0.0 ? lastBroadcastLng : 73.8567)
+        self.lastBroadcastLat = myLat
+        self.lastBroadcastLng = myLng
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         
         let initialMember = SquadMember(
@@ -180,6 +183,7 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             self.isInSquad = true
             self.squadMembers = [initialMember]
             self.squadAlerts = []
+            DeviceSensorProvider.shared.refreshTrackingState()
         }
         
         firebaseService.startListening(to: code)
@@ -211,6 +215,11 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
         if let name = customName, !name.isEmpty { setDisplayName(name) }
         if let bike = customBike, !bike.isEmpty { setBikeModel(bike) }
         
+        let currentCoord = DeviceSensorProvider.shared.location?.coordinate
+        let myLat = currentCoord?.latitude ?? (lastBroadcastLat != 0.0 ? lastBroadcastLat : 18.5204)
+        let myLng = currentCoord?.longitude ?? (lastBroadcastLng != 0.0 ? lastBroadcastLng : 73.8567)
+        self.lastBroadcastLat = myLat
+        self.lastBroadcastLng = myLng
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         let member = SquadMember(
             id: myUserId,
@@ -218,8 +227,8 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             bikeModel: getBikeModel(),
             color: getRiderColor(),
             role: SquadRole.rider.rawValue,
-            lat: lastBroadcastLat != 0.0 ? lastBroadcastLat : 18.5204,
-            lng: lastBroadcastLng != 0.0 ? lastBroadcastLng : 73.8567,
+            lat: myLat,
+            lng: myLng,
             status: RiderStatus.riding.rawValue,
             batteryLevel: getBatteryLevel(),
             lastUpdate: nowMs,
@@ -242,6 +251,7 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
         await MainActor.run {
             self.currentSquad = squad
             self.isInSquad = true
+            DeviceSensorProvider.shared.refreshTrackingState()
         }
         
         firebaseService.startListening(to: normalizedCode)
@@ -275,6 +285,7 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             self.isInSquad = false
             self.squadMembers = []
             self.squadAlerts = []
+            DeviceSensorProvider.shared.refreshTrackingState()
         }
         
         announceVoice("Left squad ride")
@@ -298,6 +309,7 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             self.isInSquad = false
             self.squadMembers = []
             self.squadAlerts = []
+            DeviceSensorProvider.shared.refreshTrackingState()
         }
         
         announceVoice("Squad ride finished")
@@ -313,16 +325,17 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
         heading: Float,
         altitude: Double = 0.0
     ) {
+        lastBroadcastLat = latitude
+        lastBroadcastLng = longitude
+        
         guard isInSquad, let squad = currentSquad, squad.status != .ended else { return }
         
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        let throttleMs: Int64 = speedKmh > 40 ? 3000 : (speedKmh > 10 ? 5000 : 15000)
+        let throttleMs: Int64 = speedKmh > 40 ? 3000 : (speedKmh > 10 ? 5000 : 10000)
         
         guard (nowMs - lastBroadcastTime) >= throttleMs else { return }
         
         lastBroadcastTime = nowMs
-        lastBroadcastLat = latitude
-        lastBroadcastLng = longitude
         
         let riderStatus: RiderStatus = speedKmh < 2.0 ? .stopped : .riding
         
@@ -402,6 +415,7 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
                 self.isInSquad = false
                 self.squadMembers = []
                 self.squadAlerts = []
+                DeviceSensorProvider.shared.refreshTrackingState()
             }
             return
         }
@@ -413,6 +427,7 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
                 self.isInSquad = false
                 self.squadMembers = []
                 self.squadAlerts = []
+                DeviceSensorProvider.shared.refreshTrackingState()
             }
             announceVoice("Squad ride ended")
             return
@@ -490,11 +505,27 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
     
     // MARK: - Distance Calculation
     
-    public func distanceToMemberMeters(_ member: SquadMember) -> Double {
-        guard lastBroadcastLat != 0.0 && lastBroadcastLng != 0.0 else { return 0.0 }
+    public func distanceToMemberMeters(_ member: SquadMember) -> Double? {
+        var myLat = 0.0
+        var myLng = 0.0
+        
+        if let sensorCoord = DeviceSensorProvider.shared.location?.coordinate, sensorCoord.latitude != 0.0 && sensorCoord.longitude != 0.0 {
+            myLat = sensorCoord.latitude
+            myLng = sensorCoord.longitude
+        } else if lastBroadcastLat != 0.0 && lastBroadcastLng != 0.0 {
+            myLat = lastBroadcastLat
+            myLng = lastBroadcastLng
+        } else if let myMember = currentSquad?.members.first(where: { $0.id == myUserId }), myMember.lat != 0.0 && myMember.lng != 0.0 {
+            myLat = myMember.lat
+            myLng = myMember.lng
+        }
+        
+        guard myLat != 0.0 && myLng != 0.0 else { return nil }
+        guard member.lat != 0.0 && member.lng != 0.0 else { return nil }
+        
         return Self.haversineDistanceMeters(
-            lat1: lastBroadcastLat,
-            lon1: lastBroadcastLng,
+            lat1: myLat,
+            lon1: myLng,
             lat2: member.lat,
             lon2: member.lng
         )
