@@ -2,77 +2,38 @@ import Foundation
 import Combine
 import os.log
 
-/// High-performance native Swift Firebase Realtime Database client with Firebase Auth (Anonymous) & SSE streaming.
-public final class SquadFirebaseService: NSObject, @unchecked Sendable {
-    public static let shared = SquadFirebaseService()
-    
-    private let baseURL: String
+// MARK: - Thread-Safe Firebase Auth Session Actor
+
+actor FirebaseAuthSession {
     private let apiKey: String
-    private let logger = Logger(subsystem: "com.ktmnav.ios", category: "SquadFirebaseService")
-    
-    private var eventStreamTask: URLSessionDataTask?
-    private var streamSession: URLSession?
-    private var streamBuffer = ""
-    private var activeSquadCode: String?
-    
-    public var onSquadDataUpdated: ((SquadInfo?) -> Void)?
-    public var onStreamError: ((Error) -> Void)?
-    public var onUserIdAuthenticated: ((String) -> Void)?
-    
-    private var isStreaming = false
-    private var reconnectAttempts = 0
-    private let maxReconnectAttempts = 5
-    
-    // Auth State
     private var cachedIdToken: String?
     private var cachedRefreshToken: String?
     private var tokenExpiry: Date?
     private var authenticatedUid: String?
-    private let authLock = NSLock()
+    private let logger = Logger(subsystem: "com.ktmnav.ios", category: "FirebaseAuthSession")
     
-    private override init() {
-        if let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
-           let dict = NSDictionary(contentsOfFile: path) as? [String: Any] {
-            
-            let dbUrl = dict["DATABASE_URL"] as? String ?? ""
-            if !dbUrl.isEmpty {
-                self.baseURL = dbUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            } else {
-                self.baseURL = "https://rideconnect-for-ktm-default-rtdb.asia-southeast1.firebasedatabase.app"
-            }
-            
-            self.apiKey = dict["API_KEY"] as? String ?? "AIzaSyBJmI0am72tQMUGmTGKesomLv9VutLB-Ws"
-        } else {
-            self.baseURL = "https://rideconnect-for-ktm-default-rtdb.asia-southeast1.firebasedatabase.app"
-            self.apiKey = "AIzaSyBJmI0am72tQMUGmTGKesomLv9VutLB-Ws"
-        }
-        
-        // Restore cached refresh token if available
+    init(apiKey: String) {
+        self.apiKey = apiKey
         let defaults = UserDefaults.standard
         self.cachedRefreshToken = defaults.string(forKey: "firebase_auth_refresh_token")
         self.authenticatedUid = defaults.string(forKey: "firebase_auth_uid")
-        
-        super.init()
     }
     
-    // MARK: - Firebase Authentication (Anonymous)
+    func getCachedUid() -> String? {
+        authenticatedUid
+    }
     
-    /// Ensures a valid Firebase Auth ID Token is available for authenticated Realtime Database queries.
-    public func ensureAuthToken() async throws -> String {
-        authLock.lock()
-        if let token = cachedIdToken, let expiry = tokenExpiry, expiry > Date().addingTimeInterval(120) {
-            authLock.unlock()
-            return token
+    func ensureAuthToken() async throws -> (token: String, uid: String) {
+        if let token = cachedIdToken, let uid = authenticatedUid, let expiry = tokenExpiry, expiry > Date().addingTimeInterval(120) {
+            return (token, uid)
         }
-        authLock.unlock()
         
         // 1. Try Refresh Token Exchange if available
         if let refreshToken = cachedRefreshToken, !refreshToken.isEmpty {
             do {
-                let token = try await refreshIdToken(refreshToken: refreshToken)
-                return token
+                return try await refreshIdToken(refreshToken: refreshToken)
             } catch {
-                logger.warning("[SQUAD-AUTH] Refresh token failed, falling back to new anonymous sign-in: \(error.localizedDescription)")
+                logger.warning("[SQUAD-AUTH] Refresh token failed, falling back to anonymous sign-in: \(error.localizedDescription)")
             }
         }
         
@@ -80,7 +41,7 @@ public final class SquadFirebaseService: NSObject, @unchecked Sendable {
         return try await signInAnonymously()
     }
     
-    private func signInAnonymously() async throws -> String {
+    private func signInAnonymously() async throws -> (token: String, uid: String) {
         guard let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=\(apiKey)") else {
             throw URLError(.badURL)
         }
@@ -106,27 +67,20 @@ public final class SquadFirebaseService: NSObject, @unchecked Sendable {
         
         let expiresIn = Double(json["expiresIn"] as? String ?? "3600") ?? 3600
         
-        authLock.lock()
         self.cachedIdToken = idToken
         self.cachedRefreshToken = refreshToken
         self.authenticatedUid = localId
         self.tokenExpiry = Date().addingTimeInterval(expiresIn)
-        authLock.unlock()
         
-        // Persist tokens
         let defaults = UserDefaults.standard
         defaults.set(refreshToken, forKey: "firebase_auth_refresh_token")
         defaults.set(localId, forKey: "firebase_auth_uid")
         
-        DispatchQueue.main.async { [weak self] in
-            self?.onUserIdAuthenticated?(localId)
-        }
-        
         logger.info("[SQUAD-AUTH] Successfully signed in anonymously as UID: \(localId)")
-        return idToken
+        return (idToken, localId)
     }
     
-    private func refreshIdToken(refreshToken: String) async throws -> String {
+    private func refreshIdToken(refreshToken: String) async throws -> (token: String, uid: String) {
         guard let url = URL(string: "https://securetoken.googleapis.com/v1/token?key=\(apiKey)") else {
             throw URLError(.badURL)
         }
@@ -149,27 +103,73 @@ public final class SquadFirebaseService: NSObject, @unchecked Sendable {
         }
         
         let expiresIn = Double(json["expires_in"] as? String ?? json["expiresIn"] as? String ?? "3600") ?? 3600
-        let userId = json["user_id"] as? String ?? json["userId"] as? String
+        let userId = json["user_id"] as? String ?? json["userId"] as? String ?? self.authenticatedUid ?? ""
         
-        authLock.lock()
         self.cachedIdToken = idToken
         self.cachedRefreshToken = newRefreshToken
-        if let uid = userId {
-            self.authenticatedUid = uid
-        }
+        self.authenticatedUid = userId
         self.tokenExpiry = Date().addingTimeInterval(expiresIn)
-        authLock.unlock()
         
         UserDefaults.standard.set(newRefreshToken, forKey: "firebase_auth_refresh_token")
-        if let uid = userId {
-            UserDefaults.standard.set(uid, forKey: "firebase_auth_uid")
-        }
+        UserDefaults.standard.set(userId, forKey: "firebase_auth_uid")
         
         logger.info("[SQUAD-AUTH] Successfully refreshed Firebase ID Token")
-        return idToken
+        return (idToken, userId)
+    }
+}
+
+// MARK: - Squad Firebase Realtime Service
+
+public final class SquadFirebaseService: NSObject, @unchecked Sendable {
+    public static let shared = SquadFirebaseService()
+    
+    private let baseURL: String
+    private let authSession: FirebaseAuthSession
+    private let logger = Logger(subsystem: "com.ktmnav.ios", category: "SquadFirebaseService")
+    
+    private var eventStreamTask: URLSessionDataTask?
+    private var streamSession: URLSession?
+    private var streamBuffer = ""
+    private var activeSquadCode: String?
+    
+    public var onSquadDataUpdated: ((SquadInfo?) -> Void)?
+    public var onStreamError: ((Error) -> Void)?
+    public var onUserIdAuthenticated: ((String) -> Void)?
+    
+    private var isStreaming = false
+    private var reconnectAttempts = 0
+    private let maxReconnectAttempts = 5
+    
+    private override init() {
+        let dbUrl: String
+        let apiKey: String
+        
+        if let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
+           let dict = NSDictionary(contentsOfFile: path) as? [String: Any] {
+            
+            let plistDbUrl = dict["DATABASE_URL"] as? String ?? ""
+            dbUrl = !plistDbUrl.isEmpty ? plistDbUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) : "https://rideconnect-for-ktm-default-rtdb.asia-southeast1.firebasedatabase.app"
+            apiKey = dict["API_KEY"] as? String ?? "AIzaSyBJmI0am72tQMUGmTGKesomLv9VutLB-Ws"
+        } else {
+            dbUrl = "https://rideconnect-for-ktm-default-rtdb.asia-southeast1.firebasedatabase.app"
+            apiKey = "AIzaSyBJmI0am72tQMUGmTGKesomLv9VutLB-Ws"
+        }
+        
+        self.baseURL = dbUrl
+        self.authSession = FirebaseAuthSession(apiKey: apiKey)
+        super.init()
     }
     
-    /// Helper to build authenticated Realtime Database URL
+    // MARK: - Auth Helpers
+    
+    public func ensureAuthToken() async throws -> String {
+        let (token, uid) = try await authSession.ensureAuthToken()
+        DispatchQueue.main.async { [weak self] in
+            self?.onUserIdAuthenticated?(uid)
+        }
+        return token
+    }
+    
     private func buildUrl(path: String) async throws -> URL {
         let token = try await ensureAuthToken()
         let urlString = "\(baseURL)/\(path).json?auth=\(token)"

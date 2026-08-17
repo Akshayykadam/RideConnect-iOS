@@ -75,7 +75,7 @@ public final class SquadViewModel: ObservableObject {
                 onSuccess(code)
             } catch {
                 self.isBusy = false
-                self.errorMessage = error.localizedDescription
+                self.errorMessage = self.formatErrorMessage(error)
             }
         }
     }
@@ -90,9 +90,23 @@ public final class SquadViewModel: ObservableObject {
                 onSuccess()
             } catch {
                 self.isBusy = false
-                self.errorMessage = error.localizedDescription
+                self.errorMessage = self.formatErrorMessage(error)
             }
         }
+    }
+    
+    private func formatErrorMessage(_ error: Error) -> String {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain {
+            if nsError.code == -1009 {
+                return "No internet connection. Please check your network."
+            } else if nsError.code == -1001 {
+                return "Request timed out. Please try again."
+            } else if nsError.code == -1011 {
+                return "Firebase authentication error. Please verify database permissions."
+            }
+        }
+        return error.localizedDescription
     }
     
     public func leaveSquad(onSuccess: @escaping () -> Void = {}) {
