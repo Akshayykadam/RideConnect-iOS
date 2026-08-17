@@ -10,15 +10,36 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var currentUpdate: NavigationUpdate?
     @Published var isBluetoothConnected = false
     
-    // Address Search & Destination Selection
+    // Address Search & Dual Origin-Destination Route Planner (Uber-style)
+    enum SearchTarget {
+        case origin
+        case destination
+    }
+    
     @Published var searchQuery = ""
+    @Published var originSearchText = ""
+    @Published var destSearchText = ""
     @Published var searchResults: [MKLocalSearchCompletion] = []
     @Published var searchHistory: [SearchHistoryItem] = []
+    
+    // Origin (Start Point)
+    @Published var selectedOrigin: CLLocationCoordinate2D? = nil // nil = Current GPS Location
+    @Published var selectedOriginTitle: String = "Current Location"
+    
+    // Destination
     @Published var selectedDestination: CLLocationCoordinate2D?
     @Published var selectedDestinationTitle: String?
-    @Published var remainingRouteCoordinates: [CLLocationCoordinate2D] = []
-    @Published var showArrivalDialog = false
+    
+    @Published var activeSearchTarget: SearchTarget = .destination
     @Published var isPickingDestinationOnMap = false
+    @Published var isPickingOriginOnMap = false
+    @Published var isRoutePlannerExpanded = true
+    
+    // Route & Metrics
+    @Published var remainingRouteCoordinates: [CLLocationCoordinate2D] = []
+    @Published var routePreviewDistanceMeters: Int = 0
+    @Published var routePreviewDurationSeconds: Int = 0
+    @Published var showArrivalDialog = false
     
     private let searchHistoryKey = "saved_search_history_items_v1"
     private let navigationEngine = NavigationEngine.shared
@@ -64,6 +85,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         if let dest = navigationEngine.activeDestinationCoordinate {
             self.selectedDestination = dest
             self.selectedDestinationTitle = navigationEngine.activeDestinationTitle
+            self.destSearchText = navigationEngine.activeDestinationTitle ?? ""
         }
         
         bleConnectionManager.$connectionState
@@ -99,6 +121,20 @@ final class NavigationViewModel: NSObject, ObservableObject {
         }
     }
     
+    func updateOriginSearchQuery(_ query: String) {
+        originSearchText = query
+        searchQuery = query
+        activeSearchTarget = .origin
+        searchCompleter.queryFragment = query
+    }
+    
+    func updateDestSearchQuery(_ query: String) {
+        destSearchText = query
+        searchQuery = query
+        activeSearchTarget = .destination
+        searchCompleter.queryFragment = query
+    }
+    
     func handleSearchSubmit() {
         guard !searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         Task {
@@ -112,42 +148,60 @@ final class NavigationViewModel: NSObject, ObservableObject {
         case .location(let lat, let lon, let title):
             await MainActor.run {
                 self.searchQuery = ""
+                self.originSearchText = ""
+                self.destSearchText = ""
                 self.searchResults = []
             }
             let coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
-            await self.selectAndStartNavigation(coordinate: coordinate, title: title)
-            
-        case .searchQuery(let cleanQuery, let biasLocation):
-            await MainActor.run {
-                self.searchQuery = cleanQuery
-                self.searchResults = []
+            if activeSearchTarget == .origin {
+                self.selectOriginCoordinate(coordinate, title: title)
+            } else {
+                await self.selectAndStartNavigation(coordinate: coordinate, title: title)
             }
             
+        case .searchQuery(let queryText, let biasLocation):
             let bias = biasLocation ?? DeviceSensorProvider.shared.location?.coordinate
-            let primaryName = GoogleMapsUrlParser.extractPrimaryPlaceTitle(cleanQuery)
             
-            // 1. MKLocalSearch with full clean query
-            if let coord = await performMKLocalSearch(query: cleanQuery, bias: bias) {
-                await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+            // 1. Try MKLocalSearch directly with full string
+            if let result = await performMKLocalSearch(query: queryText, bias: bias) {
+                if activeSearchTarget == .origin {
+                    self.selectOriginCoordinate(result.coordinate, title: result.title)
+                } else {
+                    await self.selectAndStartNavigation(coordinate: result.coordinate, title: result.title)
+                }
                 return
             }
             
-            // 2. CLGeocoder with full clean query
-            if let coord = await performCLGeocode(query: cleanQuery, bias: bias) {
-                await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+            // 2. Try CLGeocoder as secondary fallback
+            if let result = await performCLGeocode(query: queryText, bias: bias) {
+                if activeSearchTarget == .origin {
+                    self.selectOriginCoordinate(result.coordinate, title: result.title)
+                } else {
+                    await self.selectAndStartNavigation(coordinate: result.coordinate, title: result.title)
+                }
                 return
             }
             
-            // 3. MKLocalSearch with primary place name
-            if primaryName != cleanQuery && primaryName.count >= 3 {
+            // 3. Fallback: Parse queryText removing trailing place tags
+            let components = queryText.components(separatedBy: ",")
+            if components.count > 1 {
+                let primaryName = components[0].trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
                 if let coord = await performMKLocalSearch(query: primaryName, bias: bias) {
-                    await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+                    if activeSearchTarget == .origin {
+                        self.selectOriginCoordinate(coord.coordinate, title: coord.title)
+                    } else {
+                        await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+                    }
                     return
                 }
                 
                 // 4. CLGeocoder with primary place name
                 if let coord = await performCLGeocode(query: primaryName, bias: bias) {
-                    await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+                    if activeSearchTarget == .origin {
+                        self.selectOriginCoordinate(coord.coordinate, title: coord.title)
+                    } else {
+                        await self.selectAndStartNavigation(coordinate: coord.coordinate, title: coord.title)
+                    }
                     return
                 }
             }
@@ -205,10 +259,11 @@ final class NavigationViewModel: NSObject, ObservableObject {
         dismissKeyboard()
         self.selectedDestination = coordinate
         self.selectedDestinationTitle = title
+        self.destSearchText = title
         if title != "Pinned Location" {
             self.addSearchHistory(title: title, subtitle: "", coordinate: coordinate)
         }
-        let provider = MapKitProvider(destination: coordinate)
+        let provider = MapKitProvider(destination: coordinate, origin: selectedOrigin)
         self.activeProvider = provider
         
         provider.$remainingPolylineCoordinates
@@ -236,6 +291,8 @@ final class NavigationViewModel: NSObject, ObservableObject {
     func selectSearchResult(_ completion: MKLocalSearchCompletion) {
         dismissKeyboard()
         searchQuery = ""
+        originSearchText = ""
+        destSearchText = ""
         searchResults = []
         let searchRequest = MKLocalSearch.Request(completion: completion)
         let search = MKLocalSearch(request: searchRequest)
@@ -249,7 +306,12 @@ final class NavigationViewModel: NSObject, ObservableObject {
             let subtitle = completion.subtitle
             
             self.addSearchHistory(title: title, subtitle: subtitle, coordinate: coordinate)
-            self.previewMapCoordinate(coordinate, title: title)
+            
+            if self.activeSearchTarget == .origin {
+                self.selectOriginCoordinate(coordinate, title: title)
+            } else {
+                self.selectDestinationCoordinate(coordinate, title: title)
+            }
         }
     }
     
@@ -258,19 +320,67 @@ final class NavigationViewModel: NSObject, ObservableObject {
         searchCompleter.queryFragment = categoryQuery
     }
     
-    func selectMapCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Pinned Location") {
+    // ─── Dual Route Origin & Destination Controls (Uber-style) ───────────
+    
+    func swapOriginAndDestination() {
         dismissKeyboard()
+        let oldOrigin = selectedOrigin
+        let oldOriginTitle = selectedOriginTitle
+        
+        let oldDest = selectedDestination
+        let oldDestTitle = selectedDestinationTitle
+        
+        // Swap
+        self.selectedOrigin = oldDest
+        self.selectedOriginTitle = (oldDestTitle ?? (oldDest != nil ? "Custom Location" : "Current Location"))
+        self.originSearchText = (oldDest != nil ? (oldDestTitle ?? "") : "")
+        
+        self.selectedDestination = oldOrigin
+        self.selectedDestinationTitle = (oldOrigin != nil ? oldOriginTitle : nil)
+        self.destSearchText = (oldOrigin != nil ? oldOriginTitle : "")
+        
+        recalculateRoutePreview()
+    }
+    
+    func resetOriginToCurrentLocation() {
+        dismissKeyboard()
+        self.selectedOrigin = nil
+        self.selectedOriginTitle = "Current Location"
+        self.originSearchText = ""
+        recalculateRoutePreview()
+    }
+    
+    func selectOriginCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Custom Start Point") {
+        dismissKeyboard()
+        self.selectedOrigin = coordinate
+        self.selectedOriginTitle = title
+        self.originSearchText = title
+        if title != "Custom Start Point" && title != "Pinned Location" {
+            self.addSearchHistory(title: title, subtitle: "", coordinate: coordinate)
+        }
+        recalculateRoutePreview()
+    }
+    
+    func selectDestinationCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Pinned Location") {
+        dismissKeyboard()
+        self.selectedDestination = coordinate
+        self.selectedDestinationTitle = title
+        self.destSearchText = title
         if title != "Pinned Location" {
             self.addSearchHistory(title: title, subtitle: "", coordinate: coordinate)
         }
-        self.previewMapCoordinate(coordinate, title: title)
+        recalculateRoutePreview()
     }
     
-    func previewMapCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Pinned Location") {
-        self.selectedDestination = coordinate
-        self.selectedDestinationTitle = title
+    func recalculateRoutePreview() {
+        guard let dest = selectedDestination else {
+            remainingRouteCoordinates = []
+            routePreviewDistanceMeters = 0
+            routePreviewDurationSeconds = 0
+            return
+        }
         
-        let provider = MapKitProvider(destination: coordinate)
+        let provider = MapKitProvider(destination: dest, origin: selectedOrigin)
         self.activeProvider = provider
         
         provider.$remainingPolylineCoordinates
@@ -278,7 +388,22 @@ final class NavigationViewModel: NSObject, ObservableObject {
             .assign(to: &$remainingRouteCoordinates)
         
         Task {
-            await provider.calculateRoute()
+            if let route = await provider.calculateRoute() {
+                await MainActor.run {
+                    self.routePreviewDistanceMeters = Int(route.distance)
+                    self.routePreviewDurationSeconds = Int(route.expectedTravelTime)
+                }
+            }
+        }
+    }
+    
+    func selectMapCoordinate(_ coordinate: CLLocationCoordinate2D, title: String = "Pinned Location") {
+        if isPickingOriginOnMap {
+            isPickingOriginOnMap = false
+            selectOriginCoordinate(coordinate, title: title)
+        } else {
+            isPickingDestinationOnMap = false
+            selectDestinationCoordinate(coordinate, title: title)
         }
     }
     
@@ -292,7 +417,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     }
     
     func addSearchHistory(title: String, subtitle: String = "", coordinate: CLLocationCoordinate2D) {
-        guard !title.isEmpty, title != "Pinned Location" else { return }
+        guard !title.isEmpty, title != "Pinned Location", title != "Custom Start Point" else { return }
         var current = searchHistory.filter { $0.title != title }
         let newItem = SearchHistoryItem(
             id: UUID().uuidString,
@@ -328,7 +453,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         dismissKeyboard()
         guard let dest = selectedDestination else { return }
         if activeProvider == nil {
-            activeProvider = MapKitProvider(destination: dest)
+            activeProvider = MapKitProvider(destination: dest, origin: selectedOrigin)
         }
         if let provider = activeProvider {
             navigationEngine.startNavigation(provider: provider)
@@ -337,7 +462,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     
     func startMapKitNavigation(to coordinate: CLLocationCoordinate2D, title: String? = nil) {
         dismissKeyboard()
-        self.previewMapCoordinate(coordinate, title: title ?? "Destination")
+        self.selectDestinationCoordinate(coordinate, title: title ?? "Destination")
         self.startSelectedDestinationNavigation()
     }
     
@@ -346,40 +471,17 @@ final class NavigationViewModel: NSObject, ObservableObject {
         remainingRouteCoordinates = []
         selectedDestination = nil
         selectedDestinationTitle = nil
-        showArrivalDialog = false
+        destSearchText = ""
+        routePreviewDistanceMeters = 0
+        routePreviewDurationSeconds = 0
         navigationEngine.stopNavigation()
     }
-    
-    func dismissArrivalDialog() {
-        showArrivalDialog = false
-        stopNavigation()
-    }
-    
-    func startSimulation() {
-        let provider = SimulatorProvider()
-        navigationEngine.startNavigation(provider: provider)
-    }
 }
 
-// MARK: - MKLocalSearchCompleterDelegate
+// MARK: - SearchHistoryItem
 
-extension NavigationViewModel: MKLocalSearchCompleterDelegate {
-    nonisolated func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
-        let results = completer.results
-        Task { @MainActor in
-            self.searchResults = results
-        }
-    }
-    
-    nonisolated func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
-        // Log: print("Search completion failed: \(error.localizedDescription)")
-    }
-}
-
-// MARK: - Search History Item Model
-
-struct SearchHistoryItem: Codable, Identifiable, Equatable {
-    var id: String
+struct SearchHistoryItem: Identifiable, Codable, Equatable, Hashable {
+    let id: String
     let title: String
     let subtitle: String
     let latitude: Double
@@ -388,5 +490,20 @@ struct SearchHistoryItem: Codable, Identifiable, Equatable {
     
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
+    }
+}
+
+// MARK: - MKLocalSearchCompleterDelegate
+
+extension NavigationViewModel: @preconcurrency MKLocalSearchCompleterDelegate {
+    @MainActor
+    func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
+        self.searchResults = Array(completer.results.prefix(5))
+    }
+    
+    @MainActor
+    func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
+        // Fallback silently if offline or search limit reached
+        self.searchResults = []
     }
 }

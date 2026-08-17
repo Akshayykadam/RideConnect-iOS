@@ -91,6 +91,13 @@
 		FB00F001000000000000004 /* AddServiceSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00F001000000000000004 /* AddServiceSheet.swift */; };
 		FB00F001000000000000005 /* BillPhotoViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00F001000000000000005 /* BillPhotoViewer.swift */; };
 		FB00F001000000000000006 /* FuelTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA00F001000000000000006 /* FuelTabView.swift */; };
+		SQB0F001000000000000001 /* SquadModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000001 /* SquadModels.swift */; };
+		SQB0F001000000000000002 /* SquadCodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000002 /* SquadCodeGenerator.swift */; };
+		SQB0F001000000000000003 /* SquadFirebaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000003 /* SquadFirebaseService.swift */; };
+		SQB0F001000000000000004 /* SquadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000004 /* SquadManager.swift */; };
+		SQB0F001000000000000005 /* SquadViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000005 /* SquadViewModel.swift */; };
+		SQB0F001000000000000006 /* SquadBottomSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000006 /* SquadBottomSheet.swift */; };
+		G000F0010000000000000002 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = G000F0010000000000000001 /* GoogleService-Info.plist */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -181,6 +188,13 @@
 		FA00F001000000000000004 /* AddServiceSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AddServiceSheet.swift; sourceTree = "<group>"; };
 		FA00F001000000000000005 /* BillPhotoViewer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BillPhotoViewer.swift; sourceTree = "<group>"; };
 		FA00F001000000000000006 /* FuelTabView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FuelTabView.swift; sourceTree = "<group>"; };
+		SQ00F001000000000000001 /* SquadModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadModels.swift; sourceTree = "<group>"; };
+		SQ00F001000000000000002 /* SquadCodeGenerator.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadCodeGenerator.swift; sourceTree = "<group>"; };
+		SQ00F001000000000000003 /* SquadFirebaseService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadFirebaseService.swift; sourceTree = "<group>"; };
+		SQ00F001000000000000004 /* SquadManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadManager.swift; sourceTree = "<group>"; };
+		SQ00F001000000000000005 /* SquadViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadViewModel.swift; sourceTree = "<group>"; };
+		SQ00F001000000000000006 /* SquadBottomSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadBottomSheet.swift; sourceTree = "<group>"; };
+		G000F0010000000000000001 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -188,7 +202,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-			);
+															);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 
@@ -298,6 +312,7 @@
 				F1F001C22A2EAE2F00000006 /* Services */,
 				F1F001C22A2EAE2F00000007 /* UI */,
 				F1F001C22A2EAE2F00000008 /* Utils */,
+				SQ00F001000000000000007 /* Squad */,
 				A15E13D2EE24053E114A0B38 /* KTMNavigationApp */,
 			);
 			path = KTMNavigationApp;
@@ -409,6 +424,7 @@
 				F1F001C72A2EAE2F00000001 /* KTMNavigationApp.swift */,
 				F1F001C92A2EAE2F00000002 /* AppDelegate.swift */,
 				F1F0022F2A2EAE2F00000035 /* Info.plist */,
+				G000F0010000000000000001 /* GoogleService-Info.plist */,
 				F1F001D02A2EAE2F00000001 /* img_ktm_adventure.png */,
 				F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */,
 				F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */,
@@ -483,6 +499,7 @@
 				F1F001ED2A2EAE2F000000F3 /* Rides */,
 				F1F001ED2A2EAE2F000000F9 /* Settings */,
 				FA00F001000000000000007 /* Fuel */,
+				SQ00F001000000000000008 /* Squad */,
 			);
 			path = Screens;
 			sourceTree = "<group>";
@@ -572,6 +589,26 @@
 				FA00F001000000000000006 /* FuelTabView.swift */,
 			);
 			path = Fuel;
+			sourceTree = "<group>";
+		};
+		SQ00F001000000000000007 /* Squad */ = {
+			isa = PBXGroup;
+			children = (
+				SQ00F001000000000000001 /* SquadModels.swift */,
+				SQ00F001000000000000002 /* SquadCodeGenerator.swift */,
+				SQ00F001000000000000003 /* SquadFirebaseService.swift */,
+				SQ00F001000000000000004 /* SquadManager.swift */,
+			);
+			path = Squad;
+			sourceTree = "<group>";
+		};
+		SQ00F001000000000000008 /* Squad */ = {
+			isa = PBXGroup;
+			children = (
+				SQ00F001000000000000005 /* SquadViewModel.swift */,
+				SQ00F001000000000000006 /* SquadBottomSheet.swift */,
+			);
+			path = Squad;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -694,6 +731,7 @@
 				F1F001ED2A2EAE2F00000001 /* splash_text_logo.png in Resources */,
 				G1F001EE2A2EAE2F00000001 /* img_guide_step_9.png in Resources */,
 				F1F001EA2A2EAE2F00000001 /* Assets.xcassets in Resources */,
+				G000F0010000000000000002 /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -785,6 +823,12 @@
 				FB00F001000000000000004 /* AddServiceSheet.swift in Sources */,
 				FB00F001000000000000005 /* BillPhotoViewer.swift in Sources */,
 				FB00F001000000000000006 /* FuelTabView.swift in Sources */,
+				SQB0F001000000000000001 /* SquadModels.swift in Sources */,
+				SQB0F001000000000000002 /* SquadCodeGenerator.swift in Sources */,
+				SQB0F001000000000000003 /* SquadFirebaseService.swift in Sources */,
+				SQB0F001000000000000004 /* SquadManager.swift in Sources */,
+				SQB0F001000000000000005 /* SquadViewModel.swift in Sources */,
+				SQB0F001000000000000006 /* SquadBottomSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

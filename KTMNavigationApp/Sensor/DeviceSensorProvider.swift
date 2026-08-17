@@ -119,6 +119,17 @@ extension DeviceSensorProvider: CLLocationManagerDelegate {
                     )
                 }
             }
+            
+            // Forward real-time GPS coordinate to SquadManager if in squad
+            if SquadManager.shared.isInSquad {
+                SquadManager.shared.onLocationUpdate(
+                    latitude: loc.coordinate.latitude,
+                    longitude: loc.coordinate.longitude,
+                    speedKmh: Float(max(0, loc.speed) * 3.6),
+                    heading: Float(max(0, loc.course)),
+                    altitude: loc.altitude
+                )
+            }
         }
     }
     

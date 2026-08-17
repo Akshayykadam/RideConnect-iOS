@@ -1,7 +1,33 @@
-# Xcode
-#
+# ==========================================
+# iOS / Xcode .gitignore
+# ==========================================
+
+# Xcode Build & DerivedData Output
 build/
+build_sim/
+build_device/
 DerivedData/
+*.moved-aside
+*.hmap
+*.xccheckout
+*.xcscmblueprint
+
+# Package & Archive Artifacts
+*.ipa
+*.pkg
+*.app
+*.appex
+*.dSYM.zip
+*.dSYM
+
+# Xcode User Data & Workspace Settings
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings
+*.xcworkspace/xcuserdata/
+*.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings
+xcuserdata/
+*.xcuserstate
 *.pbxuser
 !default.pbxuser
 *.mode1v3
@@ -10,51 +36,54 @@ DerivedData/
 !default.mode2v3
 *.perspectivev3
 !default.perspectivev3
-xcuserdata/
-*.xccheckout
-*.moved-aside
-*.xcuserstate
-*.xcscmblueprint
-*.hmap
-*.ipa
-*.dSYM.zip
-*.dSYM
-
-# Xcode User Data & Workspace Settings
-*.xcodeproj/xcuserdata/
-*.xcodeproj/project.xcworkspace/xcuserdata/
-*.xcworkspace/xcuserdata/
-*.xcworkspace/xcshareddata/WorkspaceSettings.xcsettings
 
 # Swift Package Manager
 .build/
 .swiftpm/
+Packages/
+Package.resolved
 
-# Playgrounds
-timeline.xctimeline
-playground.xcworkspace
-
-# Carthage
+# CocoaPods & Carthage
+Pods/
 Carthage/Build/
 
 # Fastlane
+fastlane/report.xml
+fastlane/Preview.html
 fastlane/screenshots/
 fastlane/test_output/
 
-# macOS & System Files
+# macOS System Files
 .DS_Store
-.AppleDouble
-.LSOverride
-Icon
+.DS_Store?
 ._*
 .Spotlight-V100
 .Trashes
+ehthumbs.db
+Thumbs.db
+.AppleDouble
+.LSOverride
+Icon
 Files.plist
 .AppleDB
 .AppleDesktop
 
-# IDEs & Editors
+# Python & Helper Scripts Artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# IDEs & Code Editors
 .idea/
 .vscode/
 *.swp
+*.swo
 *~
+*.bak
+*.orig
+.history/

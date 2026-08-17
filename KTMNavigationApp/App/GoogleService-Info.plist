@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyBJmI0am72tQMUGmTGKesomLv9VutLB-Ws</string>
+	<key>GCM_SENDER_ID</key>
+	<string>906530092347</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.akshayysk.rideconnect</string>
+	<key>PROJECT_ID</key>
+	<string>rideconnect-for-ktm</string>
+	<key>STORAGE_BUCKET</key>
+	<string>rideconnect-for-ktm.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:906530092347:ios:78140137227d009f3a331e</string>
+	<key>DATABASE_URL</key>
+	<string>https://rideconnect-for-ktm-default-rtdb.asia-southeast1.firebasedatabase.app</string>
+</dict>
+</plist>

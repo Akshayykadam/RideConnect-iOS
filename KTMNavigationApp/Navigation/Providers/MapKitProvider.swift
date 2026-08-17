@@ -22,6 +22,8 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     
     var destinationCoordinate: CLLocationCoordinate2D?
     var destinationTitle: String?
+    var originCoordinate: CLLocationCoordinate2D?
+    var originTitle: String?
     private var activeRoute: MKRoute?
     private var currentStepIndex = 0
     private var remainingDistanceMeters = 0
@@ -36,8 +38,9 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     private let locationManager = CLLocationManager()
     private var cancellables = Set<AnyCancellable>()
     
-    init(destination: CLLocationCoordinate2D? = nil) {
+    init(destination: CLLocationCoordinate2D? = nil, origin: CLLocationCoordinate2D? = nil) {
         self.destinationCoordinate = destination
+        self.originCoordinate = origin
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
@@ -49,6 +52,10 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         self.destinationCoordinate = coordinate
     }
     
+    func setOrigin(_ coordinate: CLLocationCoordinate2D?) {
+        self.originCoordinate = coordinate
+    }
+    
     @discardableResult
     func calculateRoute() async -> MKRoute? {
         guard let dest = destinationCoordinate else { return nil }
@@ -56,7 +63,10 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         let currentLoc = locationManager.location ?? DeviceSensorProvider.shared.location
         
         let request = MKDirections.Request()
-        if let currentLoc = currentLoc {
+        if let origin = originCoordinate {
+            let sourcePlacemark = MKPlacemark(coordinate: origin)
+            request.source = MKMapItem(placemark: sourcePlacemark)
+        } else if let currentLoc = currentLoc {
             let sourcePlacemark = MKPlacemark(coordinate: currentLoc.coordinate)
             request.source = MKMapItem(placemark: sourcePlacemark)
         } else {

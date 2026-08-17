@@ -1,0 +1,138 @@
+import Foundation
+import Combine
+import SwiftUI
+
+@MainActor
+public final class SquadViewModel: ObservableObject {
+    @Published public var currentSquad: SquadInfo?
+    @Published public var isInSquad: Bool = false
+    @Published public var squadMembers: [SquadMember] = []
+    @Published public var squadAlerts: [SquadAlert] = []
+    
+    @Published public var isBusy: Bool = false
+    @Published public var errorMessage: String? = nil
+    
+    public var myUserId: String {
+        SquadManager.shared.myUserId
+    }
+    
+    private var cancellables = Set<AnyCancellable>()
+    private let squadManager = SquadManager.shared
+    
+    public init() {
+        squadManager.$currentSquad
+            .receive(on: RunLoop.main)
+            .assign(to: &$currentSquad)
+            
+        squadManager.$isInSquad
+            .receive(on: RunLoop.main)
+            .assign(to: &$isInSquad)
+            
+        squadManager.$squadMembers
+            .receive(on: RunLoop.main)
+            .assign(to: &$squadMembers)
+            
+        squadManager.$squadAlerts
+            .receive(on: RunLoop.main)
+            .assign(to: &$squadAlerts)
+    }
+    
+    public func getDisplayName() -> String {
+        squadManager.getDisplayName()
+    }
+    
+    public func setDisplayName(_ name: String) {
+        squadManager.setDisplayName(name)
+    }
+    
+    public func getBikeModel() -> String {
+        squadManager.getBikeModel()
+    }
+    
+    public func setBikeModel(_ model: String) {
+        squadManager.setBikeModel(model)
+    }
+    
+    public func getRiderColor() -> String {
+        squadManager.getRiderColor()
+    }
+    
+    public func setRiderColor(_ color: String) {
+        squadManager.setRiderColor(color)
+    }
+    
+    public func clearError() {
+        errorMessage = nil
+    }
+    
+    public func createSquad(squadName: String, onSuccess: @escaping (String) -> Void = { _ in }) {
+        isBusy = true
+        errorMessage = nil
+        Task {
+            do {
+                let code = try await squadManager.createSquad(squadName: squadName)
+                self.isBusy = false
+                onSuccess(code)
+            } catch {
+                self.isBusy = false
+                self.errorMessage = error.localizedDescription
+            }
+        }
+    }
+    
+    public func joinSquad(code: String, customName: String? = nil, customBike: String? = nil, onSuccess: @escaping () -> Void = {}) {
+        isBusy = true
+        errorMessage = nil
+        Task {
+            do {
+                try await squadManager.joinSquad(code: code, customName: customName, customBike: customBike)
+                self.isBusy = false
+                onSuccess()
+            } catch {
+                self.isBusy = false
+                self.errorMessage = error.localizedDescription
+            }
+        }
+    }
+    
+    public func leaveSquad(onSuccess: @escaping () -> Void = {}) {
+        isBusy = true
+        Task {
+            await squadManager.leaveSquad()
+            self.isBusy = false
+            onSuccess()
+        }
+    }
+    
+    public func endSquad(onSuccess: @escaping () -> Void = {}) {
+        isBusy = true
+        Task {
+            await squadManager.endSquad()
+            self.isBusy = false
+            onSuccess()
+        }
+    }
+    
+    public func sendRegroupAlert() {
+        squadManager.sendAlert(
+            type: .regroup,
+            message: "Regroup requested by \(squadManager.getDisplayName())"
+        )
+    }
+    
+    public func triggerSOS() {
+        squadManager.triggerSOS()
+    }
+    
+    public func cancelSOS() {
+        squadManager.cancelSOS()
+    }
+    
+    public func assignSweeper(memberId: String) {
+        squadManager.assignSweeper(memberId: memberId)
+    }
+    
+    public func distanceToMemberMeters(_ member: SquadMember) -> Double {
+        squadManager.distanceToMemberMeters(member)
+    }
+}

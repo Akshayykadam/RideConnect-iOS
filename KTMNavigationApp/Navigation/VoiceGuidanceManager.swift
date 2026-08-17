@@ -91,6 +91,30 @@ final class VoiceGuidanceManager: NSObject, @unchecked Sendable {
         }
     }
     
+    /// Speaks direct announcement (e.g. Squad alerts, route changes, SOS)
+    func speakDirect(_ text: String, isInterrupt: Bool = true) {
+        let isEnabled = UserDefaults.standard.object(forKey: "voice_guidance_enabled") as? Bool ?? true
+        guard isEnabled else { return }
+        
+        Task { @MainActor in
+            if isInterrupt && self.synthesizer.isSpeaking {
+                self.synthesizer.stopSpeaking(at: .immediate)
+            }
+            
+            let utterance = AVSpeechUtterance(string: text)
+            utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+            utterance.pitchMultiplier = 1.0
+            utterance.volume = 1.0
+            
+            let languageCode = Locale.current.language.languageCode?.identifier ?? "en"
+            let countryCode = Locale.current.region?.identifier ?? "US"
+            utterance.voice = AVSpeechSynthesisVoice(language: "\(languageCode)-\(countryCode)") ?? AVSpeechSynthesisVoice(language: "en-US")
+            
+            self.logger.info("[VOICE] Speaking direct announcement: \(text)")
+            self.synthesizer.speak(utterance)
+        }
+    }
+    
     func stop() {
         Task { @MainActor in
             if synthesizer.isSpeaking {

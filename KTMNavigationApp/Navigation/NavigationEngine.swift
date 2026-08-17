@@ -509,4 +509,30 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
             data: encrypted
         )
     }
+    
+    /// Displays a squad alert message (e.g. SOS, stopped rider, regroup) on the KTM TFT dashboard.
+    func displaySquadAlert(line1: String, line2: String) {
+        guard bleConnectionManager.connectionState.isConnected else { return }
+        
+        writeQueue.async { [weak self] in
+            guard let self = self else { return }
+            self.logger.info("[NAV-ENGINE] Displaying squad alert on TFT: \(line1) - \(line2)")
+            
+            if self.navState == .idle {
+                self.writeTurnInfo(String(line1.prefix(24)))
+                self.writeTurnExtraInfo(String(line2.prefix(24)))
+                self.writeTurnIcon(.headTo)
+                
+                // Revert after 8 seconds
+                self.writeQueue.asyncAfter(deadline: .now() + 8.0) { [weak self] in
+                    guard let self = self, self.navState == .idle, self.bleConnectionManager.connectionState.isConnected else { return }
+                    self.writeNavigationState(NavigationState.idle())
+                }
+            } else {
+                // Active navigation: temporarily display on extra info
+                self.writeTurnExtraInfo(String(line1.prefix(24)))
+            }
+        }
+    }
 }
+

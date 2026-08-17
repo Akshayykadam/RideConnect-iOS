@@ -3,6 +3,9 @@ import MapKit
 
 struct NavigationTabView: View {
     @StateObject private var viewModel = NavigationViewModel()
+    @ObservedObject private var squadManager = SquadManager.shared
+    @StateObject private var squadViewModel = SquadViewModel()
+    
     @AppStorage("use_metric") private var useMetric = true
     @AppStorage("preferred_nav_provider") private var preferredProvider = "AUTO_DETECT"
     @AppStorage("voice_guidance_enabled") private var isVoiceEnabled = true
@@ -11,54 +14,68 @@ struct NavigationTabView: View {
     
     @ObservedObject private var parkedManager = ParkedLocationManager.shared
     
-    @State private var isSatellite = false
     @State private var recenterTrigger = 0
     @State private var focusParkedTrigger = 0
-    @FocusState private var isSearchFocused: Bool
+    @State private var showSquadSheet = false
+    @State private var focusMemberTrigger = 0
+    @State private var focusedMemberCoordinate: CLLocationCoordinate2D? = nil
+    @State private var mapCenterCoordinate = CLLocationCoordinate2D(latitude: 18.5204, longitude: 73.8567) // Default Pune
+    
+    @FocusState private var isOriginFocused: Bool
+    @FocusState private var isDestFocused: Bool
     
     var body: some View {
         ZStack(alignment: .top) {
             // ─── 1. Fullscreen Map Layer ─────────────────────────────────
             MapKitMapView(
+                originCoordinate: viewModel.selectedOrigin,
+                originTitle: viewModel.selectedOriginTitle,
                 destinationCoordinate: viewModel.selectedDestination,
                 destinationTitle: viewModel.selectedDestinationTitle,
                 routePolylineCoordinates: viewModel.remainingRouteCoordinates,
                 isPickingDestination: viewModel.isPickingDestinationOnMap,
-                isSatellite: isSatellite,
+                isPickingOrigin: viewModel.isPickingOriginOnMap,
+                isSatellite: false,
                 showsTraffic: true,
                 recenterTrigger: recenterTrigger,
                 isMapDark: isMapDark,
                 focusParkedTrigger: focusParkedTrigger,
                 parkedLocation: parkedManager.parkedLocation,
-                onSelectCoordinate: { coord in
-                    KTMHaptics.medium()
-                    dismissKeyboard()
-                    viewModel.isPickingDestinationOnMap = false
-                    viewModel.selectMapCoordinate(coord, title: "Selected Location")
-                }
+                squadMembers: squadManager.squadMembers,
+                focusMemberTrigger: focusMemberTrigger,
+                focusedMemberCoordinate: focusedMemberCoordinate,
+                mapCenterCoordinate: $mapCenterCoordinate
             )
             .edgesIgnoringSafeArea(.all)
             .onTapGesture {
                 dismissKeyboard()
             }
             
-            // ─── 2. Top Floating Navigation Header ───────────────────────
+            // ─── 2. Android-Style Center Fixed Pin Crosshair HUD ─────────
+            if viewModel.isPickingOriginOnMap || viewModel.isPickingDestinationOnMap {
+                CenterFixedPinCrosshairView(
+                    isOrigin: viewModel.isPickingOriginOnMap
+                )
+                .edgesIgnoringSafeArea(.all)
+            }
+            
+            // ─── 3. Top Floating Navigation & Route Header ───────────────
             VStack(spacing: 8) {
                 if viewModel.navState != .idle {
                     if isSimulatorEnabled {
                         SimulatorControlHudView()
-                            .padding(.horizontal, 14)
-                            .padding(.top, 4)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
                     }
                     
                     if let update = viewModel.currentUpdate {
-                        // Active Navigation Turn HUD (Corner Cut)
+                        // Active Navigation Turn HUD (2-Cut Corner)
                         ActiveNavigationHudBanner(update: update) {
                             KTMHaptics.medium()
                             viewModel.stopNavigation()
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
+                        .padding(.horizontal, 16)
+                        .padding(.top, isSimulatorEnabled ? 4 : 8)
                         .transition(.move(edge: .top).combined(with: .opacity))
                     } else {
                         // Calculating Route Progress Banner
@@ -91,493 +108,869 @@ struct NavigationTabView: View {
                             KTMCutCornerShape(cutSize: 10)
                                 .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.94))
                         )
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 10)
+                                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.top, 8)
                     }
                 } else {
-                    // Floating Search Capsule (Corner Cut)
-                    VStack(spacing: 0) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "magnifyingglass")
-                                .foregroundColor(KTMColors.orange)
-                                .font(.system(size: 16, weight: .semibold))
-                            
-                            TextField("Search destination or drop pin...", text: Binding(
-                                get: { viewModel.searchQuery },
-                                set: { viewModel.updateSearchQuery($0) }
-                            ))
-                            .foregroundColor(.white)
-                            .font(.system(size: 14, weight: .regular))
-                            .autocapitalization(.none)
-                            .disableAutocorrection(true)
-                            .focused($isSearchFocused)
-                            .onSubmit {
-                                dismissKeyboard()
-                                viewModel.handleSearchSubmit()
-                            }
-                            
-                            if !viewModel.searchQuery.isEmpty {
-                                Button(action: {
-                                    KTMHaptics.light()
-                                    viewModel.updateSearchQuery("")
-                                }) {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundColor(Color.white.opacity(0.4))
-                                        .font(.system(size: 16))
-                                }
-                            }
-                            
-                            Divider()
-                                .background(Color.white.opacity(0.15))
-                                .frame(height: 20)
-                            
-                            // Paste Link/Address Button
-                            Button(action: {
-                                KTMHaptics.medium()
-                                dismissKeyboard()
-                                viewModel.pasteFromClipboard()
-                            }) {
-                                ZStack {
-                                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                        .fill(KTMColors.orange.opacity(0.18))
-                                        .frame(width: 32, height: 32)
-                                    
-                                    Image(systemName: "doc.on.clipboard")
-                                        .font(.system(size: 14, weight: .bold))
-                                        .foregroundColor(KTMColors.orange)
+                    // ─── Dual Origin-Destination Route Planner (Uber-style 2-Cut) ──
+                    DualRoutePlannerHeader(
+                        viewModel: viewModel,
+                        isOriginFocused: $isOriginFocused,
+                        isDestFocused: $isDestFocused,
+                        onPaste: {
+                            KTMHaptics.medium()
+                            dismissKeyboard()
+                            viewModel.pasteFromClipboard()
+                        },
+                        onPickStartOnMap: {
+                            KTMHaptics.medium()
+                            dismissKeyboard()
+                            viewModel.isPickingDestinationOnMap = false
+                            viewModel.isPickingOriginOnMap.toggle()
+                        },
+                        onPickDestOnMap: {
+                            KTMHaptics.medium()
+                            dismissKeyboard()
+                            viewModel.isPickingOriginOnMap = false
+                            viewModel.isPickingDestinationOnMap.toggle()
+                        }
+                    )
+                    .padding(.top, 8)
+                    
+                    // Search Suggestions Dropdown (2-Cut Corner)
+                    if !viewModel.searchResults.isEmpty {
+                        ScrollView {
+                            VStack(spacing: 0) {
+                                ForEach(viewModel.searchResults, id: \.self) { result in
+                                    Button(action: {
+                                        KTMHaptics.medium()
+                                        dismissKeyboard()
+                                        viewModel.selectSearchResult(result)
+                                    }) {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: viewModel.activeSearchTarget == .origin ? "location.north.circle.fill" : "mappin.circle.fill")
+                                                .foregroundColor(viewModel.activeSearchTarget == .origin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
+                                                .font(.system(size: 18))
+                                            
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(result.title)
+                                                    .font(.system(size: 14, weight: .medium))
+                                                    .foregroundColor(.white)
+                                                Text(result.subtitle)
+                                                    .font(.system(size: 11, weight: .regular))
+                                                    .foregroundColor(Color.white.opacity(0.55))
+                                                    .lineLimit(1)
+                                            }
+                                            Spacer()
+                                        }
+                                        .padding(.horizontal, 16)
+                                        .padding(.vertical, 11)
+                                        .contentShape(Rectangle())
+                                    }
+                                    Divider().background(Color.white.opacity(0.08))
                                 }
                             }
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
+                        .frame(maxHeight: 220)
                         .background(
                             KTMCutCornerShape(cutSize: 10)
-                                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.94))
+                                .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
                         )
                         .overlay(
                             KTMCutCornerShape(cutSize: 10)
                                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
                         )
-                        .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 6)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 4)
-                        
-                        // Search Suggestions Dropdown (Corner Cut)
-                        if !viewModel.searchResults.isEmpty {
-                            ScrollView {
-                                VStack(spacing: 0) {
-                                    ForEach(viewModel.searchResults, id: \.self) { result in
-                                        Button(action: {
-                                            KTMHaptics.medium()
-                                            dismissKeyboard()
-                                            viewModel.selectSearchResult(result)
-                                        }) {
-                                            HStack(spacing: 12) {
-                                                Image(systemName: "mappin.circle.fill")
-                                                    .foregroundColor(KTMColors.orange)
-                                                    .font(.system(size: 18))
-                                                
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(result.title)
-                                                        .font(.system(size: 14, weight: .medium))
-                                                        .foregroundColor(.white)
-                                                    Text(result.subtitle)
-                                                        .font(.system(size: 11, weight: .regular))
-                                                        .foregroundColor(Color.white.opacity(0.55))
-                                                        .lineLimit(1)
-                                                }
-                                                Spacer()
-                                            }
-                                            .padding(.horizontal, 16)
-                                            .padding(.vertical, 11)
-                                            .contentShape(Rectangle())
-                                        }
-                                        Divider().background(Color.white.opacity(0.08))
-                                    }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 2)
+                        .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
+                    } else if (isOriginFocused || isDestFocused) && !viewModel.searchHistory.isEmpty {
+                        // Recent Search History Dropdown (max 3 items)
+                        VStack(spacing: 0) {
+                            HStack {
+                                Text("RECENT SEARCHES")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(KTMColors.orange)
+                                    .tracking(0.8)
+                                Spacer()
+                                Button(action: {
+                                    KTMHaptics.light()
+                                    viewModel.clearAllSearchHistory()
+                                }) {
+                                    Text("CLEAR ALL")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(Color.white.opacity(0.5))
+                                        .tracking(0.5)
                                 }
                             }
-                            .frame(maxHeight: 220)
-                            .background(
-                                KTMCutCornerShape(cutSize: 10)
-                                    .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
-                            )
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 10)
-                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                            )
-                            .padding(.horizontal, 14)
-                            .padding(.top, 6)
-                            .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
-                        } else if isSearchFocused && !viewModel.searchHistory.isEmpty {
-                            // Recent Search History Dropdown (max 3 items, single delete, clear all)
-                            VStack(spacing: 0) {
-                                HStack {
-                                    Text("RECENT SEARCHES")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(KTMColors.orange)
-                                        .tracking(0.8)
-                                    Spacer()
+                            .padding(.horizontal, 16)
+                            .padding(.top, 12)
+                            .padding(.bottom, 8)
+                            
+                            Divider().background(Color.white.opacity(0.12))
+                            
+                            ForEach(viewModel.searchHistory.prefix(3)) { item in
+                                HStack(spacing: 12) {
+                                    Button(action: {
+                                        KTMHaptics.medium()
+                                        dismissKeyboard()
+                                        if viewModel.activeSearchTarget == .origin {
+                                            viewModel.selectOriginCoordinate(item.coordinate, title: item.title)
+                                        } else {
+                                            viewModel.selectDestinationCoordinate(item.coordinate, title: item.title)
+                                        }
+                                    }) {
+                                        HStack(spacing: 12) {
+                                            Image(systemName: "clock.arrow.circlepath")
+                                                .foregroundColor(KTMColors.orange)
+                                                .font(.system(size: 16))
+                                            
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(item.title)
+                                                    .font(.system(size: 13, weight: .semibold))
+                                                    .foregroundColor(.white)
+                                                    .lineLimit(1)
+                                                if !item.subtitle.isEmpty {
+                                                    Text(item.subtitle)
+                                                        .font(.system(size: 11, weight: .regular))
+                                                        .foregroundColor(Color.white.opacity(0.5))
+                                                        .lineLimit(1)
+                                                }
+                                            }
+                                            Spacer()
+                                        }
+                                        .contentShape(Rectangle())
+                                    }
+                                    
                                     Button(action: {
                                         KTMHaptics.light()
-                                        viewModel.clearAllSearchHistory()
+                                        viewModel.removeSearchHistoryItem(item)
                                     }) {
-                                        Text("CLEAR ALL")
-                                            .font(.system(size: 10, weight: .bold))
-                                            .foregroundColor(Color.white.opacity(0.5))
-                                            .tracking(0.5)
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.system(size: 16))
+                                            .foregroundColor(Color.white.opacity(0.35))
+                                            .padding(6)
                                     }
                                 }
                                 .padding(.horizontal, 16)
-                                .padding(.top, 12)
-                                .padding(.bottom, 8)
+                                .padding(.vertical, 10)
                                 
-                                Divider().background(Color.white.opacity(0.12))
-                                
-                                ForEach(viewModel.searchHistory.prefix(3)) { item in
-                                    HStack(spacing: 12) {
-                                        Button(action: {
-                                            KTMHaptics.medium()
-                                            dismissKeyboard()
-                                            viewModel.selectMapCoordinate(item.coordinate, title: item.title)
-                                            viewModel.startSelectedDestinationNavigation()
-                                        }) {
-                                            HStack(spacing: 12) {
-                                                Image(systemName: "clock.arrow.circlepath")
-                                                    .foregroundColor(KTMColors.orange)
-                                                    .font(.system(size: 16))
-                                                
-                                                VStack(alignment: .leading, spacing: 2) {
-                                                    Text(item.title)
-                                                        .font(.system(size: 13, weight: .semibold))
-                                                        .foregroundColor(.white)
-                                                        .lineLimit(1)
-                                                    if !item.subtitle.isEmpty {
-                                                        Text(item.subtitle)
-                                                            .font(.system(size: 11, weight: .regular))
-                                                            .foregroundColor(Color.white.opacity(0.5))
-                                                            .lineLimit(1)
-                                                    }
-                                                }
-                                                Spacer()
-                                            }
-                                            .contentShape(Rectangle())
-                                        }
-                                        
-                                        Button(action: {
-                                            KTMHaptics.light()
-                                            viewModel.removeSearchHistoryItem(item)
-                                        }) {
-                                            Image(systemName: "xmark.circle.fill")
-                                                .font(.system(size: 16))
-                                                .foregroundColor(Color.white.opacity(0.35))
-                                                .padding(6)
-                                        }
-                                    }
-                                    .padding(.horizontal, 16)
-                                    .padding(.vertical, 10)
-                                    
-                                    Divider().background(Color.white.opacity(0.06))
-                                }
+                                Divider().background(Color.white.opacity(0.06))
                             }
-                            .background(
-                                KTMCutCornerShape(cutSize: 10)
-                                    .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
-                            )
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 10)
-                                    .stroke(Color.white.opacity(0.12), lineWidth: 1)
-                            )
-                            .padding(.horizontal, 14)
-                            .padding(.top, 6)
-                            .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
                         }
+                        .background(
+                            KTMCutCornerShape(cutSize: 10)
+                                .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
+                        )
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 10)
+                                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.top, 2)
+                        .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
                     }
                 }
+                
+                // Live Squad Connected Floating Pill
+                if squadManager.isInSquad, let squad = squadManager.currentSquad {
+                    Button(action: {
+                        KTMHaptics.medium()
+                        showSquadSheet = true
+                    }) {
+                        HStack(spacing: 8) {
+                            PulsingBadge(color: KTMColors.success)
+                            Text("SQUAD: \(squad.code)")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(KTMColors.orange)
+                                .tracking(0.8)
+                            Text("•")
+                                .foregroundColor(Color.white.opacity(0.4))
+                            Text("\(squadManager.squadMembers.count) RIDERS")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.white)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(KTMColors.orange)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(
+                            KTMCutCornerShape(cutSize: 8)
+                                .fill(Color(red: 0.10, green: 0.11, blue: 0.13).opacity(0.95))
+                        )
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 8)
+                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 1)
+                        )
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 2)
+                    .shadow(color: Color.black.opacity(0.4), radius: 6, x: 0, y: 3)
+                }
             }
-            .zIndex(10)
             
-            // ─── 3. Right Floating Map Controls (Corner Cut) ─────────────
+            // ─── 4. Right Map Quick-Action Controls (All Essential Buttons) ──
             HStack {
                 Spacer()
-                
-                VStack(spacing: 12) {
-                    // Parked Location Focus Button (ONLY if parked location exists)
-                    if parkedManager.parkedLocation != nil {
-                        PremiumMapButton(icon: "motorcycle", isActive: false) {
-                            KTMHaptics.medium()
-                            focusParkedTrigger += 1
-                        }
+                VStack(spacing: 10) {
+                    // 1. Squad Beacon Quick-Access Button
+                    PremiumMapButton(
+                        icon: "person.3.fill",
+                        isActive: squadManager.isInSquad
+                    ) {
+                        KTMHaptics.medium()
+                        showSquadSheet = true
                     }
                     
-                    // Voice Guidance Mute / Unmute Button
-                    PremiumMapButton(icon: isVoiceEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill", isActive: !isVoiceEnabled) {
-                        KTMHaptics.light()
-                        isVoiceEnabled.toggle()
-                        if !isVoiceEnabled {
-                            VoiceGuidanceManager.shared.stop()
-                        }
+                    // 2. Parked Bike Location Button
+                    PremiumMapButton(
+                        icon: "motorcycle",
+                        isActive: parkedManager.parkedLocation != nil
+                    ) {
+                        KTMHaptics.medium()
+                        focusParkedTrigger += 1
                     }
                     
-                    // Map Dark / Light Mode Toggle Button
-                    PremiumMapButton(icon: isMapDark ? "moon.fill" : "sun.max.fill", isActive: isMapDark) {
-                        KTMHaptics.light()
-                        isMapDark.toggle()
-                    }
-                    
-                    // Drop Pin / Pick Destination on Map Button
-                    PremiumMapButton(icon: "mappin.and.ellipse", isActive: viewModel.isPickingDestinationOnMap) {
+                    // 3. Drop Pin Mode Toggle Button (Android-style center crosshair)
+                    PremiumMapButton(
+                        icon: "mappin.and.ellipse",
+                        isActive: viewModel.isPickingDestinationOnMap || viewModel.isPickingOriginOnMap
+                    ) {
                         KTMHaptics.medium()
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                            viewModel.isPickingDestinationOnMap.toggle()
+                            if viewModel.isPickingDestinationOnMap || viewModel.isPickingOriginOnMap {
+                                viewModel.isPickingDestinationOnMap = false
+                                viewModel.isPickingOriginOnMap = false
+                            } else {
+                                viewModel.isPickingDestinationOnMap = true
+                            }
                         }
                     }
                     
-                    // Recenter to Current Location
+                    // 4. Dark / Light Mode Map Toggle
+                    PremiumMapButton(
+                        icon: isMapDark ? "moon.fill" : "sun.max.fill",
+                        isActive: isMapDark
+                    ) {
+                        KTMHaptics.light()
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                            isMapDark.toggle()
+                        }
+                    }
+                    
+                    // 5. Toggle Route Planner Expansion
+                    PremiumMapButton(
+                        icon: "arrow.triangle.swap",
+                        isActive: viewModel.isRoutePlannerExpanded
+                    ) {
+                        KTMHaptics.medium()
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                            viewModel.isRoutePlannerExpanded.toggle()
+                        }
+                    }
+                    
+                    // 6. Recenter to Current Location
                     PremiumMapButton(icon: "location.fill", isActive: false) {
                         KTMHaptics.light()
                         recenterTrigger += 1
                     }
-                    
-                    // Map Style (Satellite / Street)
-                    PremiumMapButton(icon: isSatellite ? "globe.americas.fill" : "map.fill", isActive: isSatellite) {
-                        KTMHaptics.light()
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
-                            isSatellite.toggle()
-                        }
-                    }
                 }
                 .padding(.trailing, 16)
-                .padding(.top, viewModel.navState != .idle ? 120 : 72)
-                .opacity((isSearchFocused || !viewModel.searchResults.isEmpty) ? 0 : 1)
+                .padding(.top, viewModel.navState != .idle ? 80 : (viewModel.isRoutePlannerExpanded ? 210 : 80))
+                .animation(.spring(response: 0.35, dampingFraction: 0.75), value: viewModel.isRoutePlannerExpanded)
+                .opacity((isOriginFocused || isDestFocused || !viewModel.searchResults.isEmpty) ? 0 : 1)
             }
             
-            // ─── 4. Bottom Floating Action Sheets ─────────────────────────
+            // ─── 5. Bottom Floating Action Sheets ─────────────────────────
             VStack {
                 Spacer()
                 
-                // Pin Placement Guide Banner
-                if viewModel.isPickingDestinationOnMap {
-                    HStack(spacing: 8) {
-                        Image(systemName: "hand.tap.fill")
-                            .foregroundColor(.black)
-                            .font(.system(size: 13, weight: .bold))
-                        Text("TAP MAP TO PLACE DESTINATION PIN")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(.black)
-                            .tracking(0.5)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
-                    .background(KTMColors.orange)
-                    .clipShape(KTMCutCornerShape(cutSize: 8))
-                    .padding(.bottom, 125)
-                    .shadow(color: Color.black.opacity(0.4), radius: 8, x: 0, y: 4)
+                // Android-Style Pin Confirmation Card
+                if viewModel.isPickingOriginOnMap || viewModel.isPickingDestinationOnMap {
+                    CenterPinConfirmationCard(
+                        isOrigin: viewModel.isPickingOriginOnMap,
+                        onConfirm: {
+                            KTMHaptics.medium()
+                            let coord = mapCenterCoordinate
+                            if viewModel.isPickingOriginOnMap {
+                                viewModel.isPickingOriginOnMap = false
+                                viewModel.selectOriginCoordinate(coord, title: "Pinned Start Point")
+                            } else {
+                                viewModel.isPickingDestinationOnMap = false
+                                viewModel.selectDestinationCoordinate(coord, title: "Pinned Destination")
+                            }
+                        },
+                        onCancel: {
+                            KTMHaptics.light()
+                            viewModel.isPickingOriginOnMap = false
+                            viewModel.isPickingDestinationOnMap = false
+                        }
+                    )
                 }
                 
-                // A) Destination Selected Bottom Card (Corner Cut)
-                if viewModel.navState == .idle, let destTitle = viewModel.selectedDestinationTitle {
-                    VStack(spacing: 16) {
-                        HStack(alignment: .center, spacing: 14) {
-                            ZStack {
-                                KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                    .fill(KTMColors.orange.opacity(0.18))
-                                    .frame(width: 44, height: 44)
-                                Image(systemName: "flag.fill")
-                                    .foregroundColor(KTMColors.orange)
-                                    .font(.system(size: 18, weight: .bold))
-                            }
-                            
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "location.fill")
-                                        .font(.system(size: 9))
-                                        .foregroundColor(KTMColors.orange)
-                                    Text("ROUTE FROM CURRENT LOCATION")
-                                        .font(.system(size: 10, weight: .bold))
-                                        .foregroundColor(KTMColors.orange)
-                                        .tracking(0.8)
-                                }
-                                
-                                Text(destTitle)
-                                    .font(.system(size: 17, weight: .semibold))
-                                    .foregroundColor(.white)
-                                    .lineLimit(1)
-                                
-                                Text("Calculates motorcycle directions from your live GPS position")
-                                    .font(.system(size: 11, weight: .regular))
-                                    .foregroundColor(Color.white.opacity(0.6))
-                            }
-                            
-                            Spacer()
-                            
-                            Button(action: {
-                                KTMHaptics.light()
-                                viewModel.stopNavigation()
-                            }) {
-                                Image(systemName: "xmark.circle.fill")
-                                    .font(.system(size: 24))
-                                    .foregroundColor(Color.white.opacity(0.35))
-                            }
-                        }
-                        
-                        // Start Navigation Button (Corner Cut)
-                        Button(action: {
+                // A) Route Preview Bottom Card (Uber-style 2-Cut)
+                if viewModel.navState == .idle, let destTitle = viewModel.selectedDestinationTitle, !viewModel.isPickingDestinationOnMap && !viewModel.isPickingOriginOnMap {
+                    RoutePreviewBottomCard(
+                        viewModel: viewModel,
+                        destTitle: destTitle,
+                        onStart: {
                             KTMHaptics.medium()
                             dismissKeyboard()
                             viewModel.startSelectedDestinationNavigation()
-                        }) {
-                            HStack(spacing: 8) {
-                                Image(systemName: "location.fill")
-                                    .font(.system(size: 15, weight: .bold))
-                                Text("START NAVIGATION")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .tracking(0.6)
+                            if squadManager.isInSquad, let coord = viewModel.selectedDestination {
+                                squadManager.syncDestination(latitude: coord.latitude, longitude: coord.longitude, name: destTitle)
                             }
-                            .foregroundColor(.black)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(
-                                LinearGradient(
-                                    colors: [KTMColors.orange, Color(red: 1.0, green: 0.35, blue: 0.0)],
-                                    startPoint: .leading, endPoint: .trailing
-                                )
-                            )
-                            .clipShape(KTMCutCornerShape(cutSize: 8))
-                            .shadow(color: KTMColors.orange.opacity(0.4), radius: 8, x: 0, y: 4)
+                        },
+                        onClear: {
+                            KTMHaptics.light()
+                            viewModel.stopNavigation()
                         }
-                    }
-                    .padding(18)
-                    .background(
-                        KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: true, bottomLeading: false, bottomTrailing: false)
-                            .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
                     )
-                    .overlay(
-                        KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: true, bottomLeading: false, bottomTrailing: false)
-                            .stroke(KTMColors.orange, lineWidth: 1.5)
-                    )
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 130)
-                    .shadow(color: Color.black.opacity(0.6), radius: 16, x: 0, y: 8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 
-                // B) Active Navigation Status Card (Corner Cut)
+                // B) Active Navigation Bottom Metrics Card (2-Cut Corner)
                 if viewModel.navState != .idle, let update = viewModel.currentUpdate {
-                    VStack(spacing: 14) {
-                        HStack(spacing: 16) {
-                            StatBox(label: "ETA", value: "\(update.etaMinutes) MIN", icon: "clock.fill")
-                            
-                            Divider().background(Color.white.opacity(0.12)).frame(height: 28)
-                            
-                            StatBox(label: "DISTANCE", value: formatDistance(meters: update.remainingDistanceMeters), icon: "arrow.triangle.turn.up.right.diamond.fill")
-                            
-                            Divider().background(Color.white.opacity(0.12)).frame(height: 28)
-                            
-                            StatBox(label: "KTM TFT", value: "CONNECTED", icon: "dot.radiowaves.left.and.right")
-                        }
-                        
-                        // End Navigation Button (Corner Cut)
-                        Button(action: {
-                            KTMHaptics.medium()
-                            viewModel.stopNavigation()
-                        }) {
-                            HStack(spacing: 6) {
-                                Image(systemName: "stop.fill")
-                                    .font(.system(size: 13, weight: .bold))
-                                Text("END NAVIGATION")
-                                    .font(.system(size: 13, weight: .bold))
-                            }
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 13)
-                            .background(Color.red.opacity(0.25))
-                            .clipShape(KTMCutCornerShape(cutSize: 8))
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 8)
-                                    .stroke(Color.red.opacity(0.6), lineWidth: 1)
-                            )
-                        }
-                    }
-                    .padding(16)
-                    .background(
-                        KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: true, bottomLeading: false, bottomTrailing: false)
-                            .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
-                    )
-                    .overlay(
-                        KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: true, bottomLeading: false, bottomTrailing: false)
-                            .stroke(KTMColors.orange.opacity(0.8), lineWidth: 1.5)
-                    )
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 130)
-                    .shadow(color: Color.black.opacity(0.6), radius: 14, x: 0, y: 6)
+                    let speedKmh = max(0, Int((DeviceSensorProvider.shared.location?.speed ?? 0) * 3.6))
+                    ActiveNavigationMetricsCard(update: update, speedKmh: speedKmh)
                 }
             }
-            
-            // ─── 5. Arrival Dialog (Corner Cut) ───────────────────────────
-            if viewModel.showArrivalDialog {
-                ZStack {
-                    Color.black.opacity(0.75).edgesIgnoringSafeArea(.all)
-                    
-                    VStack(spacing: 16) {
-                        ZStack {
-                            Circle()
-                                .fill(KTMColors.success.opacity(0.18))
-                                .frame(width: 64, height: 64)
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundColor(KTMColors.success)
-                                .font(.system(size: 36))
-                        }
-                        
-                        VStack(spacing: 4) {
-                            Text("DESTINATION REACHED")
-                                .font(.system(size: 18, weight: .bold))
-                                .foregroundColor(.white)
-                                .tracking(1.0)
-                            Text("You have arrived at your destination.")
-                                .font(.system(size: 13, weight: .regular))
-                                .foregroundColor(Color.white.opacity(0.7))
-                        }
-                        
-                        Button(action: {
-                            KTMHaptics.success()
-                            viewModel.dismissArrivalDialog()
-                        }) {
-                            Text("DISMISS")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(.black)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
-                                .background(KTMColors.orange)
-                                .clipShape(KTMCutCornerShape(cutSize: 8))
-                        }
-                    }
-                    .padding(24)
-                    .background(
-                        KTMCutCornerShape(cutSize: 16)
-                            .fill(Color(red: 0.12, green: 0.13, blue: 0.16))
-                    )
-                    .overlay(
-                        KTMCutCornerShape(cutSize: 16)
-                            .stroke(KTMColors.success.opacity(0.6), lineWidth: 1.5)
-                    )
-                    .padding(.horizontal, 32)
+        }
+        .sheet(isPresented: $showSquadSheet) {
+            SquadBottomSheet(
+                viewModel: squadViewModel,
+                onDismiss: {
+                    showSquadSheet = false
+                },
+                onNavigateToMember: { member in
+                    focusedMemberCoordinate = member.coordinate
+                    focusMemberTrigger += 1
                 }
-                .transition(.opacity)
+            )
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("SquadDestinationUpdatedNotification")).receive(on: RunLoop.main)) { notif in
+            if let info = notif.userInfo,
+               let lat = info["latitude"] as? Double,
+               let lng = info["longitude"] as? Double,
+               let name = info["name"] as? String {
+                viewModel.selectMapCoordinate(CLLocationCoordinate2D(latitude: lat, longitude: lng), title: name)
+                viewModel.startSelectedDestinationNavigation()
             }
         }
     }
     
     private func dismissKeyboard() {
-        isSearchFocused = false
+        isOriginFocused = false
+        isDestFocused = false
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-    }
-    
-    private func formatDistance(meters: Int) -> String {
-        UnitFormatter.formatDistance(meters: meters).uppercased()
     }
 }
 
-// ─── Active Turn Navigation HUD Banner (KTM Signature Cut Corner) ────
+// ─── Android-Style Center Fixed Pin Crosshair HUD ────────────────────
+
+struct CenterFixedPinCrosshairView: View {
+    let isOrigin: Bool
+    
+    var body: some View {
+        ZStack {
+            // Center Pin Marker with Ground Target
+            VStack(spacing: 0) {
+                // Floating Tooltip Badge
+                Text("DRAG MAP TO POSITION PIN")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundColor(.black)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
+                    .clipShape(KTMCutCornerShape(cutSize: 4))
+                    .shadow(color: Color.black.opacity(0.4), radius: 6, x: 0, y: 3)
+                    .padding(.bottom, 6)
+                
+                // Pin Head & Needle
+                ZStack(alignment: .bottom) {
+                    Image(systemName: isOrigin ? "location.north.circle.fill" : "mappin.circle.fill")
+                        .font(.system(size: 38, weight: .bold))
+                        .foregroundColor(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
+                        .shadow(color: (isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange).opacity(0.5), radius: 8, x: 0, y: 4)
+                }
+                
+                // Ground Target / Crosshair Dot
+                ZStack {
+                    Circle()
+                        .stroke(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange, lineWidth: 2)
+                        .frame(width: 14, height: 14)
+                    Circle()
+                        .fill(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
+                        .frame(width: 4, height: 4)
+                }
+                .padding(.top, 2)
+            }
+            .offset(y: -24) // Offset so the crosshair dot aligns precisely with the map center
+        }
+        .allowsHitTesting(false) // Let map dragging gestures pass freely through!
+    }
+}
+
+// ─── Android-Style Center Pin Confirmation Card ──────────────────────
+
+struct CenterPinConfirmationCard: View {
+    let isOrigin: Bool
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+    
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 10) {
+                ZStack {
+                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                        .fill((isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange).opacity(0.18))
+                        .frame(width: 38, height: 38)
+                    Image(systemName: isOrigin ? "location.north.circle.fill" : "mappin.circle.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
+                }
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(isOrigin ? "SET START LOCATION" : "SET DESTINATION PIN")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                        .tracking(0.6)
+                    Text("Pan the map to position the center pin, then confirm")
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundColor(Color.white.opacity(0.6))
+                        .lineLimit(1)
+                }
+                
+                Spacer()
+                
+                Button(action: onCancel) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundColor(Color.white.opacity(0.4))
+                }
+            }
+            
+            // Confirm Button (2-Cut Chamfer)
+            Button(action: onConfirm) {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 15, weight: .bold))
+                    Text(isOrigin ? "CONFIRM START POINT" : "CONFIRM DESTINATION")
+                        .font(.system(size: 13, weight: .bold))
+                        .tracking(0.6)
+                }
+                .foregroundColor(.black)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .background(
+                    LinearGradient(
+                        colors: isOrigin ? [Color(red: 0.0, green: 0.82, blue: 0.95), Color(red: 0.0, green: 0.65, blue: 0.85)] : [KTMColors.orange, Color(red: 1.0, green: 0.35, blue: 0.0)],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                )
+                .clipShape(KTMCutCornerShape(cutSize: 8))
+                .shadow(color: (isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange).opacity(0.4), radius: 8, x: 0, y: 4)
+            }
+        }
+        .padding(16)
+        .background(
+            KTMCutCornerShape(cutSize: 14)
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
+        )
+        .overlay(
+            KTMCutCornerShape(cutSize: 14)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .padding(.horizontal, 16)
+        .padding(.bottom, 114)
+        .shadow(color: Color.black.opacity(0.5), radius: 16, x: 0, y: 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+// ─── Uber-Style Dual Origin-Destination Header ───────────────────────
+
+struct DualRoutePlannerHeader: View {
+    @ObservedObject var viewModel: NavigationViewModel
+    @FocusState.Binding var isOriginFocused: Bool
+    @FocusState.Binding var isDestFocused: Bool
+    let onPaste: () -> Void
+    let onPickStartOnMap: () -> Void
+    let onPickDestOnMap: () -> Void
+    
+    var body: some View {
+        VStack(spacing: 8) {
+            if viewModel.isRoutePlannerExpanded || viewModel.selectedOrigin != nil {
+                // ─── Expanded Dual Input Box (Uber Style) ───
+                VStack(spacing: 8) {
+                    // Header Row with Title & Exit / Collapse Button
+                    HStack {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.triangle.swap")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(KTMColors.orange)
+                            Text("ROUTE PLANNER")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(KTMColors.orange)
+                                .tracking(0.8)
+                        }
+                        
+                        Spacer()
+                        
+                        // Close / Exit Button
+                        Button(action: {
+                            KTMHaptics.light()
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                viewModel.isRoutePlannerExpanded = false
+                                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Text("CLOSE")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(Color.white.opacity(0.8))
+                                Image(systemName: "chevron.up.circle.fill")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(KTMColors.orange)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(KTMCutCornerShape(cutSize: 4))
+                        }
+                    }
+                    .padding(.bottom, 2)
+                    
+                    // 1. Origin (Start Point) Row — Editable Input
+                    HStack(spacing: 10) {
+                        Image(systemName: "location.north.circle.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(Color(red: 0.0, green: 0.82, blue: 0.95))
+                        
+                        TextField("Current Location", text: Binding(
+                            get: { viewModel.selectedOrigin == nil ? (isOriginFocused ? viewModel.originSearchText : "Current Location") : viewModel.selectedOriginTitle },
+                            set: { viewModel.updateOriginSearchQuery($0) }
+                        ))
+                        .foregroundColor(viewModel.selectedOrigin == nil && !isOriginFocused ? Color.white.opacity(0.8) : Color(red: 0.0, green: 0.82, blue: 0.95))
+                        .font(.system(size: 13, weight: .semibold))
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .focused($isOriginFocused)
+                        .onSubmit {
+                            viewModel.handleSearchSubmit()
+                        }
+                        
+                        Spacer()
+                        
+                        if viewModel.selectedOrigin != nil {
+                            Button(action: {
+                                KTMHaptics.light()
+                                viewModel.resetOriginToCurrentLocation()
+                            }) {
+                                Text("RESET GPS")
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundColor(Color(red: 0.0, green: 0.82, blue: 0.95))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 3)
+                                    .background(Color(red: 0.0, green: 0.82, blue: 0.95).opacity(0.18))
+                                    .clipShape(KTMCutCornerShape(cutSize: 4))
+                            }
+                        } else {
+                            Button(action: onPickStartOnMap) {
+                                Image(systemName: "mappin.and.ellipse")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundColor(Color(red: 0.0, green: 0.82, blue: 0.95))
+                                    .padding(4)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(KTMCutCornerShape(cutSize: 6))
+                    .overlay(
+                        KTMCutCornerShape(cutSize: 6)
+                            .stroke(isOriginFocused ? Color(red: 0.0, green: 0.82, blue: 0.95).opacity(0.6) : Color.clear, lineWidth: 1)
+                    )
+                    
+                    // 2. Connector & Swap Button
+                    HStack {
+                        VStack(spacing: 2) {
+                            Circle().fill(Color.white.opacity(0.3)).frame(width: 3, height: 3)
+                            Circle().fill(Color.white.opacity(0.3)).frame(width: 3, height: 3)
+                        }
+                        .padding(.leading, 20)
+                        
+                        Spacer()
+                        
+                        // Swap Button (⇅)
+                        Button(action: {
+                            KTMHaptics.medium()
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                                viewModel.swapOriginAndDestination()
+                            }
+                        }) {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.up.arrow.down")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("SWAP")
+                                    .font(.system(size: 10, weight: .bold))
+                            }
+                            .foregroundColor(KTMColors.orange)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(KTMColors.orange.opacity(0.16))
+                            .clipShape(KTMCutCornerShape(cutSize: 4))
+                        }
+                    }
+                    
+                    // 3. Destination Row — Editable Input
+                    HStack(spacing: 10) {
+                        Image(systemName: "flag.fill")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(KTMColors.orange)
+                        
+                        TextField("Search destination or drop pin...", text: Binding(
+                            get: { viewModel.destSearchText.isEmpty ? (viewModel.selectedDestinationTitle ?? "") : viewModel.destSearchText },
+                            set: { viewModel.updateDestSearchQuery($0) }
+                        ))
+                        .foregroundColor(.white)
+                        .font(.system(size: 13, weight: .regular))
+                        .autocapitalization(.none)
+                        .disableAutocorrection(true)
+                        .focused($isDestFocused)
+                        .onSubmit {
+                            viewModel.handleSearchSubmit()
+                        }
+                        
+                        if !viewModel.destSearchText.isEmpty || viewModel.selectedDestination != nil {
+                            Button(action: {
+                                KTMHaptics.light()
+                                viewModel.destSearchText = ""
+                                viewModel.selectedDestination = nil
+                                viewModel.selectedDestinationTitle = nil
+                                viewModel.recalculateRoutePreview()
+                            }) {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundColor(Color.white.opacity(0.4))
+                                    .font(.system(size: 15))
+                            }
+                        }
+                        
+                        Button(action: onPickDestOnMap) {
+                            Image(systemName: "mappin.and.ellipse")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(KTMColors.orange)
+                                .padding(4)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(KTMCutCornerShape(cutSize: 6))
+                    .overlay(
+                        KTMCutCornerShape(cutSize: 6)
+                            .stroke(isDestFocused ? KTMColors.orange.opacity(0.6) : Color.clear, lineWidth: 1)
+                    )
+                }
+                .padding(12)
+                .background(
+                    KTMCutCornerShape(cutSize: 12)
+                        .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
+                )
+                .overlay(
+                    KTMCutCornerShape(cutSize: 12)
+                        .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                )
+                .padding(.horizontal, 16)
+                .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 6)
+            } else {
+                // ─── Compact Search Capsule (Corner Cut) ───
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundColor(KTMColors.orange)
+                        .font(.system(size: 16, weight: .semibold))
+                    
+                    TextField("Search destination or drop pin...", text: Binding(
+                        get: { viewModel.destSearchText.isEmpty ? (viewModel.selectedDestinationTitle ?? "") : viewModel.destSearchText },
+                        set: { viewModel.updateDestSearchQuery($0) }
+                    ))
+                    .foregroundColor(.white)
+                    .font(.system(size: 14, weight: .regular))
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    .focused($isDestFocused)
+                    .onSubmit {
+                        viewModel.handleSearchSubmit()
+                    }
+                    
+                    if !viewModel.destSearchText.isEmpty || viewModel.selectedDestination != nil {
+                        Button(action: {
+                            KTMHaptics.light()
+                            viewModel.destSearchText = ""
+                            viewModel.selectedDestination = nil
+                            viewModel.selectedDestinationTitle = nil
+                            viewModel.recalculateRoutePreview()
+                        }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundColor(Color.white.opacity(0.4))
+                                .font(.system(size: 16))
+                        }
+                    }
+                    
+                    Divider()
+                        .background(Color.white.opacity(0.15))
+                        .frame(height: 20)
+                    
+                    // Paste Link/Address Button
+                    Button(action: onPaste) {
+                        ZStack {
+                            KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                .fill(KTMColors.orange.opacity(0.18))
+                                .frame(width: 32, height: 32)
+                            
+                            Image(systemName: "doc.on.clipboard")
+                                .font(.system(size: 14, weight: .bold))
+                                .foregroundColor(KTMColors.orange)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(
+                    KTMCutCornerShape(cutSize: 10)
+                        .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.94))
+                )
+                .overlay(
+                    KTMCutCornerShape(cutSize: 10)
+                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                )
+                .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 6)
+                .padding(.horizontal, 16)
+            }
+        }
+    }
+}
+
+// ─── Uber-Style Route Preview Bottom Card ────────────────────────────
+
+struct RoutePreviewBottomCard: View {
+    @ObservedObject var viewModel: NavigationViewModel
+    let destTitle: String
+    let onStart: () -> Void
+    let onClear: () -> Void
+    
+    var body: some View {
+        VStack(spacing: 14) {
+            // Origin & Destination Badges
+            VStack(spacing: 6) {
+                // Origin
+                HStack(spacing: 8) {
+                    Image(systemName: "location.north.circle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(Color(red: 0.0, green: 0.82, blue: 0.95))
+                    Text(viewModel.selectedOriginTitle)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Spacer()
+                }
+                
+                // Destination
+                HStack(spacing: 8) {
+                    Image(systemName: "flag.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundColor(KTMColors.orange)
+                    Text(destTitle)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Spacer()
+                    
+                    Button(action: onClear) {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 20))
+                            .foregroundColor(Color.white.opacity(0.35))
+                    }
+                }
+            }
+            
+            // Distance & ETA Stat Pills (2-Cut Styling)
+            if viewModel.routePreviewDistanceMeters > 0 {
+                HStack(spacing: 12) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.triangle.swap")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(KTMColors.orange)
+                        Text(UnitFormatter.formatDistance(meters: viewModel.routePreviewDistanceMeters))
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.white)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(KTMCutCornerShape(cutSize: 6))
+                    
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(KTMColors.orange)
+                        Text(UnitFormatter.formatDuration(seconds: viewModel.routePreviewDurationSeconds))
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(.white)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.white.opacity(0.06))
+                    .clipShape(KTMCutCornerShape(cutSize: 6))
+                    
+                    Spacer()
+                }
+            }
+            
+            // Start Navigation Button (2-Cut Corner)
+            Button(action: onStart) {
+                HStack(spacing: 8) {
+                    Image(systemName: "location.fill")
+                        .font(.system(size: 15, weight: .bold))
+                    Text(viewModel.selectedOrigin == nil ? "START NAVIGATION" : "NAVIGATE TO DESTINATION")
+                        .font(.system(size: 14, weight: .bold))
+                        .tracking(0.6)
+                }
+                .foregroundColor(.black)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(
+                    LinearGradient(
+                        colors: [KTMColors.orange, Color(red: 1.0, green: 0.35, blue: 0.0)],
+                        startPoint: .leading, endPoint: .trailing
+                    )
+                )
+                .clipShape(KTMCutCornerShape(cutSize: 8))
+                .shadow(color: KTMColors.orange.opacity(0.4), radius: 8, x: 0, y: 4)
+            }
+        }
+        .padding(18)
+        .background(
+            KTMCutCornerShape(cutSize: 16)
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
+        )
+        .overlay(
+            KTMCutCornerShape(cutSize: 16)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .padding(.horizontal, 16)
+        .padding(.bottom, 114)
+        .shadow(color: Color.black.opacity(0.5), radius: 16, x: 0, y: 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+// ─── Active Navigation Turn HUD Banner ───────────────────────────────
 
 struct ActiveNavigationHudBanner: View {
     let update: NavigationUpdate
@@ -587,12 +980,12 @@ struct ActiveNavigationHudBanner: View {
         HStack(spacing: 14) {
             ZStack {
                 KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .fill(KTMColors.orange)
+                    .fill(KTMColors.orange.opacity(0.18))
                     .frame(width: 48, height: 48)
                 
                 Image(systemName: update.turnIcon.sfSymbolName)
                     .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(.black)
+                    .foregroundColor(KTMColors.orange)
             }
             
             VStack(alignment: .leading, spacing: 2) {
@@ -604,35 +997,97 @@ struct ActiveNavigationHudBanner: View {
                     Text("•")
                         .foregroundColor(Color.white.opacity(0.3))
                     
-                    Text("NEXT MANEUVER")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(Color.white.opacity(0.5))
+                    Text(update.turnInstruction.uppercased())
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
                 }
                 
-                Text(update.turnInstruction)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
+                if !update.turnExtraInfo.isEmpty {
+                    Text(update.turnExtraInfo)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(Color.white.opacity(0.6))
+                        .lineLimit(1)
+                }
             }
             
             Spacer()
             
             Button(action: onStop) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 22))
-                    .foregroundColor(Color.white.opacity(0.4))
+                ZStack {
+                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                        .fill(Color(red: 0.15, green: 0.16, blue: 0.18))
+                        .frame(width: 36, height: 36)
+                    
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(Color.white.opacity(0.7))
+                }
             }
         }
-        .padding(12)
+        .padding(14)
         .background(
-            KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+            KTMCutCornerShape(cutSize: 12)
                 .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
         )
         .overlay(
-            KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                .stroke(KTMColors.orange.opacity(0.85), lineWidth: 1.2)
+            KTMCutCornerShape(cutSize: 12)
+                .stroke(KTMColors.orange.opacity(0.35), lineWidth: 1.2)
         )
-        .shadow(color: Color.black.opacity(0.5), radius: 10, x: 0, y: 4)
+        .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 6)
+    }
+}
+
+// ─── Active Navigation Metrics Card ──────────────────────────────────
+
+struct ActiveNavigationMetricsCard: View {
+    let update: NavigationUpdate
+    let speedKmh: Int
+    
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .center) {
+                StatBox(
+                    label: "REMAINING",
+                    value: UnitFormatter.formatDistance(meters: update.remainingDistanceMeters),
+                    icon: "arrow.triangle.swap"
+                )
+                
+                Divider()
+                    .background(Color.white.opacity(0.15))
+                    .frame(height: 32)
+                
+                StatBox(
+                    label: "ETA",
+                    value: UnitFormatter.formatEta(minutes: update.etaMinutes),
+                    icon: "clock.fill"
+                )
+                
+                Divider()
+                    .background(Color.white.opacity(0.15))
+                    .frame(height: 32)
+                
+                StatBox(
+                    label: "SPEED",
+                    value: "\(speedKmh) km/h",
+                    icon: "gauge.with.needle.fill"
+                )
+            }
+            .padding(.horizontal, 6)
+        }
+        .padding(16)
+        .background(
+            KTMCutCornerShape(cutSize: 14)
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
+        )
+        .overlay(
+            KTMCutCornerShape(cutSize: 14)
+                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        )
+        .padding(.horizontal, 16)
+        .padding(.bottom, 114)
+        .shadow(color: Color.black.opacity(0.5), radius: 16, x: 0, y: 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 

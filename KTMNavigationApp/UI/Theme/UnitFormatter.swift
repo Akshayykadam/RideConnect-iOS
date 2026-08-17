@@ -70,6 +70,26 @@ struct UnitFormatter {
         }
     }
     
+    // ─── Duration & Time Formatting ──────────────────────────────────
+    
+    /// Format seconds to display string (e.g. "45 min" or "2h 15m")
+    static func formatDuration(seconds: Int) -> String {
+        guard seconds > 0 else { return "--" }
+        let mins = (seconds + 30) / 60
+        if mins < 60 {
+            return "\(mins) min"
+        } else {
+            let hours = mins / 60
+            let remainMins = mins % 60
+            return "\(hours)h \(remainMins)m"
+        }
+    }
+    
+    /// Format ETA minutes to display string (e.g. "18 min" or "1h 20m")
+    static func formatEta(minutes: Int) -> String {
+        formatDuration(seconds: minutes * 60)
+    }
+    
     // ─── Unit Strings ────────────────────────────────────────────────
     
     static var distanceUnit: String { useMetric ? "km" : "mi" }
