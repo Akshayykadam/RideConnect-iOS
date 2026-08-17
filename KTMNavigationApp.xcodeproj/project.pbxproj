@@ -75,6 +75,7 @@
 		B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */; };
 		B1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */; };
 		B1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift */; };
+		SHRB0F01000000000000001 /* ShareHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = SHRF0F01000000000000001 /* ShareHelper.swift */; };
 		F1F001FD2A2EAE2F0000003F /* NotificationNavigationParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F001FE2A2EAE2F0000003F /* NotificationNavigationParser.swift */; };
 		F1F001D12A2EAE2F00000001 /* img_ktm_adventure.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D02A2EAE2F00000001 /* img_ktm_adventure.png */; };
 		F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */; };
@@ -186,6 +187,7 @@
 		F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GoogleMapsUrlParser.swift; sourceTree = "<group>"; };
 		F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PlusCodeDecoder.swift; sourceTree = "<group>"; };
 		F1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DistanceQuantizer.swift; sourceTree = "<group>"; };
+		SHRF0F01000000000000001 /* ShareHelper.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ShareHelper.swift; sourceTree = "<group>"; };
 		FA00F001000000000000001 /* FuelModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FuelModels.swift; sourceTree = "<group>"; };
 		FA00F001000000000000002 /* FuelViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FuelViewModel.swift; sourceTree = "<group>"; };
 		FA00F001000000000000003 /* AddFuelSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AddFuelSheet.swift; sourceTree = "<group>"; };
@@ -388,6 +390,7 @@
 				F1F0029E2A2EAE2F0000009B /* GoogleMapsUrlParser.swift */,
 				F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */,
 				F1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift */,
+				SHRF0F01000000000000001 /* ShareHelper.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -833,6 +836,7 @@
 				B1F0029D2A2EAE2F0000009B /* GoogleMapsUrlParser.swift in Sources */,
 				B1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift in Sources */,
 				B1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift in Sources */,
+				SHRB0F01000000000000001 /* ShareHelper.swift in Sources */,
 				B1F0022A2A2EAE2F00000032 /* Models.swift in Sources */,
 				B1F0022C2A2EAE2F00000033 /* PersistenceController.swift in Sources */,
 				7B7309A2A91DBF96EB27A8F1 /* KTMLogCollector.swift in Sources */,

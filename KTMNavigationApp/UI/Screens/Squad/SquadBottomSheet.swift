@@ -614,8 +614,7 @@ public struct SquadBottomSheet: View {
                     // Share Button (2-Cut styling with Native ShareHelper)
                     Button(action: {
                         KTMHaptics.medium()
-                        let message = "🏍️ Join my KTM Squad Ride on RideConnect!\nSquad Code: \(squad.code)\nTap to join: ktmnav://squad?code=\(squad.code)"
-                        ShareHelper.share(text: message)
+                        ShareHelper.shareSquad(code: squad.code, squadName: squad.name)
                     }) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 14, weight: .bold))
@@ -920,44 +919,6 @@ extension Color {
     }
 }
 
-// MARK: - Native Share Helper
-
-public enum ShareHelper {
-    /// Universally presents the native iOS UIActivityViewController on the topmost view controller.
-    @MainActor
-    public static func share(text: String, subject: String? = "Join KTM Squad Ride", from sourceView: UIView? = nil) {
-        guard let windowScene = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene })
-            .first(where: { $0.activationState == .foregroundActive }) ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
-              let keyWindow = windowScene.windows.first(where: { $0.isKeyWindow }) ?? windowScene.windows.first,
-              let rootVC = keyWindow.rootViewController else {
-            return
-        }
-        
-        var topVC = rootVC
-        while let presented = topVC.presentedViewController {
-            topVC = presented
-        }
-        
-        let activityVC = UIActivityViewController(activityItems: [text], applicationActivities: nil)
-        if let sub = subject {
-            activityVC.setValue(sub, forKey: "subject")
-        }
-        
-        if let popover = activityVC.popoverPresentationController {
-            if let source = sourceView {
-                popover.sourceView = source
-                popover.sourceRect = source.bounds
-            } else {
-                popover.sourceView = topVC.view
-                popover.sourceRect = CGRect(x: topVC.view.bounds.midX, y: topVC.view.bounds.midY, width: 0, height: 0)
-                popover.permittedArrowDirections = []
-            }
-        }
-        
-        topVC.present(activityVC, animated: true, completion: nil)
-    }
-}
 
 // MARK: - Squad QR Code Modal View
 
@@ -967,8 +928,7 @@ public struct SquadQrCodeSheet: View {
     @Environment(\.dismiss) private var dismiss
     
     private var qrImage: UIImage? {
-        let uri = "ktmnav://squad?code=\(code)"
-        let data = Data(uri.utf8)
+        let data = Data(code.utf8)
         let filter = CIFilter.qrCodeGenerator()
         filter.setValue(data, forKey: "inputMessage")
         filter.setValue("Q", forKey: "inputCorrectionLevel")
@@ -1026,21 +986,44 @@ public struct SquadQrCodeSheet: View {
                     .foregroundColor(.white)
                     .tracking(2.0)
                 
-                Text("Scan from another rider's KTM app to join")
+                Text("Scan from another rider's KTM app or enter code to join")
                     .font(KTMFonts.labelSmall(size: 11))
                     .foregroundColor(KTMColors.textTertiary)
                 
                 Spacer()
                 
-                Button("DONE") {
-                    dismiss()
+                VStack(spacing: 10) {
+                    Button(action: {
+                        KTMHaptics.medium()
+                        ShareHelper.shareSquad(code: code, squadName: squadName)
+                    }) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "square.and.arrow.up")
+                                .font(.system(size: 15, weight: .bold))
+                            Text("SHARE QR & CODE")
+                                .font(KTMFonts.bodyBold(size: 14))
+                        }
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 48)
+                        .background(KTMColors.orange)
+                        .clipShape(KTMCutCornerShape(cutSize: 10))
+                    }
+                    
+                    Button("CLOSE") {
+                        dismiss()
+                    }
+                    .font(KTMFonts.bodyBold(size: 14))
+                    .foregroundColor(KTMColors.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 44)
+                    .background(KTMColors.surface)
+                    .clipShape(KTMCutCornerShape(cutSize: 10))
+                    .overlay(
+                        KTMCutCornerShape(cutSize: 10)
+                            .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+                    )
                 }
-                .font(KTMFonts.bodyBold(size: 14))
-                .foregroundColor(.black)
-                .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(KTMColors.orange)
-                .clipShape(KTMCutCornerShape(cutSize: 10))
                 .padding(.horizontal, 20)
                 .padding(.bottom, 20)
             }
