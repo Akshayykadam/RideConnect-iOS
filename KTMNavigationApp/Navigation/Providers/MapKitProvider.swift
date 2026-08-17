@@ -476,10 +476,14 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         
         let isRoundabout = TurnIcon.isRoundabout(code: turnIcon.rawValue)
         let isArrival = turnIcon == .end || instruction.lowercased().contains("destination") || instruction.lowercased().contains("arrive")
+        let isExplicitTurn = turnIcon == .turnLeft || turnIcon == .turnRight || turnIcon == .sharpLeft ||
+                             turnIcon == .uturnLeft || turnIcon == .uturnRight || turnIcon == .exitRight ||
+                             turnIcon == .laneForkLeft || turnIcon == .laneForkRight || turnIcon == .forkThreeWay ||
+                             turnIcon == .keepLeft || turnIcon == .keepRight || isRoundabout || isArrival
         
-        // Polyline Geometry Verification: Compute the physical angle change at the upcoming maneuver vertex
+        // Polyline Geometry Verification: Disambiguate when maneuver icon is generic (.goStraight, .headTo, .none)
         let targetStepIdx = currentStepIndex + 1
-        if !isRoundabout && !isArrival && targetStepIdx < stepPolylineIndices.count {
+        if !isExplicitTurn && targetStepIdx < stepPolylineIndices.count {
             let mIdx = stepPolylineIndices[targetStepIdx]
             if mIdx > 0 && mIdx < routePolylineCoordinates.count {
                 let pBefore = routePolylineCoordinates[max(0, mIdx - min(4, mIdx))]
@@ -490,51 +494,33 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 let bearingOut = calculateBearing(from: pAt, to: pAfter)
                 let turnAngle = (bearingOut - bearingIn + 540.0).truncatingRemainder(dividingBy: 360.0) - 180.0
                 
-                // If geometry shows a sharp/clear turn, override ambiguous or conflicting step text
-                if turnAngle <= -35.0 && turnAngle >= -155.0 {
+                // Classify geometry turns without overriding explicit instructions
+                if turnAngle <= -30.0 && turnAngle >= -165.0 {
                     turnIcon = .turnLeft
-                    if instruction.lowercased().contains("right") {
-                        instruction = instruction.replacingOccurrences(of: "Turn right", with: "Turn left", options: .caseInsensitive)
-                        instruction = instruction.replacingOccurrences(of: "Keep right", with: "Turn left", options: .caseInsensitive)
-                        instruction = instruction.replacingOccurrences(of: "right", with: "left", options: .caseInsensitive)
-                    }
-                } else if turnAngle >= 35.0 && turnAngle <= 155.0 {
+                } else if turnAngle >= 30.0 && turnAngle <= 165.0 {
                     turnIcon = .turnRight
-                    if instruction.lowercased().contains("left") {
-                        instruction = instruction.replacingOccurrences(of: "Turn left", with: "Turn right", options: .caseInsensitive)
-                        instruction = instruction.replacingOccurrences(of: "Keep left", with: "Turn right", options: .caseInsensitive)
-                        instruction = instruction.replacingOccurrences(of: "left", with: "right", options: .caseInsensitive)
-                    }
-                } else if turnAngle > -35.0 && turnAngle <= -12.0 {
+                } else if turnAngle > -30.0 && turnAngle <= -10.0 {
                     turnIcon = .keepLeft
-                    if instruction.lowercased().contains("right") {
-                        instruction = instruction.replacingOccurrences(of: "Turn right", with: "Keep left", options: .caseInsensitive)
-                        instruction = instruction.replacingOccurrences(of: "Keep right", with: "Keep left", options: .caseInsensitive)
-                    }
-                } else if turnAngle >= 12.0 && turnAngle < 35.0 {
+                } else if turnAngle >= 10.0 && turnAngle < 30.0 {
                     turnIcon = .keepRight
-                    if instruction.lowercased().contains("left") {
-                        instruction = instruction.replacingOccurrences(of: "Turn left", with: "Keep right", options: .caseInsensitive)
-                        instruction = instruction.replacingOccurrences(of: "Keep left", with: "Keep right", options: .caseInsensitive)
-                    }
-                } else if abs(turnAngle) > 155.0 {
+                } else if abs(turnAngle) > 165.0 {
                     turnIcon = isLeftHandTraffic() ? .uturnRight : .uturnLeft
                 }
             }
         }
         
-        // Fallback for straight maneuvers
-        if turnIcon == .goStraight, let currentBearing = stepDirectionBearing(currentStep, isTarget: false), let targetBearing = stepDirectionBearing(targetStep, isTarget: true) {
+        // Fallback for straight maneuvers using step direction bearings
+        if turnIcon == .goStraight && !isExplicitTurn, let currentBearing = stepDirectionBearing(currentStep, isTarget: false), let targetBearing = stepDirectionBearing(targetStep, isTarget: true) {
             let diff = (targetBearing - currentBearing + 540.0).truncatingRemainder(dividingBy: 360.0) - 180.0
-            if diff >= -160.0 && diff <= -40.0 {
+            if diff >= -165.0 && diff <= -35.0 {
                 turnIcon = .turnLeft
-            } else if diff > -40.0 && diff <= -12.0 {
+            } else if diff > -35.0 && diff <= -10.0 {
                 turnIcon = .keepLeft
-            } else if diff >= 12.0 && diff < 40.0 {
+            } else if diff >= 10.0 && diff < 35.0 {
                 turnIcon = .keepRight
-            } else if diff >= 40.0 && diff <= 160.0 {
+            } else if diff >= 35.0 && diff <= 165.0 {
                 turnIcon = .turnRight
-            } else if diff < -160.0 || diff > 160.0 {
+            } else if abs(diff) > 165.0 {
                 turnIcon = isLeftHandTraffic() ? .uturnRight : .uturnLeft
             }
         }
@@ -578,17 +564,48 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     private func parseTurnDirection(_ instruction: String) -> TurnIcon {
         let lower = instruction.lowercased()
         
-        // 1. U-turns
-        if lower.contains("u-turn") || lower.contains("uturn") {
+        // 1. Destination side turn checks for non-arrival cases
+        if lower.contains("destination is on the left") || lower.contains("destination on the left") {
+            return .turnLeft
+        }
+        if lower.contains("destination is on the right") || lower.contains("destination on the right") {
+            return .turnRight
+        }
+        if lower.contains("destination") || lower.contains("arrive") {
+            if lower.contains("left") { return .keepLeft }
+            if lower.contains("right") { return .keepRight }
+            return .headTo
+        }
+        
+        // 2. U-turns (use word boundary regex to prevent substring collisions)
+        let isUturn = lower.range(of: #"\bu-?turn\b"#, options: .regularExpression) != nil
+        if isUturn {
             if lower.contains("left") { return .uturnLeft }
             if lower.contains("right") { return .uturnRight }
             return isLeftHandTraffic() ? .uturnRight : .uturnLeft
         }
         
-        // 2. Roundabouts
-        let isRoundabout = lower.contains("roundabout") || lower.contains("rotary") || lower.contains("traffic circle") || lower.range(of: "(?:\\b\\d+(?:st|nd|rd|th)?\\s+exit\\b|\\bexit\\s+\\d+\\b)", options: .regularExpression) != nil
-        if isRoundabout {
-            let pattern = "(?:take\\s+(?:the\\s+)?(\\d+)(?:st|nd|rd|th)?\\s+exit|(\\d+)(?:st|nd|rd|th)?\\s+exit|exit\\s+(\\d+))"
+        // 3. Roundabouts
+        // Only classify as roundabout if explicit roundabout keywords are present, or explicit ordinal roundabout exit phrasing
+        let hasRoundaboutKeyword = lower.contains("roundabout") || lower.contains("rotary") || lower.contains("traffic circle") || lower.contains("round-about") || lower.contains("round about")
+        let hasRoundaboutExitPhrase = lower.range(of: #"(?:\btake\s+(?:the\s+)?(?:\d+(?:st|nd|rd|th)?|first|second|third|fourth|fifth|sixth)\s+exit\b)"#, options: .regularExpression) != nil &&
+            (hasRoundaboutKeyword || (!lower.contains("highway") && !lower.contains("freeway") && !lower.contains("expressway") && !lower.contains("motorway") && !lower.contains("off-ramp") && !lower.contains("off ramp")))
+        
+        if hasRoundaboutKeyword || hasRoundaboutExitPhrase {
+            let isLht = isLeftHandTraffic()
+            
+            // Check for explicit directional clauses inside roundabout instruction first
+            if lower.contains("turn left") || (lower.contains("left") && !lower.contains("right") && !lower.contains("straight") && !lower.contains("exit")) {
+                return isLht ? TurnIcon.forRoundabout(exitNumber: 1, isLht: true) : TurnIcon.forRoundabout(exitNumber: 3, isLht: false)
+            }
+            if lower.contains("turn right") || (lower.contains("right") && !lower.contains("left") && !lower.contains("straight") && !lower.contains("exit")) {
+                return isLht ? TurnIcon.forRoundabout(exitNumber: 3, isLht: true) : TurnIcon.forRoundabout(exitNumber: 1, isLht: false)
+            }
+            if lower.contains("continue straight") || lower.contains("go straight") || lower.contains("straight") {
+                return TurnIcon.forRoundabout(exitNumber: 2, isLht: isLht)
+            }
+            
+            let pattern = #"(?:take\s+(?:the\s+)?(\d+)(?:st|nd|rd|th)?\s+exit|take\s+(\d+)\s+exit|(\d+)(?:st|nd|rd|th)?\s+exit|exit\s+(\d+))"#
             var exitNum = 2 // default to straight-ahead exit 2 (Sector 8 / 180°)
             if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
                 let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)) {
@@ -600,6 +617,8 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                     exitStr = String(lower[r2])
                 } else if let r3 = Range(match.range(at: 3), in: lower), !lower[r3].isEmpty {
                     exitStr = String(lower[r3])
+                } else if let r4 = Range(match.range(at: 4), in: lower), !lower[r4].isEmpty {
+                    exitStr = String(lower[r4])
                 }
                 
                 if let rawExit = exitStr.flatMap(Int.init) {
@@ -613,27 +632,29 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 exitNum = 3
             } else if lower.contains("4th") || lower.contains("fourth") || lower.contains(" 4 exit") {
                 exitNum = 4
+            } else if lower.contains("5th") || lower.contains("fifth") || lower.contains(" 5 exit") {
+                exitNum = 5
+            } else if lower.contains("6th") || lower.contains("sixth") || lower.contains(" 6 exit") {
+                exitNum = 6
             }
             
-            let isLht = isLeftHandTraffic()
             return TurnIcon.forRoundabout(exitNumber: exitNum, isLht: isLht)
         }
         
-        // 3. Destination clause for non-arrival maneuver steps
-        if lower.contains("destination") || lower.contains("arrive") {
-            if lower.contains("left") { return .keepLeft }
-            if lower.contains("right") { return .keepRight }
-            return .headTo
-        }
-        
         // 4. Highway Exits & Highway Forks
-        if lower.contains("exit right") || lower.contains("take exit") || lower.contains("take the exit") || lower.contains("off ramp") || lower.contains("off-ramp") {
+        if lower.contains("exit right") || lower.contains("take exit on the right") || lower.contains("take exit on right") || lower.contains("off-ramp") || lower.contains("off ramp") || lower.contains("take exit") || lower.contains("take the exit") || lower.range(of: #"\bexit\s+\d+\b"#, options: .regularExpression) != nil {
+            if lower.contains("left") {
+                return lower.contains("keep") || lower.contains("bear") ? .keepLeft : .turnLeft
+            }
             return .exitRight
         }
-        if lower.contains("fork left") {
+        if lower.contains("exit left") || lower.contains("take exit on the left") || lower.contains("take exit on left") {
+            return lower.contains("keep") || lower.contains("bear") ? .keepLeft : .turnLeft
+        }
+        if lower.contains("fork left") || lower.contains("lane fork left") {
             return .laneForkLeft
         }
-        if lower.contains("fork right") {
+        if lower.contains("fork right") || lower.contains("lane fork right") {
             return .laneForkRight
         }
         if lower.contains("three-way fork") || lower.contains("3-way fork") {
@@ -645,20 +666,20 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         if lower.contains("sharp right") || lower.contains("hard right") { return .turnRight }
         
         // 6. Slight / Keep / Ramp checks
-        if lower.contains("slight left") || lower.contains("keep left") || lower.contains("stay left") || lower.contains("bear left") || lower.contains("ramp left") || lower.contains("exit left") {
+        if lower.contains("slight left") || lower.contains("keep left") || lower.contains("stay left") || lower.contains("bear left") || lower.contains("ramp left") {
             return .keepLeft
         }
         if lower.contains("slight right") || lower.contains("keep right") || lower.contains("stay right") || lower.contains("bear right") || lower.contains("ramp right") {
             return .keepRight
         }
         
-        // 7. General Left turn checks
-        if lower.contains("turn left") || lower.contains("take left") || lower.contains("make left") || lower.contains("take a left") || lower.contains("take the left") || lower.contains("left onto") || lower.contains("left on ") || lower.contains("left at") || lower.contains("left towards") || lower.contains("left turn") || lower.range(of: "\\b\\d+(?:st|nd|rd|th)?\\s+left\\b", options: .regularExpression) != nil {
+        // 7. General Left turn checks (e.g. "turn left", "take 2nd left", "left onto")
+        if lower.contains("turn left") || lower.contains("take left") || lower.contains("make left") || lower.contains("take a left") || lower.contains("take the left") || lower.contains("left onto") || lower.contains("left on ") || lower.contains("left at") || lower.contains("left towards") || lower.contains("left turn") || lower.range(of: #"(\b|\d+(?:st|nd|rd|th)?\s+)left\b"#, options: .regularExpression) != nil {
             return .turnLeft
         }
         
-        // 8. General Right turn checks
-        if lower.contains("turn right") || lower.contains("take right") || lower.contains("make right") || lower.contains("take a right") || lower.contains("take the right") || lower.contains("right onto") || lower.contains("right on ") || lower.contains("right at") || lower.contains("right towards") || lower.contains("right turn") || lower.range(of: "\\b\\d+(?:st|nd|rd|th)?\\s+right\\b", options: .regularExpression) != nil {
+        // 8. General Right turn checks (e.g. "turn right", "take 2nd right", "right onto")
+        if lower.contains("turn right") || lower.contains("take right") || lower.contains("make right") || lower.contains("take a right") || lower.contains("take the right") || lower.contains("right onto") || lower.contains("right on ") || lower.contains("right at") || lower.contains("right towards") || lower.contains("right turn") || lower.range(of: #"(\b|\d+(?:st|nd|rd|th)?\s+)right\b"#, options: .regularExpression) != nil {
             return .turnRight
         }
         
@@ -672,9 +693,9 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         
         // 10. Merge / Lane / Head / Straight / Ferry
         if lower.contains("merge") || lower.contains("lane") || lower.contains("switch lane") { return .switchLane }
-        if lower.contains("straight") || lower.contains("continue") || lower.contains("follow") { return .goStraight }
         if lower.contains("head") { return .headTo }
         if lower.contains("ferry") { return .ferry }
+        if lower.contains("straight") || lower.contains("continue") || lower.contains("follow") { return .goStraight }
         
         return .goStraight
     }

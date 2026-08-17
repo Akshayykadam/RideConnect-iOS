@@ -74,7 +74,30 @@ struct NavigationTestSuite {
         let turnNowNav = NotificationNavigationParser.parseText(title: "Turn now", subtitle: "Turn left onto MG Road", body: "500 m · 6 min")
         assertTest(turnNowNav?.distanceToTurnMeters == 0 && turnNowNav?.turnIcon == .turnLeft, name: "Turn Now 0m Maneuver Parsing")
         
-        // ─── Test 6: Orthogonal Polyline Projection Math ─────────────────────
+        // ─── Test 6: Highway Exit vs Roundabout Separation ───────────────────
+        let exitLeftNav = NotificationNavigationParser.parseText(title: "In 300 m", body: "Take exit 2 on left towards Pune Highway")
+        assertTest(exitLeftNav?.turnIcon == .turnLeft, name: "Highway 'Take exit 2 on left' -> TurnLeft (NOT Roundabout)")
+        
+        let exit4RightNav = NotificationNavigationParser.parseText(title: "In 500 m", body: "Exit 4: Turn right onto Airport Road")
+        assertTest(exit4RightNav?.turnIcon == .turnRight, name: "Highway 'Exit 4: Turn right' -> TurnRight (NOT U-Turn/Roundabout)")
+        
+        let secondLeftNav = NotificationNavigationParser.parseText(title: "In 100 m", body: "Take the 2nd left onto MG Road")
+        assertTest(secondLeftNav?.turnIcon == .turnLeft, name: "Contextual 'Take 2nd left' -> TurnLeft (NOT Roundabout)")
+        
+        let exitRightNav = NotificationNavigationParser.parseText(title: "In 400 m", body: "Take exit 12 towards City Center")
+        assertTest(exitRightNav?.turnIcon == .exitRight, name: "Highway 'Take exit 12' -> ExitRight (NOT Roundabout)")
+        
+        // ─── Test 7: Directional Roundabout Instructions ─────────────────────
+        let roundStraightNav = NotificationNavigationParser.parseText(title: "In 100 m", body: "At the roundabout, continue straight")
+        assertTest(roundStraightNav?.turnIcon.rawValue == 49, name: "Roundabout 'continue straight' -> Sector 8 (Code 49)")
+        
+        let roundLeftNav = NotificationNavigationParser.parseText(title: "In 150 m", body: "At the roundabout, turn left")
+        assertTest(roundLeftNav?.turnIcon.rawValue == 45, name: "Roundabout 'turn left' (LHT) -> Sector 4 (Code 45)")
+        
+        let roundRightNav = NotificationNavigationParser.parseText(title: "In 200 m", body: "At the roundabout, turn right")
+        assertTest(roundRightNav?.turnIcon.rawValue == 53, name: "Roundabout 'turn right' (LHT) -> Sector 12 (Code 53)")
+        
+        // ─── Test 8: Orthogonal Polyline Projection Math ─────────────────────
         let p1 = CLLocationCoordinate2D(latitude: 18.5204, longitude: 73.8567)
         let p2 = CLLocationCoordinate2D(latitude: 18.5254, longitude: 73.8567)
         let pUser = CLLocationCoordinate2D(latitude: 18.5229, longitude: 73.8570) // ~30m east of line

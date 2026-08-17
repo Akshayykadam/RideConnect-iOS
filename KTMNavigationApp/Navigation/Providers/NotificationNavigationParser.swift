@@ -222,7 +222,7 @@ struct NotificationNavigationParser {
     private static func parseTurnIcon(from text: String, texts: [String]) -> TurnIcon {
         let lower = text.lowercased()
         
-        // Destination side turn checks for non-arrival cases
+        // 1. Destination side turn checks for non-arrival cases
         if lower.contains("destination is on the left") || lower.contains("destination on the left") {
             return .turnLeft
         }
@@ -230,17 +230,35 @@ struct NotificationNavigationParser {
             return .turnRight
         }
         
-        // U-turns
-        if lower.contains("u-turn") || lower.contains("uturn") {
+        // 2. U-turns (use word boundary regex to prevent substring collisions)
+        let isUturn = lower.range(of: #"\bu-?turn\b"#, options: .regularExpression) != nil
+        if isUturn {
             if lower.contains("left") { return .uturnLeft }
             if lower.contains("right") { return .uturnRight }
             return isLeftHandTraffic() ? .uturnRight : .uturnLeft
         }
         
-        // Roundabouts
-        let isRoundabout = lower.contains("roundabout") || lower.contains("rotary") || lower.contains("traffic circle") ||
-            lower.range(of: #"(?:\btake\s+(?:the\s+)?(?:\d+(?:st|nd|rd|th)?|first|second|third|fourth|fifth|sixth)\s+exit\b|\b\d+(?:st|nd|rd|th)?\s+exit\b|\bexit\s+\d+\b)"#, options: .regularExpression) != nil
-        if isRoundabout {
+        // 3. Roundabouts
+        // Only classify as roundabout if explicit roundabout keywords are present, or explicit ordinal roundabout exit phrasing
+        let hasRoundaboutKeyword = lower.contains("roundabout") || lower.contains("rotary") || lower.contains("traffic circle") || lower.contains("round-about") || lower.contains("round about")
+        let hasRoundaboutExitPhrase = lower.range(of: #"\btake\s+(?:the\s+)?(?:\d+(?:st|nd|rd|th)?|first|second|third|fourth|fifth|sixth)\s+exit\b"#, options: .regularExpression) != nil &&
+            (hasRoundaboutKeyword || (!lower.contains("highway") && !lower.contains("freeway") && !lower.contains("expressway") && !lower.contains("motorway") && !lower.contains("off-ramp") && !lower.contains("off ramp")))
+        
+        if hasRoundaboutKeyword || hasRoundaboutExitPhrase {
+            let isLht = isLeftHandTraffic()
+            
+            // Check for explicit directional clauses inside roundabout instruction first
+            if lower.contains("turn left") || (lower.contains("left") && !lower.contains("right") && !lower.contains("straight") && !lower.contains("exit")) {
+                return isLht ? TurnIcon.forRoundabout(exitNumber: 1, isLht: true) : TurnIcon.forRoundabout(exitNumber: 3, isLht: false)
+            }
+            if lower.contains("turn right") || (lower.contains("right") && !lower.contains("left") && !lower.contains("straight") && !lower.contains("exit")) {
+                return isLht ? TurnIcon.forRoundabout(exitNumber: 3, isLht: true) : TurnIcon.forRoundabout(exitNumber: 1, isLht: false)
+            }
+            if lower.contains("continue straight") || lower.contains("go straight") || lower.contains("straight") {
+                return TurnIcon.forRoundabout(exitNumber: 2, isLht: isLht)
+            }
+            
+            // Parse exit number
             let pattern = #"(?:take\s+(?:the\s+)?(\d+)(?:st|nd|rd|th)?\s+exit|take\s+(\d+)\s+exit|(\d+)(?:st|nd|rd|th)?\s+exit|exit\s+(\d+))"#
             var exitNum: Int = 2 // default to straight-through exit 2 (Sector 8)
             if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
@@ -268,11 +286,30 @@ struct NotificationNavigationParser {
             } else if lower.contains("6th") || lower.contains("sixth") || lower.contains(" 6 exit") {
                 exitNum = 6
             }
-            let isLht = isLeftHandTraffic()
             return TurnIcon.forRoundabout(exitNumber: exitNum, isLht: isLht)
         }
         
-        // Sharp turns
+        // 4. Highway Exits & Highway Forks (must be handled before generic turn keywords)
+        if lower.contains("exit right") || lower.contains("take exit on the right") || lower.contains("take exit on right") || lower.contains("off-ramp") || lower.contains("off ramp") || lower.contains("take exit") || lower.contains("take the exit") || lower.range(of: #"\bexit\s+\d+\b"#, options: .regularExpression) != nil {
+            if lower.contains("left") {
+                return lower.contains("keep") || lower.contains("bear") ? .keepLeft : .turnLeft
+            }
+            return .exitRight
+        }
+        if lower.contains("exit left") || lower.contains("take exit on the left") || lower.contains("take exit on left") {
+            return lower.contains("keep") || lower.contains("bear") ? .keepLeft : .turnLeft
+        }
+        if lower.contains("fork left") || lower.contains("lane fork left") {
+            return .laneForkLeft
+        }
+        if lower.contains("fork right") || lower.contains("lane fork right") {
+            return .laneForkRight
+        }
+        if lower.contains("three-way fork") || lower.contains("3-way fork") {
+            return .forkThreeWay
+        }
+        
+        // 5. Sharp turns
         if lower.contains("sharp left") || lower.contains("hard left") {
             return .sharpLeft
         }
@@ -280,25 +317,25 @@ struct NotificationNavigationParser {
             return .turnRight
         }
         
-        // Keep Left / Keep Right / Slight / Highway forks
-        if lower.contains("slight left") || lower.contains("keep left") || lower.contains("stay left") || lower.contains("bear left") || lower.contains("fork left") || lower.contains("ramp left") || lower.contains("exit left") {
+        // 6. Keep Left / Keep Right / Slight / Highway forks
+        if lower.contains("slight left") || lower.contains("keep left") || lower.contains("stay left") || lower.contains("bear left") || lower.contains("ramp left") {
             return .keepLeft
         }
-        if lower.contains("slight right") || lower.contains("keep right") || lower.contains("stay right") || lower.contains("bear right") || lower.contains("fork right") || lower.contains("ramp right") || lower.contains("exit right") {
+        if lower.contains("slight right") || lower.contains("keep right") || lower.contains("stay right") || lower.contains("bear right") || lower.contains("ramp right") {
             return .keepRight
         }
         
-        // Standard & Contextual Left turns
+        // 7. Standard & Contextual Left turns (e.g. "take 2nd left", "turn left", "left onto")
         if lower.contains("turn left") || lower.contains("take left") || lower.contains("make left") || lower.contains("take a left") || lower.contains("take the left") || lower.contains("left onto") || lower.contains("left on ") || lower.contains("left at") || lower.contains("left towards") || lower.contains("left turn") || lower.range(of: #"(\b|\d+(?:st|nd|rd|th)?\s+)left\b"#, options: .regularExpression) != nil {
             return .turnLeft
         }
         
-        // Standard & Contextual Right turns
+        // 8. Standard & Contextual Right turns (e.g. "take 2nd right", "turn right", "right onto")
         if lower.contains("turn right") || lower.contains("take right") || lower.contains("make right") || lower.contains("take a right") || lower.contains("take the right") || lower.contains("right onto") || lower.contains("right on ") || lower.contains("right at") || lower.contains("right towards") || lower.contains("right turn") || lower.range(of: #"(\b|\d+(?:st|nd|rd|th)?\s+)right\b"#, options: .regularExpression) != nil {
             return .turnRight
         }
         
-        // Standalone 'left' or 'right' keyword fallback if no conflicting straight terms
+        // 9. Standalone 'left' or 'right' keyword fallback if no conflicting straight terms
         if lower.contains("left") && !lower.contains("right") && !lower.contains("straight") {
             return .turnLeft
         }
@@ -306,8 +343,17 @@ struct NotificationNavigationParser {
             return .turnRight
         }
         
-        // Head / Straight
-        if lower.contains("head") || lower.contains("continue") || lower.contains("straight") || lower.contains("follow") {
+        // 10. Merge / Lane / Head / Straight / Ferry
+        if lower.contains("merge") || lower.contains("lane") || lower.contains("switch lane") {
+            return .switchLane
+        }
+        if lower.contains("head") {
+            return .headTo
+        }
+        if lower.contains("ferry") {
+            return .ferry
+        }
+        if lower.contains("straight") || lower.contains("continue") || lower.contains("follow") {
             return .goStraight
         }
         
