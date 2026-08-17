@@ -2,11 +2,12 @@ import Foundation
 import Combine
 import os.log
 
-/// High-performance native Swift Firebase Realtime Database client with Server-Sent Events (SSE) streaming.
+/// High-performance native Swift Firebase Realtime Database client with Firebase Auth (Anonymous) & SSE streaming.
 public final class SquadFirebaseService: NSObject, @unchecked Sendable {
     public static let shared = SquadFirebaseService()
     
     private let baseURL: String
+    private let apiKey: String
     private let logger = Logger(subsystem: "com.ktmnav.ios", category: "SquadFirebaseService")
     
     private var eventStreamTask: URLSessionDataTask?
@@ -16,20 +17,166 @@ public final class SquadFirebaseService: NSObject, @unchecked Sendable {
     
     public var onSquadDataUpdated: ((SquadInfo?) -> Void)?
     public var onStreamError: ((Error) -> Void)?
+    public var onUserIdAuthenticated: ((String) -> Void)?
     
     private var isStreaming = false
     private var reconnectAttempts = 0
     private let maxReconnectAttempts = 5
     
+    // Auth State
+    private var cachedIdToken: String?
+    private var cachedRefreshToken: String?
+    private var tokenExpiry: Date?
+    private var authenticatedUid: String?
+    private let authLock = NSLock()
+    
     private override init() {
         if let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
-           let dict = NSDictionary(contentsOfFile: path) as? [String: Any],
-           let dbUrl = dict["DATABASE_URL"] as? String, !dbUrl.isEmpty {
-            self.baseURL = dbUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+           let dict = NSDictionary(contentsOfFile: path) as? [String: Any] {
+            
+            let dbUrl = dict["DATABASE_URL"] as? String ?? ""
+            if !dbUrl.isEmpty {
+                self.baseURL = dbUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            } else {
+                self.baseURL = "https://rideconnect-for-ktm-default-rtdb.asia-southeast1.firebasedatabase.app"
+            }
+            
+            self.apiKey = dict["API_KEY"] as? String ?? "AIzaSyBJmI0am72tQMUGmTGKesomLv9VutLB-Ws"
         } else {
             self.baseURL = "https://rideconnect-for-ktm-default-rtdb.asia-southeast1.firebasedatabase.app"
+            self.apiKey = "AIzaSyBJmI0am72tQMUGmTGKesomLv9VutLB-Ws"
         }
+        
+        // Restore cached refresh token if available
+        let defaults = UserDefaults.standard
+        self.cachedRefreshToken = defaults.string(forKey: "firebase_auth_refresh_token")
+        self.authenticatedUid = defaults.string(forKey: "firebase_auth_uid")
+        
         super.init()
+    }
+    
+    // MARK: - Firebase Authentication (Anonymous)
+    
+    /// Ensures a valid Firebase Auth ID Token is available for authenticated Realtime Database queries.
+    public func ensureAuthToken() async throws -> String {
+        authLock.lock()
+        if let token = cachedIdToken, let expiry = tokenExpiry, expiry > Date().addingTimeInterval(120) {
+            authLock.unlock()
+            return token
+        }
+        authLock.unlock()
+        
+        // 1. Try Refresh Token Exchange if available
+        if let refreshToken = cachedRefreshToken, !refreshToken.isEmpty {
+            do {
+                let token = try await refreshIdToken(refreshToken: refreshToken)
+                return token
+            } catch {
+                logger.warning("[SQUAD-AUTH] Refresh token failed, falling back to new anonymous sign-in: \(error.localizedDescription)")
+            }
+        }
+        
+        // 2. Perform Anonymous Sign In
+        return try await signInAnonymously()
+    }
+    
+    private func signInAnonymously() async throws -> String {
+        guard let url = URL(string: "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=\(apiKey)") else {
+            throw URLError(.badURL)
+        }
+        
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let payload: [String: Any] = ["returnSecureToken": true]
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-AUTH] Anonymous sign-in failed with response: \(String(data: data, encoding: .utf8) ?? "")")
+            throw URLError(.userAuthenticationRequired)
+        }
+        
+        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let idToken = json["idToken"] as? String,
+              let refreshToken = json["refreshToken"] as? String,
+              let localId = json["localId"] as? String else {
+            throw URLError(.cannotParseResponse)
+        }
+        
+        let expiresIn = Double(json["expiresIn"] as? String ?? "3600") ?? 3600
+        
+        authLock.lock()
+        self.cachedIdToken = idToken
+        self.cachedRefreshToken = refreshToken
+        self.authenticatedUid = localId
+        self.tokenExpiry = Date().addingTimeInterval(expiresIn)
+        authLock.unlock()
+        
+        // Persist tokens
+        let defaults = UserDefaults.standard
+        defaults.set(refreshToken, forKey: "firebase_auth_refresh_token")
+        defaults.set(localId, forKey: "firebase_auth_uid")
+        
+        DispatchQueue.main.async { [weak self] in
+            self?.onUserIdAuthenticated?(localId)
+        }
+        
+        logger.info("[SQUAD-AUTH] Successfully signed in anonymously as UID: \(localId)")
+        return idToken
+    }
+    
+    private func refreshIdToken(refreshToken: String) async throws -> String {
+        guard let url = URL(string: "https://securetoken.googleapis.com/v1/token?key=\(apiKey)") else {
+            throw URLError(.badURL)
+        }
+        
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        let bodyString = "grant_type=refresh_token&refresh_token=\(refreshToken)"
+        request.httpBody = bodyString.data(using: .utf8)
+        
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            throw URLError(.userAuthenticationRequired)
+        }
+        
+        guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let idToken = json["id_token"] as? String ?? json["idToken"] as? String,
+              let newRefreshToken = json["refresh_token"] as? String ?? json["refreshToken"] as? String else {
+            throw URLError(.cannotParseResponse)
+        }
+        
+        let expiresIn = Double(json["expires_in"] as? String ?? json["expiresIn"] as? String ?? "3600") ?? 3600
+        let userId = json["user_id"] as? String ?? json["userId"] as? String
+        
+        authLock.lock()
+        self.cachedIdToken = idToken
+        self.cachedRefreshToken = newRefreshToken
+        if let uid = userId {
+            self.authenticatedUid = uid
+        }
+        self.tokenExpiry = Date().addingTimeInterval(expiresIn)
+        authLock.unlock()
+        
+        UserDefaults.standard.set(newRefreshToken, forKey: "firebase_auth_refresh_token")
+        if let uid = userId {
+            UserDefaults.standard.set(uid, forKey: "firebase_auth_uid")
+        }
+        
+        logger.info("[SQUAD-AUTH] Successfully refreshed Firebase ID Token")
+        return idToken
+    }
+    
+    /// Helper to build authenticated Realtime Database URL
+    private func buildUrl(path: String) async throws -> URL {
+        let token = try await ensureAuthToken()
+        let urlString = "\(baseURL)/\(path).json?auth=\(token)"
+        guard let url = URL(string: urlString) else {
+            throw URLError(.badURL)
+        }
+        return url
     }
     
     // MARK: - Squad Realtime Streaming (SSE)
@@ -39,7 +186,10 @@ public final class SquadFirebaseService: NSObject, @unchecked Sendable {
         activeSquadCode = squadCode
         isStreaming = true
         reconnectAttempts = 0
-        connectEventSource(for: squadCode)
+        
+        Task {
+            await connectEventSource(for: squadCode)
+        }
     }
     
     public func stopListening() {
@@ -52,33 +202,35 @@ public final class SquadFirebaseService: NSObject, @unchecked Sendable {
         streamBuffer = ""
     }
     
-    private func connectEventSource(for squadCode: String) {
-        guard let url = URL(string: "\(baseURL)/squads/\(squadCode).json") else { return }
-        
-        var request = URLRequest(url: url)
-        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-        request.timeoutInterval = 3600 // Keep alive
-        
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = 60
-        config.timeoutIntervalForResource = 3600
-        
-        let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
-        self.streamSession = session
-        
-        let task = session.dataTask(with: request)
-        self.eventStreamTask = task
-        task.resume()
-        logger.info("[SQUAD-FIREBASE] Connected live stream to squad: \(squadCode)")
+    private func connectEventSource(for squadCode: String) async {
+        do {
+            let url = try await buildUrl(path: "squads/\(squadCode)")
+            
+            var request = URLRequest(url: url)
+            request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+            request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+            request.timeoutInterval = 3600 // Keep alive
+            
+            let config = URLSessionConfiguration.default
+            config.timeoutIntervalForRequest = 60
+            config.timeoutIntervalForResource = 3600
+            
+            let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+            self.streamSession = session
+            
+            let task = session.dataTask(with: request)
+            self.eventStreamTask = task
+            task.resume()
+            logger.info("[SQUAD-FIREBASE] Connected live stream to squad: \(squadCode)")
+        } catch {
+            logger.error("[SQUAD-FIREBASE] Failed to initiate SSE stream: \(error.localizedDescription)")
+        }
     }
     
     // MARK: - REST API Operations
     
     public func fetchSquad(code: String) async throws -> SquadInfo? {
-        guard let url = URL(string: "\(baseURL)/squads/\(code).json") else {
-            throw URLError(.badURL)
-        }
+        let url = try await buildUrl(path: "squads/\(code)")
         
         let (data, response) = try await URLSession.shared.data(from: url)
         guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
@@ -93,119 +245,110 @@ public final class SquadFirebaseService: NSObject, @unchecked Sendable {
     }
     
     public func saveSquad(code: String, data: [String: Any]) async throws {
-        guard let url = URL(string: "\(baseURL)/squads/\(code).json") else {
-            throw URLError(.badURL)
-        }
+        let url = try await buildUrl(path: "squads/\(code)")
         
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: data)
         
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (respData, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-FIREBASE] saveSquad failed: \(String(data: respData, encoding: .utf8) ?? "")")
             throw URLError(.badServerResponse)
         }
     }
     
     public func updateMember(code: String, userId: String, member: SquadMember) async throws {
-        guard let url = URL(string: "\(baseURL)/squads/\(code)/members/\(userId).json") else {
-            throw URLError(.badURL)
-        }
+        let url = try await buildUrl(path: "squads/\(code)/members/\(userId)")
         
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(member)
         
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (respData, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-FIREBASE] updateMember failed: \(String(data: respData, encoding: .utf8) ?? "")")
             throw URLError(.badServerResponse)
         }
     }
     
     public func patchMemberFields(code: String, userId: String, fields: [String: Any]) async throws {
-        guard let url = URL(string: "\(baseURL)/squads/\(code)/members/\(userId).json") else {
-            throw URLError(.badURL)
-        }
+        let url = try await buildUrl(path: "squads/\(code)/members/\(userId)")
         
         var request = URLRequest(url: url)
         request.httpMethod = "PATCH"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: fields)
         
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (respData, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-FIREBASE] patchMemberFields failed: \(String(data: respData, encoding: .utf8) ?? "")")
             throw URLError(.badServerResponse)
         }
     }
     
     public func removeMember(code: String, userId: String) async throws {
-        guard let url = URL(string: "\(baseURL)/squads/\(code)/members/\(userId).json") else {
-            throw URLError(.badURL)
-        }
+        let url = try await buildUrl(path: "squads/\(code)/members/\(userId)")
         
         var request = URLRequest(url: url)
         request.httpMethod = "DELETE"
         
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (respData, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-FIREBASE] removeMember failed: \(String(data: respData, encoding: .utf8) ?? "")")
             throw URLError(.badServerResponse)
         }
     }
     
     public func pushAlert(code: String, alert: SquadAlert) async throws {
-        guard let url = URL(string: "\(baseURL)/squads/\(code)/alerts.json") else {
-            throw URLError(.badURL)
-        }
+        let url = try await buildUrl(path: "squads/\(code)/alerts")
         
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(alert)
         
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (respData, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-FIREBASE] pushAlert failed: \(String(data: respData, encoding: .utf8) ?? "")")
             throw URLError(.badServerResponse)
         }
     }
     
     public func setDestination(code: String, destination: SquadDestination) async throws {
-        guard let url = URL(string: "\(baseURL)/squads/\(code)/destination.json") else {
-            throw URLError(.badURL)
-        }
+        let url = try await buildUrl(path: "squads/\(code)/destination")
         
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(destination)
         
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (respData, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-FIREBASE] setDestination failed: \(String(data: respData, encoding: .utf8) ?? "")")
             throw URLError(.badServerResponse)
         }
     }
     
     public func setSquadStatus(code: String, status: SquadStatus) async throws {
-        guard let url = URL(string: "\(baseURL)/squads/\(code)/status.json") else {
-            throw URLError(.badURL)
-        }
+        let url = try await buildUrl(path: "squads/\(code)/status")
         
         var request = URLRequest(url: url)
         request.httpMethod = "PUT"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = "\"\(status.rawValue)\"".data(using: .utf8)
         
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (respData, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-FIREBASE] setSquadStatus failed: \(String(data: respData, encoding: .utf8) ?? "")")
             throw URLError(.badServerResponse)
         }
     }
     
     public func setSweeper(code: String, memberId: String) async throws {
-        guard let url = URL(string: "\(baseURL)/squads/\(code).json") else {
-            throw URLError(.badURL)
-        }
+        let url = try await buildUrl(path: "squads/\(code)")
         
         var request = URLRequest(url: url)
         request.httpMethod = "PATCH"
@@ -216,8 +359,9 @@ public final class SquadFirebaseService: NSObject, @unchecked Sendable {
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: patchData)
         
-        let (_, response) = try await URLSession.shared.data(for: request)
+        let (respData, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
+            logger.error("[SQUAD-FIREBASE] setSweeper failed: \(String(data: respData, encoding: .utf8) ?? "")")
             throw URLError(.badServerResponse)
         }
     }
@@ -380,7 +524,9 @@ extension SquadFirebaseService: URLSessionDataDelegate {
                 let delay = Double(reconnectAttempts) * 2.0
                 DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [weak self] in
                     guard let self = self, self.isStreaming, self.activeSquadCode == code else { return }
-                    self.connectEventSource(for: code)
+                    Task {
+                        await self.connectEventSource(for: code)
+                    }
                 }
             }
         }

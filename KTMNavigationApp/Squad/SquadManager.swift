@@ -30,11 +30,24 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             guard let self = self else { return }
             self.handleSquadUpdate(squad)
         }
+        
+        firebaseService.onUserIdAuthenticated = { [weak self] uid in
+            guard let self = self else { return }
+            self.myUserId = uid
+            self.userDefaults.set(uid, forKey: "squad_user_id")
+        }
+        
+        Task {
+            _ = try? await self.firebaseService.ensureAuthToken()
+        }
     }
     
     // MARK: - User Identity & Profile Preferences
     
     private func getOrCreateUserId() -> String {
+        if let authUid = userDefaults.string(forKey: "firebase_auth_uid"), !authUid.isEmpty {
+            return authUid
+        }
         if let savedId = userDefaults.string(forKey: "squad_user_id"), !savedId.isEmpty {
             return savedId
         }
@@ -93,6 +106,11 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
     
     /// Creates a new squad ride session and sets current user as LEADER.
     public func createSquad(squadName: String) async throws -> String {
+        _ = try await firebaseService.ensureAuthToken()
+        if let authUid = userDefaults.string(forKey: "firebase_auth_uid"), !authUid.isEmpty {
+            self.myUserId = authUid
+        }
+        
         let code = SquadCodeGenerator.generateCode()
         let name = squadName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "KTM Squad Ride" : squadName.trimmingCharacters(in: .whitespacesAndNewlines)
         
@@ -172,6 +190,11 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
     
     /// Joins an existing squad by code.
     public func joinSquad(code: String, customName: String? = nil, customBike: String? = nil) async throws {
+        _ = try await firebaseService.ensureAuthToken()
+        if let authUid = userDefaults.string(forKey: "firebase_auth_uid"), !authUid.isEmpty {
+            self.myUserId = authUid
+        }
+        
         let normalizedCode = SquadCodeGenerator.normalize(code)
         guard SquadCodeGenerator.isValid(normalizedCode) else {
             throw NSError(domain: "SquadManager", code: 400, userInfo: [NSLocalizedDescriptionKey: "Invalid squad code format"])
