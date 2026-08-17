@@ -381,8 +381,9 @@ struct NavigationTabView: View {
                     }
                 }
                 .padding(.trailing, 16)
-                .padding(.top, viewModel.navState != .idle ? 80 : (viewModel.isRoutePlannerExpanded ? 210 : 80))
+                .padding(.top, viewModel.navState != .idle ? 80 : (viewModel.isRoutePlannerExpanded ? (squadManager.isInSquad ? 260 : 210) : (squadManager.isInSquad ? 135 : 80)))
                 .animation(.spring(response: 0.35, dampingFraction: 0.75), value: viewModel.isRoutePlannerExpanded)
+                .animation(.spring(response: 0.35, dampingFraction: 0.75), value: squadManager.isInSquad)
                 .opacity((isOriginFocused || isDestFocused || !viewModel.searchResults.isEmpty) ? 0 : 1)
             }
             

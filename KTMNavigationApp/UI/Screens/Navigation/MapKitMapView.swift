@@ -230,10 +230,23 @@ struct MapKitMapView: UIViewRepresentable {
             let activeMembers = members.filter { $0.id != currentUserId && $0.lat != 0.0 && $0.lng != 0.0 }
             let activeIds = Set(activeMembers.map { $0.id })
             
-            // Remove annotations for members who left
+            // Remove any SquadRiderAnnotations from the map that are no longer active
+            let currentSquadAnnotations = mapView.annotations.compactMap { $0 as? SquadRiderAnnotation }
+            for annotation in currentSquadAnnotations where !activeIds.contains(annotation.memberId) {
+                mapView.removeAnnotation(annotation)
+                squadAnnotationsMap.removeValue(forKey: annotation.memberId)
+            }
+            
             for (id, annotation) in squadAnnotationsMap where !activeIds.contains(id) {
                 mapView.removeAnnotation(annotation)
                 squadAnnotationsMap.removeValue(forKey: id)
+            }
+            
+            guard !activeMembers.isEmpty else {
+                let allSquadOnMap = mapView.annotations.compactMap { $0 as? SquadRiderAnnotation }
+                mapView.removeAnnotations(allSquadOnMap)
+                squadAnnotationsMap.removeAll()
+                return
             }
             
             // Add or update annotations
@@ -241,7 +254,7 @@ struct MapKitMapView: UIViewRepresentable {
                 if let existing = squadAnnotationsMap[member.id] {
                     existing.member = member
                     if existing.coordinate.latitude != member.lat || existing.coordinate.longitude != member.lng {
-                        UIView.animate(withDuration: 1.0, delay: 0, options: [.curveEaseInOut, .allowUserInteraction], animations: {
+                        UIView.animate(withDuration: 0.8, delay: 0, options: [.curveEaseInOut, .allowUserInteraction], animations: {
                             existing.coordinate = member.coordinate
                         })
                     }

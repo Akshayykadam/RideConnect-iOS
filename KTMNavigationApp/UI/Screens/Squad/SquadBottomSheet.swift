@@ -140,9 +140,6 @@ public struct SquadBottomSheet: View {
             selectedBikeModel = viewModel.getBikeModel()
             selectedColorHex = viewModel.getRiderColor()
         }
-        .sheet(isPresented: $isShowingShareSheet) {
-            ActivityViewController(activityItems: [shareText])
-        }
     }
     
     // MARK: - Subviews
@@ -492,29 +489,43 @@ public struct SquadBottomSheet: View {
                     // Copy Button (2-Cut styling)
                     Button(action: {
                         UIPasteboard.general.string = squad.code
-                        KTMHaptics.light()
-                        isCopiedAlert = true
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                            isCopiedAlert = false
+                        UIPasteboard.general.setValue(squad.code, forPasteboardType: "public.utf8-plain-text")
+                        KTMHaptics.success()
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            isCopiedAlert = true
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                            withAnimation(.easeOut) {
+                                isCopiedAlert = false
+                            }
                         }
                     }) {
-                        Image(systemName: isCopiedAlert ? "checkmark" : "doc.on.doc")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundColor(.white)
-                            .frame(width: 38, height: 38)
-                            .background(KTMColors.surface)
-                            .clipShape(KTMCutCornerShape(cutSize: 6))
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 6)
-                                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                            )
+                        HStack(spacing: 4) {
+                            Image(systemName: isCopiedAlert ? "checkmark.circle.fill" : "doc.on.doc")
+                                .font(.system(size: 13, weight: .bold))
+                            if isCopiedAlert {
+                                Text("COPIED")
+                                    .font(KTMFonts.labelSmall(size: 10))
+                                    .fontWeight(.bold)
+                            }
+                        }
+                        .foregroundColor(isCopiedAlert ? KTMColors.success : .white)
+                        .padding(.horizontal, isCopiedAlert ? 10 : 0)
+                        .frame(height: 38)
+                        .frame(minWidth: 38)
+                        .background(isCopiedAlert ? KTMColors.success.opacity(0.18) : KTMColors.surface)
+                        .clipShape(KTMCutCornerShape(cutSize: 6))
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 6)
+                                .stroke(isCopiedAlert ? KTMColors.success : KTMColors.surfaceHighlight, lineWidth: 1)
+                        )
                     }
                     
-                    // Share Button (2-Cut styling)
+                    // Share Button (2-Cut styling with Native ShareHelper)
                     Button(action: {
-                        shareText = "Join my KTM Squad ride on RideConnect! Code: \(squad.code)"
-                        isShowingShareSheet = true
-                        KTMHaptics.light()
+                        KTMHaptics.medium()
+                        let message = "Join my KTM Squad ride on RideConnect!\nSquad Code: \(squad.code)\n\nEnter this code in the app to join our live group radar."
+                        ShareHelper.share(text: message)
                     }) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 14, weight: .bold))
@@ -777,15 +788,41 @@ extension Color {
     }
 }
 
-// MARK: - Activity View Controller Helper
+// MARK: - Native Share Helper
 
-struct ActivityViewController: UIViewControllerRepresentable {
-    var activityItems: [Any]
-    var applicationActivities: [UIActivity]? = nil
-
-    func makeUIViewController(context: UIViewControllerRepresentableContext<ActivityViewController>) -> UIActivityViewController {
-        UIActivityViewController(activityItems: activityItems, applicationActivities: applicationActivities)
+public enum ShareHelper {
+    /// Universally presents the native iOS UIActivityViewController on the topmost view controller.
+    @MainActor
+    public static func share(text: String, subject: String? = "Join KTM Squad Ride", from sourceView: UIView? = nil) {
+        guard let windowScene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive }) ?? UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+              let keyWindow = windowScene.windows.first(where: { $0.isKeyWindow }) ?? windowScene.windows.first,
+              let rootVC = keyWindow.rootViewController else {
+            return
+        }
+        
+        var topVC = rootVC
+        while let presented = topVC.presentedViewController {
+            topVC = presented
+        }
+        
+        let activityVC = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        if let sub = subject {
+            activityVC.setValue(sub, forKey: "subject")
+        }
+        
+        if let popover = activityVC.popoverPresentationController {
+            if let source = sourceView {
+                popover.sourceView = source
+                popover.sourceRect = source.bounds
+            } else {
+                popover.sourceView = topVC.view
+                popover.sourceRect = CGRect(x: topVC.view.bounds.midX, y: topVC.view.bounds.midY, width: 0, height: 0)
+                popover.permittedArrowDirections = []
+            }
+        }
+        
+        topVC.present(activityVC, animated: true, completion: nil)
     }
-
-    func updateUIViewController(_ uiViewController: UIActivityViewController, context: UIViewControllerRepresentableContext<ActivityViewController>) {}
 }

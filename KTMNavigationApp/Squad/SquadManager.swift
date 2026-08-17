@@ -406,11 +406,23 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             return
         }
         
+        if squad.status == .ended {
+            firebaseService.stopListening()
+            DispatchQueue.main.async {
+                self.currentSquad = nil
+                self.isInSquad = false
+                self.squadMembers = []
+                self.squadAlerts = []
+            }
+            announceVoice("Squad ride ended")
+            return
+        }
+        
         let prevSquad = self.currentSquad
         
         DispatchQueue.main.async {
             self.currentSquad = squad
-            self.isInSquad = (squad.status != .ended)
+            self.isInSquad = true
             self.squadMembers = squad.members
             self.squadAlerts = squad.alerts
         }
