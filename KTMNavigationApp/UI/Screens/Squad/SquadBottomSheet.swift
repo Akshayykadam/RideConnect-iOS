@@ -80,13 +80,30 @@ public struct SquadBottomSheet: View {
                     
                     Spacer()
                     
-                    Button(action: {
-                        KTMHaptics.light()
-                        onDismiss()
-                    }) {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundColor(Color.white.opacity(0.4))
+                    HStack(spacing: 8) {
+                        Button(action: {
+                            KTMHaptics.light()
+                            viewModel.toggleSquadSound()
+                        }) {
+                            Image(systemName: viewModel.isSoundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(viewModel.isSoundEnabled ? KTMColors.orange : KTMColors.textSecondary)
+                                .frame(width: 34, height: 34)
+                                .background(viewModel.isSoundEnabled ? KTMColors.orange.opacity(0.15) : KTMColors.surfaceElevated)
+                                .clipShape(Circle())
+                        }
+                        .accessibilityLabel(viewModel.isSoundEnabled ? "Squad audio active" : "Squad audio muted")
+                        .accessibilityHint("Double tap to toggle independent squad audio")
+                        
+                        Button(action: {
+                            KTMHaptics.light()
+                            onDismiss()
+                        }) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 22))
+                                .foregroundColor(Color.white.opacity(0.4))
+                        }
+                        .accessibilityLabel("Close squad sheet")
                     }
                 }
                 .padding(.horizontal, 20)
@@ -131,6 +148,8 @@ public struct SquadBottomSheet: View {
                             } else {
                                 JoinSquadSection
                             }
+                            
+                            SquadAudioSettingsCard
                         } else if let squad = viewModel.currentSquad {
                             // ─── ACTIVE SQUAD VIEW: Code Card + Radar + Actions ─────────
                             ActiveSquadView(squad: squad)
@@ -743,6 +762,9 @@ public struct SquadBottomSheet: View {
                 }
             }
             
+            // Squad Audio & Intercom Preferences Card
+            SquadAudioSettingsCard
+            
             // Leave or End Squad Button (2-Cut styling)
             Button(action: {
                 KTMHaptics.medium()
@@ -770,6 +792,91 @@ public struct SquadBottomSheet: View {
                 )
             }
         }
+    }
+    
+    @ViewBuilder
+    private var SquadAudioSettingsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                ZStack {
+                    KTMCutCornerShape(cutSize: 6)
+                        .fill(viewModel.isSoundEnabled ? KTMColors.orange.opacity(0.15) : KTMColors.surfaceElevated)
+                        .frame(width: 34, height: 34)
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 6)
+                                .stroke(viewModel.isSoundEnabled ? KTMColors.orange.opacity(0.4) : KTMColors.surfaceHighlight, lineWidth: 1)
+                        )
+                    
+                    Image(systemName: viewModel.isSoundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(viewModel.isSoundEnabled ? KTMColors.orange : KTMColors.textSecondary)
+                }
+                
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("SQUAD AUDIO & HELMET ALERTS")
+                        .font(KTMFonts.labelSmall(size: 11))
+                        .foregroundColor(.white)
+                        .tracking(0.6)
+                    
+                    Text(viewModel.isSoundEnabled ? "Active • Independent of Navigation Sound" : "Squad Audio Muted (Independent)")
+                        .font(KTMFonts.labelSmall(size: 10))
+                        .foregroundColor(viewModel.isSoundEnabled ? KTMColors.success : KTMColors.textSecondary)
+                }
+                
+                Spacer()
+                
+                Button(action: {
+                    KTMHaptics.light()
+                    SquadSoundManager.shared.play(.connected, announcement: "Squad audio active")
+                }) {
+                    Text("TEST")
+                        .font(KTMFonts.labelSmall(size: 10))
+                        .foregroundColor(viewModel.isSoundEnabled ? KTMColors.orange : KTMColors.textSecondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(viewModel.isSoundEnabled ? KTMColors.orange.opacity(0.12) : KTMColors.surfaceElevated)
+                        .clipShape(KTMCutCornerShape(cutSize: 6))
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 6)
+                                .stroke(viewModel.isSoundEnabled ? KTMColors.orange.opacity(0.6) : KTMColors.surfaceHighlight, lineWidth: 1)
+                        )
+                }
+                .accessibilityLabel("Test squad audio chime")
+            }
+            
+            Divider().background(KTMColors.surfaceHighlight.opacity(0.6))
+            
+            // Sound Chimes Toggle
+            Toggle(isOn: Binding(
+                get: { viewModel.isSoundEffectsEnabled && viewModel.isSoundEnabled },
+                set: { viewModel.setSoundEffectsEnabled($0) }
+            )) {
+                Text("Sound Chimes (Join/SOS/Leave)")
+                    .font(KTMFonts.bodyRegular(size: 12))
+                    .foregroundColor(KTMColors.textPrimary)
+            }
+            .tint(KTMColors.orange)
+            .disabled(!viewModel.isSoundEnabled)
+            
+            // Voice Prompts Toggle
+            Toggle(isOn: Binding(
+                get: { viewModel.isVoicePromptsEnabled && viewModel.isSoundEnabled },
+                set: { viewModel.setVoicePromptsEnabled($0) }
+            )) {
+                Text("Voice Announcements (Spoken)")
+                    .font(KTMFonts.bodyRegular(size: 12))
+                    .foregroundColor(KTMColors.textPrimary)
+            }
+            .tint(KTMColors.orange)
+            .disabled(!viewModel.isSoundEnabled)
+        }
+        .padding(14)
+        .background(KTMColors.surfaceElevated)
+        .clipShape(KTMCutCornerShape(cutSize: 12))
+        .overlay(
+            KTMCutCornerShape(cutSize: 12)
+                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+        )
     }
     
     @ViewBuilder

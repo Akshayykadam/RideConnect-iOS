@@ -187,8 +187,12 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             DeviceSensorProvider.shared.refreshTrackingState()
         }
         
+        self.lastProcessedAlertTimestamp = nowMs
         firebaseService.startListening(to: code)
-        announceVoice("Squad created. Code is \(code.replacingOccurrences(of: "-", with: " "))")
+        SquadSoundManager.shared.play(
+            .connected,
+            announcement: "Squad created. Code is \(code.replacingOccurrences(of: "-", with: " "))"
+        )
         logger.info("[SQUAD] Created squad: \(code) (\(name))")
         return code
     }
@@ -255,8 +259,12 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             DeviceSensorProvider.shared.refreshTrackingState()
         }
         
+        self.lastProcessedAlertTimestamp = nowMs
         firebaseService.startListening(to: normalizedCode)
-        announceVoice("Joined \(squad.name)")
+        SquadSoundManager.shared.play(
+            .connected,
+            announcement: "Joined \(squad.name)"
+        )
         logger.info("[SQUAD] Joined squad: \(normalizedCode)")
     }
     
@@ -289,7 +297,10 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             DeviceSensorProvider.shared.refreshTrackingState()
         }
         
-        announceVoice("Left squad ride")
+        SquadSoundManager.shared.play(
+            .disconnected,
+            announcement: "Left squad ride"
+        )
         logger.info("[SQUAD] Left squad: \(code)")
     }
     
@@ -313,7 +324,10 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             DeviceSensorProvider.shared.refreshTrackingState()
         }
         
-        announceVoice("Squad ride finished")
+        SquadSoundManager.shared.play(
+            .disconnected,
+            announcement: "Squad ride finished"
+        )
         logger.info("[SQUAD] Ended squad ride: \(code)")
     }
     
@@ -389,7 +403,10 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             try? await firebaseService.patchMemberFields(code: squad.code, userId: myUserId, fields: ["status": RiderStatus.sos.rawValue])
             sendAlert(type: .sos, message: "🚨 SOS: \(getDisplayName()) needs help!")
         }
-        announceVoice("Emergency SOS triggered for your squad")
+        SquadSoundManager.shared.play(
+            .sos,
+            announcement: "Emergency SOS triggered for your squad"
+        )
     }
     
     public func cancelSOS() {
@@ -410,14 +427,20 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
         guard let squad = currentSquad, squad.isLeader(myUserId) else { return }
         Task {
             try? await firebaseService.setSweeper(code: squad.code, memberId: memberId)
+            let memberName = squad.members.first(where: { $0.id == memberId })?.name ?? "Rider"
+            SquadSoundManager.shared.play(.roleChanged, announcement: "\(memberName) assigned as Sweeper")
         }
     }
     
     public func toggleSweeper(memberId: String) {
         guard let squad = currentSquad, squad.isLeader(myUserId) else { return }
-        let newSweeper = squad.sweeperId == memberId ? "" : memberId
+        let isSweeper = squad.sweeperId == memberId
+        let newSweeper = isSweeper ? "" : memberId
         Task {
             try? await firebaseService.setSweeper(code: squad.code, memberId: newSweeper)
+            let memberName = squad.members.first(where: { $0.id == memberId })?.name ?? "Rider"
+            let desc = isSweeper ? "removed from Sweeper" : "assigned as Sweeper"
+            SquadSoundManager.shared.play(.roleChanged, announcement: "\(memberName) \(desc)")
         }
     }
     
@@ -427,6 +450,7 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             try? await firebaseService.transferLeadership(code: squad.code, oldLeaderId: myUserId, newLeaderId: newLeaderId)
             let newLeaderName = squad.members.first(where: { $0.id == newLeaderId })?.name ?? "rider"
             sendAlert(type: .routeChanged, message: "Leadership transferred to \(newLeaderName)")
+            SquadSoundManager.shared.play(.roleChanged, announcement: "Leadership transferred to \(newLeaderName)")
         }
     }
     
@@ -455,6 +479,10 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
                     DispatchQueue.main.async {
                         self.stragglerAlert = "⚠️ Rider \(member.name) is \(formatted) behind!"
                     }
+                    SquadSoundManager.shared.play(
+                        .gapWarning,
+                        announcement: "Rider \(member.name) is \(formatted) behind the squad"
+                    )
                     return
                 }
             }
@@ -484,7 +512,10 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
                 self.squadAlerts = []
                 DeviceSensorProvider.shared.refreshTrackingState()
             }
-            announceVoice("Squad ride ended")
+            SquadSoundManager.shared.play(
+                .disconnected,
+                announcement: "Squad ride ended"
+            )
             return
         }
         
@@ -503,7 +534,10 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
                 let prevDest = prevSquad?.destination
                 if prevDest?.latitude != dest.latitude || prevDest?.longitude != dest.longitude {
                     logger.info("[SQUAD] Leader updated destination: \(dest.name)")
-                    announceVoice("Route updated to \(dest.name)")
+                    SquadSoundManager.shared.play(
+                        .routeChanged,
+                        announcement: "Route updated to \(dest.name)"
+                    )
                     NotificationCenter.default.post(
                         name: Notification.Name("SquadDestinationUpdatedNotification"),
                         object: nil,
@@ -525,15 +559,43 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
     }
     
     private func processIncomingAlerts(_ alerts: [SquadAlert]) {
-        let recentAlerts = alerts.filter { $0.timestamp > lastProcessedAlertTimestamp && $0.senderId != myUserId }
+        let recentAlerts = alerts
+            .filter { $0.timestamp > lastProcessedAlertTimestamp && $0.senderId != myUserId }
+            .sorted(by: { $0.timestamp < $1.timestamp })
         guard !recentAlerts.isEmpty else { return }
         
         for alert in recentAlerts {
             lastProcessedAlertTimestamp = max(lastProcessedAlertTimestamp, alert.timestamp)
             logger.info("[SQUAD-ALERT] Received alert: \(alert.type) - \(alert.message)")
             
-            // 1. Voice prompt
-            announceVoice(alert.message)
+            // 1. Play dedicated sound chime & announcement
+            let soundEvent: SquadSoundEvent
+            switch alert.getAlertType() {
+            case .sos: soundEvent = .sos
+            case .riderJoined: soundEvent = .riderJoined
+            case .riderLeft: soundEvent = .riderLeft
+            case .regroup: soundEvent = .regroup
+            case .routeChanged: soundEvent = .routeChanged
+            case .gapWarning, .riderStopped: soundEvent = .gapWarning
+            }
+            
+            let sender = alert.senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Rider" : alert.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let announcementText: String
+            let rawMsg = alert.message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !rawMsg.isEmpty {
+                announcementText = rawMsg
+            } else {
+                switch alert.getAlertType() {
+                case .sos: announcementText = "Emergency SOS from \(sender)"
+                case .riderJoined: announcementText = "\(sender) joined the squad"
+                case .riderLeft: announcementText = "\(sender) left the squad"
+                case .regroup: announcementText = "Regroup requested by \(sender)"
+                case .routeChanged: announcementText = "Squad route updated"
+                case .gapWarning, .riderStopped: announcementText = "Rider alert from \(sender)"
+                }
+            }
+            
+            SquadSoundManager.shared.play(soundEvent, announcement: announcementText)
             
             // 2. TFT Dashboard alert
             let line1: String
@@ -545,13 +607,13 @@ public final class SquadManager: ObservableObject, @unchecked Sendable {
             case .routeChanged: line1 = "ROUTE CHANGED"
             default: line1 = "SQUAD ALERT"
             }
-            let line2 = String(alert.message.prefix(20))
+            let line2 = String(announcementText.prefix(20))
             NavigationEngine.shared.displaySquadAlert(line1: line1, line2: line2)
         }
     }
     
     private func announceVoice(_ text: String) {
-        VoiceGuidanceManager.shared.speakDirect(text, isInterrupt: true)
+        SquadSoundManager.shared.speak(text, isInterrupt: true)
     }
     
     private func getBatteryLevel() -> Int {

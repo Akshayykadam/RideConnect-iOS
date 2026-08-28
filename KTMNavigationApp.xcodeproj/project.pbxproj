@@ -96,12 +96,14 @@
 		SQB0F001000000000000002 /* SquadCodeGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000002 /* SquadCodeGenerator.swift */; };
 		SQB0F001000000000000003 /* SquadFirebaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000003 /* SquadFirebaseService.swift */; };
 		SQB0F001000000000000004 /* SquadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000004 /* SquadManager.swift */; };
+		SQB0F001000000000000007 /* SquadSoundManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000009 /* SquadSoundManager.swift */; };
 		SQB0F001000000000000005 /* SquadViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000005 /* SquadViewModel.swift */; };
 		SQB0F001000000000000006 /* SquadBottomSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = SQ00F001000000000000006 /* SquadBottomSheet.swift */; };
 		FTUB0F01000000000000001 /* FtueModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = FTU00F01000000000000001 /* FtueModels.swift */; };
 		FTUB0F01000000000000002 /* FtueManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = FTU00F01000000000000002 /* FtueManager.swift */; };
 		FTUB0F01000000000000003 /* FtueTargetModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = FTU00F01000000000000003 /* FtueTargetModifier.swift */; };
 		FTUB0F01000000000000004 /* FtueOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FTU00F01000000000000004 /* FtueOverlayView.swift */; };
+		LNG00010000000000000001 /* LanguageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = LNG00010000000000000002 /* LanguageManager.swift */; };
 		G000F0010000000000000002 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = G000F0010000000000000001 /* GoogleService-Info.plist */; };
 /* End PBXBuildFile section */
 
@@ -198,12 +200,14 @@
 		SQ00F001000000000000002 /* SquadCodeGenerator.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadCodeGenerator.swift; sourceTree = "<group>"; };
 		SQ00F001000000000000003 /* SquadFirebaseService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadFirebaseService.swift; sourceTree = "<group>"; };
 		SQ00F001000000000000004 /* SquadManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadManager.swift; sourceTree = "<group>"; };
+		SQ00F001000000000000009 /* SquadSoundManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadSoundManager.swift; sourceTree = "<group>"; };
 		SQ00F001000000000000005 /* SquadViewModel.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadViewModel.swift; sourceTree = "<group>"; };
 		SQ00F001000000000000006 /* SquadBottomSheet.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SquadBottomSheet.swift; sourceTree = "<group>"; };
 		FTU00F01000000000000001 /* FtueModels.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FtueModels.swift; sourceTree = "<group>"; };
 		FTU00F01000000000000002 /* FtueManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FtueManager.swift; sourceTree = "<group>"; };
 		FTU00F01000000000000003 /* FtueTargetModifier.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FtueTargetModifier.swift; sourceTree = "<group>"; };
 		FTU00F01000000000000004 /* FtueOverlayView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FtueOverlayView.swift; sourceTree = "<group>"; };
+		LNG00010000000000000002 /* LanguageManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LanguageManager.swift; sourceTree = "<group>"; };
 		G000F0010000000000000001 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -391,6 +395,7 @@
 				F1F0029F2A2EAE2F0000009C /* PlusCodeDecoder.swift */,
 				F1F0029F2A2EAE2F0000009D /* DistanceQuantizer.swift */,
 				SHRF0F01000000000000001 /* ShareHelper.swift */,
+				LNG00010000000000000002 /* LanguageManager.swift */,
 			);
 			path = Utils;
 			sourceTree = "<group>";
@@ -610,6 +615,7 @@
 				SQ00F001000000000000002 /* SquadCodeGenerator.swift */,
 				SQ00F001000000000000003 /* SquadFirebaseService.swift */,
 				SQ00F001000000000000004 /* SquadManager.swift */,
+				SQ00F001000000000000009 /* SquadSoundManager.swift */,
 			);
 			path = Squad;
 			sourceTree = "<group>";
@@ -851,12 +857,14 @@
 				SQB0F001000000000000002 /* SquadCodeGenerator.swift in Sources */,
 				SQB0F001000000000000003 /* SquadFirebaseService.swift in Sources */,
 				SQB0F001000000000000004 /* SquadManager.swift in Sources */,
+				SQB0F001000000000000007 /* SquadSoundManager.swift in Sources */,
 				SQB0F001000000000000005 /* SquadViewModel.swift in Sources */,
 				SQB0F001000000000000006 /* SquadBottomSheet.swift in Sources */,
 				FTUB0F01000000000000001 /* FtueModels.swift in Sources */,
 				FTUB0F01000000000000002 /* FtueManager.swift in Sources */,
 				FTUB0F01000000000000003 /* FtueTargetModifier.swift in Sources */,
 				FTUB0F01000000000000004 /* FtueOverlayView.swift in Sources */,
+				LNG00010000000000000001 /* LanguageManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

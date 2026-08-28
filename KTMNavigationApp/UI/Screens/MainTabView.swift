@@ -53,6 +53,7 @@ struct MainTabView: View {
     @State private var selectedTab: Tab = .dashboard
     @StateObject private var viewModel = MainTabViewModel()
     @ObservedObject private var ftueManager = FtueManager.shared
+    @ObservedObject private var langManager = LanguageManager.shared
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
     
     enum Tab {
@@ -108,17 +109,17 @@ struct MainTabView: View {
                     .frame(height: 1)
                 
                 HStack(spacing: 4) {
-                    TabButton(type: .dashboard, label: "DASH", systemImage: "square.grid.2x2.fill", showBadge: viewModel.isBluetoothConnected, badgeColor: KTMColors.success)
+                    TabButton(type: .dashboard, label: KTMString("tab_dash"), systemImage: "square.grid.2x2.fill", showBadge: viewModel.isBluetoothConnected, badgeColor: KTMColors.success)
                         .ftueTarget(.dashboardTab, shape: .roundedRect)
                     
-                    TabButton(type: .navigation, label: "NAV", systemImage: "location.fill", showBadge: viewModel.isNavigating, badgeColor: KTMColors.orange)
+                    TabButton(type: .navigation, label: KTMString("tab_nav"), systemImage: "location.fill", showBadge: viewModel.isNavigating, badgeColor: KTMColors.orange)
                     
-                    TabButton(type: .rides, label: "RIDES", systemImage: "clock.arrow.circlepath", showBadge: viewModel.isRecording, badgeColor: KTMColors.error)
+                    TabButton(type: .rides, label: KTMString("tab_rides"), systemImage: "clock.arrow.circlepath", showBadge: viewModel.isRecording, badgeColor: KTMColors.error)
                         .ftueTarget(.ridesTab, shape: .roundedRect)
 
-                    TabButton(type: .fuel, label: "FUEL", systemImage: "fuelpump.fill", showBadge: false, badgeColor: .clear)
+                    TabButton(type: .fuel, label: KTMString("tab_fuel"), systemImage: "fuelpump.fill", showBadge: false, badgeColor: .clear)
 
-                    TabButton(type: .settings, label: "SETTINGS", systemImage: "gearshape.fill", showBadge: false, badgeColor: .clear)
+                    TabButton(type: .settings, label: KTMString("tab_settings"), systemImage: "gearshape.fill", showBadge: false, badgeColor: .clear)
                 }
                 .padding(.horizontal, 8)
                 .padding(.top, 8)

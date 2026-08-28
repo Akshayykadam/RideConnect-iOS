@@ -281,6 +281,11 @@ struct KTMHaptics {
         generator.impactOccurred()
     }
     
+    static func selection() {
+        let generator = UISelectionFeedbackGenerator()
+        generator.selectionChanged()
+    }
+    
     static func success() {
         let generator = UINotificationFeedbackGenerator()
         generator.notificationOccurred(.success)

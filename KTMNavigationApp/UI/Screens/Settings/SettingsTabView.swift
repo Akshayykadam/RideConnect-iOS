@@ -16,12 +16,14 @@ struct SettingsTabView: View {
     @State private var showResetAlert = false
     @State private var showFaqDialog = false
     @State private var showSetupGuide = false
+    @State private var showLanguageDialog = false
     
     @State private var checkingForUpdates = false
     @State private var showUpdateAlert = false
     @State private var updateAlertMessage = ""
     
     @ObservedObject private var logCollector = KTMLogCollector.shared
+    @ObservedObject private var langManager = LanguageManager.shared
     
     var body: some View {
         ZStack {
@@ -31,12 +33,12 @@ struct SettingsTabView: View {
                     VStack(alignment: .leading, spacing: 24) {
                         // ─── Header Title ─────────────────────────────────────────
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("SETTINGS")
+                            Text(KTMString("settings_title"))
                                 .font(KTMFonts.titleLarge(size: 24))
                                 .foregroundColor(KTMColors.textPrimary)
                                 .tracking(1.5)
                             
-                            Text("Configure Bluetooth, units, and companion telemetry.")
+                            Text(KTMString("settings_sub"))
                                 .font(KTMFonts.bodyRegular(size: 13))
                                 .foregroundColor(KTMColors.textSecondary)
                         }
@@ -54,16 +56,29 @@ struct SettingsTabView: View {
                             .frame(height: 1)
                             .padding(.horizontal, 24)
                         
+                        // ─── Localization Section ─────────────────────────────────
+                        SettingsSection(title: KTMString("settings_section_localization")) {
+                            SettingsItemRow(
+                                iconName: "globe",
+                                title: KTMString("settings_language_title"),
+                                subtitle: "\(langManager.currentOption.flag)  \(langManager.currentOption.displayName) (\(langManager.currentOption.englishName))"
+                            ) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    showLanguageDialog = true
+                                }
+                            }
+                        }
+                        
                         // ─── Bluetooth Section ────────────────────────────────────
-                        SettingsSection(title: "BLUETOOTH") {
-                            SettingsToggleRow(iconName: "bluetooth", title: "Auto Reconnect", subtitle: "Automatically reconnect on disconnect", isOn: $autoReconnect)
+                        SettingsSection(title: KTMString("settings_section_bluetooth")) {
+                            SettingsToggleRow(iconName: "bluetooth", title: KTMString("settings_auto_reconnect"), subtitle: KTMString("settings_auto_reconnect"), isOn: $autoReconnect)
                         }
                         
                         // ─── Navigation Section ───────────────────────────────────
-                        SettingsSection(title: "NAVIGATION") {
-                            SettingsToggleRow(iconName: "speaker.wave.2.fill", title: "Voice Guidance", subtitle: isVoiceEnabled ? "Spoken turn instructions over Bluetooth" : "Voice guidance muted", isOn: $isVoiceEnabled)
+                        SettingsSection(title: KTMString("settings_section_navigation")) {
+                            SettingsToggleRow(iconName: "speaker.wave.2.fill", title: KTMString("settings_voice_guidance"), subtitle: isVoiceEnabled ? "Spoken turn instructions over Bluetooth" : "Voice guidance muted", isOn: $isVoiceEnabled)
                             SettingsToggleRow(iconName: "moon.fill", title: "Map Dark Mode", subtitle: isMapDark ? "Dark theme for high contrast night riding" : "Light map theme", isOn: $isMapDark)
-                            SettingsToggleRow(iconName: "ruler", title: "Metric Units", subtitle: useMetric ? "Using kilometers/meters/°C" : "Using miles/feet/°F", isOn: $useMetric)
+                            SettingsToggleRow(iconName: "ruler", title: KTMString("settings_metric_units"), subtitle: useMetric ? "Using kilometers/meters/°C" : "Using miles/feet/°F", isOn: $useMetric)
                         }
                         
                         // ─── Motorcycle Section ───────────────────────────────────
@@ -83,18 +98,18 @@ struct SettingsTabView: View {
                         }
                         
                         // ─── About Section ────────────────────────────────────────
-                        SettingsSection(title: "ABOUT") {
+                        SettingsSection(title: KTMString("settings_section_about")) {
                             SettingsItemRow(iconName: "safari.fill", title: "Interactive Guided Tour", subtitle: "Restart interactive spotlight walkthrough") {
                                 FtueManager.shared.resetTour()
                             }
                             
-                            SettingsItemRow(iconName: "info.circle", title: "iOS Setup Guide", subtitle: "4-step minimal iOS setup walkthrough") {
+                            SettingsItemRow(iconName: "info.circle", title: KTMString("setup_guide"), subtitle: "4-step minimal iOS setup walkthrough") {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showSetupGuide = true
                                 }
                             }
                             
-                            SettingsItemRow(iconName: "questionmark.circle", title: "Help & Support", subtitle: "FAQ and troubleshooting details") {
+                            SettingsItemRow(iconName: "questionmark.circle", title: KTMString("settings_help_support"), subtitle: "FAQ and troubleshooting details") {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showFaqDialog = true
                                 }
@@ -127,6 +142,91 @@ struct SettingsTabView: View {
                         
                         Spacer().frame(height: 56)
                     }
+                }
+                
+                // ─── Select Language Dialog popup ──────────────────────────────
+                if showLanguageDialog {
+                    ZStack {
+                        Color.black.opacity(0.8)
+                            .edgesIgnoringSafeArea(.all)
+                            .onTapGesture {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    showLanguageDialog = false
+                                }
+                            }
+                        
+                        VStack(spacing: 16) {
+                            Text(KTMString("settings_select_lang_dialog"))
+                                .font(KTMFonts.titleLarge(size: 18))
+                                .foregroundColor(KTMColors.orange)
+                                .tracking(1.5)
+                            
+                            VStack(spacing: 8) {
+                                ForEach(LanguageManager.supportedLanguages) { lang in
+                                    let isSelected = langManager.currentLanguage == lang.code
+                                    Button(action: {
+                                        KTMHaptics.selection()
+                                        langManager.setLanguage(lang.code)
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                            showLanguageDialog = false
+                                        }
+                                    }) {
+                                        HStack(spacing: 14) {
+                                            Text(lang.flag)
+                                                .font(.system(size: 22))
+                                            
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(lang.displayName)
+                                                    .font(KTMFonts.titleLarge(size: 15))
+                                                    .foregroundColor(isSelected ? KTMColors.textPrimary : KTMColors.textPrimary.opacity(0.85))
+                                                Text(lang.englishName)
+                                                    .font(KTMFonts.bodyRegular(size: 11))
+                                                    .foregroundColor(isSelected ? KTMColors.orange : KTMColors.textSecondary)
+                                            }
+                                            
+                                            Spacer()
+                                            
+                                            ZStack {
+                                                Circle()
+                                                    .stroke(isSelected ? KTMColors.orange : KTMColors.textSecondary.opacity(0.4), lineWidth: 1.5)
+                                                    .frame(width: 20, height: 20)
+                                                
+                                                if isSelected {
+                                                    Circle()
+                                                        .fill(KTMColors.orange)
+                                                        .frame(width: 10, height: 10)
+                                                }
+                                            }
+                                        }
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 10)
+                                        .background(isSelected ? KTMColors.orange.opacity(0.12) : KTMColors.black.opacity(0.6))
+                                        .clipShape(KTMCutCornerShape(cutSize: 6))
+                                        .overlay(
+                                            KTMCutCornerShape(cutSize: 6)
+                                                .stroke(isSelected ? KTMColors.orange : KTMColors.surfaceHighlight, lineWidth: 1)
+                                        )
+                                    }
+                                    .buttonStyle(PlainButtonStyle())
+                                }
+                            }
+                            
+                            KTMButton(text: "CANCEL", outlined: true) {
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    showLanguageDialog = false
+                                }
+                            }
+                        }
+                        .padding(.all, 24)
+                        .background(KTMColors.darkGray)
+                        .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 2)
+                        )
+                        .padding(.horizontal, 24)
+                    }
+                    .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
                 }
                 
                 // ─── Select Motorcycle Dialog popup ──────────────────────────────

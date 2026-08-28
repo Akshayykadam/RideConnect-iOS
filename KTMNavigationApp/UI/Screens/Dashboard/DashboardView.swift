@@ -67,31 +67,47 @@ struct HeaderStatCard: View {
     let value: String
     let label: String
     let isPrimary: Bool
+    var isHighlighted: Bool = false
     let action: () -> Void
     
     var body: some View {
         KTMTactileButton(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: iconName)
-                    .foregroundColor(isPrimary ? KTMColors.orange : KTMColors.textSecondary)
-                    .font(.system(size: 16, weight: .bold))
+            VStack(spacing: 3) {
+                ZStack {
+                    if isHighlighted {
+                        Circle()
+                            .fill(KTMColors.orange)
+                            .frame(width: 20, height: 20)
+                        Image(systemName: iconName)
+                            .foregroundColor(KTMColors.black)
+                            .font(.system(size: 10, weight: .black))
+                    } else {
+                        Image(systemName: iconName)
+                            .foregroundColor(isPrimary ? KTMColors.orange : KTMColors.textSecondary)
+                            .font(.system(size: 14, weight: .bold))
+                    }
+                }
+                .frame(width: 22, height: 22)
                 
                 Text(value)
-                    .font(KTMFonts.titleLarge(size: 16))
-                    .foregroundColor(KTMColors.textPrimary)
+                    .font(KTMFonts.titleLarge(size: 13))
+                    .foregroundColor(isHighlighted ? KTMColors.orange : KTMColors.textPrimary)
                     .lineLimit(1)
                 
                 Text(label)
-                    .font(KTMFonts.labelSmall(size: 9))
+                    .font(KTMFonts.labelSmall(size: 7.5))
                     .foregroundColor(KTMColors.textTertiary)
+                    .tracking(0.8)
+                    .lineLimit(1)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(KTMColors.surfaceGradient)
-            .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 4)
+            .background(Color(red: 0.07, green: 0.08, blue: 0.09))
+            .clipShape(KTMCutCornerShape(cutSize: 10, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
             .overlay(
-                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
+                KTMCutCornerShape(cutSize: 10, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                    .stroke(isHighlighted ? KTMColors.orange.opacity(0.45) : Color(red: 0.14, green: 0.15, blue: 0.17), lineWidth: 1)
             )
         }
     }
@@ -273,21 +289,21 @@ struct DashboardView: View {
                 ScrollView {
                     VStack(spacing: 20) {
                         // ─── Stats Widgets Row ────────────────────────────────────────
-                        HStack(spacing: 12) {
-                            HeaderStatCard(iconName: "sun.max.fill", value: "\(viewModel.currentTemp ?? 24)°C", label: "TEMPERATURE", isPrimary: true) {
+                        HStack(spacing: 10) {
+                            HeaderStatCard(iconName: "sun.max.fill", value: "\(viewModel.currentTemp ?? 24)°C", label: "TEMPERATURE", isPrimary: true, isHighlighted: false) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .temperature
                                 }
                             }
                             
                             let direction = compassDirection(for: viewModel.heading)
-                            HeaderStatCard(iconName: "safari.fill", value: "\(viewModel.heading)° \(direction)", label: "HEADING", isPrimary: true) {
+                            HeaderStatCard(iconName: "safari.fill", value: "\(viewModel.heading)°", label: "HEADING \(direction)", isPrimary: true, isHighlighted: true) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .compass
                                 }
                             }
                             
-                            HeaderStatCard(iconName: "mountain.2.fill", value: UnitFormatter.formatAltitude(meters: Double(viewModel.altitude)).uppercased(), label: "ALTITUDE", isPrimary: true) {
+                            HeaderStatCard(iconName: "mountain.2.fill", value: UnitFormatter.formatAltitude(meters: Double(viewModel.altitude)).uppercased(), label: "ALTITUDE", isPrimary: false, isHighlighted: false) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .altitude
                                 }
@@ -451,7 +467,7 @@ struct DashboardView: View {
                                         Text(UnitFormatter.formatDistance(meters: Int(viewModel.currentRideDistance)))
                                             .font(KTMFonts.titleLarge(size: 20))
                                             .foregroundColor(KTMColors.textPrimary)
-                                        Text("DISTANCE")
+                                        Text(KTMString("rides_stat_distance"))
                                             .font(KTMFonts.labelSmall(size: 9))
                                             .foregroundColor(KTMColors.textTertiary)
                                     }
@@ -465,7 +481,7 @@ struct DashboardView: View {
                                         Text(String(format: "%02d:%02d", mins, secs))
                                             .font(KTMFonts.titleLarge(size: 20))
                                             .foregroundColor(KTMColors.textPrimary)
-                                        Text("DURATION")
+                                        Text(KTMString("rides_stat_duration"))
                                             .font(KTMFonts.labelSmall(size: 9))
                                             .foregroundColor(KTMColors.textTertiary)
                                     }

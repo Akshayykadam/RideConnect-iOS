@@ -182,4 +182,25 @@ public final class SquadViewModel: ObservableObject {
     public func distanceToMemberMeters(_ member: SquadMember) -> Double? {
         squadManager.distanceToMemberMeters(member)
     }
+    
+    @Published public var isSoundEnabled: Bool = SquadSoundManager.shared.isSoundEnabled
+    @Published public var isVoicePromptsEnabled: Bool = SquadSoundManager.shared.isVoicePromptsEnabled
+    @Published public var isSoundEffectsEnabled: Bool = SquadSoundManager.shared.isSoundEffectsEnabled
+    
+    public func toggleSquadSound() {
+        isSoundEnabled = SquadSoundManager.shared.toggleSound()
+        if isSoundEnabled {
+            SquadSoundManager.shared.play(.connected, announcement: "Squad audio active")
+        }
+    }
+    
+    public func setVoicePromptsEnabled(_ enabled: Bool) {
+        SquadSoundManager.shared.isVoicePromptsEnabled = enabled
+        isVoicePromptsEnabled = enabled
+    }
+    
+    public func setSoundEffectsEnabled(_ enabled: Bool) {
+        SquadSoundManager.shared.isSoundEffectsEnabled = enabled
+        isSoundEffectsEnabled = enabled
+    }
 }

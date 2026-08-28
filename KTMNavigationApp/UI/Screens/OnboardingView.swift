@@ -247,6 +247,102 @@ struct SmartNavigationIcon: View {
     }
 }
 
+// ─── Slide 0: Language Selection Slide ─────────────────────────────
+
+struct LanguageSelectionSlideView: View {
+    @ObservedObject private var langManager = LanguageManager.shared
+    
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 20) {
+                Spacer().frame(height: 10)
+                
+                // Header
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(KTMString("settings_section_localization"))
+                            .font(KTMFonts.labelSmall(size: 10))
+                            .fontWeight(.heavy)
+                            .foregroundColor(KTMColors.black)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(KTMColors.orange)
+                            .clipShape(KTMCutCornerShape(cutSize: 4))
+                        
+                        Text(KTMString("ready_to_race"))
+                            .font(KTMFonts.labelSmall(size: 11))
+                            .foregroundColor(KTMColors.orange)
+                            .tracking(2.0)
+                            .bold()
+                    }
+                    
+                    Text(KTMString("onboarding_lang_title"))
+                        .font(KTMFonts.titleLarge(size: 26)).italic()
+                        .foregroundColor(KTMColors.textPrimary)
+                        .tracking(1.0)
+                    
+                    Text(KTMString("onboarding_lang_sub"))
+                        .font(KTMFonts.bodyRegular(size: 13))
+                        .foregroundColor(KTMColors.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
+                
+                // 5 Language Cards
+                VStack(spacing: 12) {
+                    ForEach(LanguageManager.supportedLanguages) { lang in
+                        let isSelected = langManager.currentLanguage == lang.code
+                        Button(action: {
+                            KTMHaptics.selection()
+                            langManager.setLanguage(lang.code)
+                        }) {
+                            HStack(spacing: 16) {
+                                Text(lang.flag)
+                                    .font(.system(size: 26))
+                                
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(lang.displayName)
+                                        .font(KTMFonts.titleLarge(size: 16))
+                                        .foregroundColor(isSelected ? KTMColors.textPrimary : KTMColors.textPrimary.opacity(0.85))
+                                    Text(lang.englishName)
+                                        .font(KTMFonts.bodyRegular(size: 12))
+                                        .foregroundColor(isSelected ? KTMColors.orange : KTMColors.textSecondary)
+                                }
+                                
+                                Spacer()
+                                
+                                ZStack {
+                                    Circle()
+                                        .stroke(isSelected ? KTMColors.orange : KTMColors.textSecondary.opacity(0.4), lineWidth: 1.5)
+                                        .frame(width: 22, height: 22)
+                                    
+                                    if isSelected {
+                                        Circle()
+                                            .fill(KTMColors.orange)
+                                            .frame(width: 12, height: 12)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .background(isSelected ? KTMColors.orange.opacity(0.12) : KTMColors.darkGray)
+                            .clipShape(KTMCutCornerShape(cutSize: 8))
+                            .overlay(
+                                KTMCutCornerShape(cutSize: 8)
+                                    .stroke(isSelected ? KTMColors.orange : KTMColors.surfaceHighlight, lineWidth: isSelected ? 1.5 : 1)
+                            )
+                        }
+                        .buttonStyle(PlainButtonStyle())
+                    }
+                }
+                .padding(.horizontal, 24)
+                
+                Spacer().frame(height: 20)
+            }
+        }
+    }
+}
+
 // ─── Main Onboarding Screen ──────────────────────────────────────────
 
 struct OnboardingView: View {
@@ -256,16 +352,17 @@ struct OnboardingView: View {
     @State private var showSetupGuide = false
     @State private var isAnimatingIn = false
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
+    @ObservedObject private var langManager = LanguageManager.shared
     
     var body: some View {
         ZStack {
             KTMColors.black.edgesIgnoringSafeArea(.all)
             
             // Dynamic Background Layers
-            if currentPage == 0 {
+            if currentPage == 1 {
                 WelcomeSpeedParticles()
                     .edgesIgnoringSafeArea(.all)
-            } else if currentPage == 1 || currentPage == 2 {
+            } else {
                 HudRadarUnderlay()
                     .edgesIgnoringSafeArea(.all)
             }
@@ -297,12 +394,12 @@ struct OnboardingView: View {
                     
                     Spacer()
                     
-                    if currentPage < 3 {
+                    if currentPage < 4 {
                         Button(action: {
                             KTMHaptics.light()
                             onComplete()
                         }) {
-                            Text("SKIP")
+                            Text(KTMString("btn_skip"))
                                 .font(KTMFonts.labelSmall(size: 11))
                                 .foregroundColor(KTMColors.textSecondary)
                                 .tracking(1.5)
@@ -314,7 +411,11 @@ struct OnboardingView: View {
                 
                 // Pager Content
                 TabView(selection: $currentPage) {
-                    // Slide 0: Hero Welcome
+                    // Slide 0: Language Selection
+                    LanguageSelectionSlideView()
+                        .tag(0)
+
+                    // Slide 1: Hero Welcome
                     VStack(spacing: 0) {
                         Spacer()
                         
@@ -333,13 +434,13 @@ struct OnboardingView: View {
                             .opacity(isAnimatingIn ? 1.0 : 0.0)
                             
                             VStack(spacing: 6) {
-                                Text("READY TO RACE")
+                                Text(KTMString("ready_to_race"))
                                     .font(KTMFonts.labelSmall(size: 11))
                                     .foregroundColor(KTMColors.orange)
                                     .tracking(2.5)
                                     .bold()
                                 
-                                Text("KTM CONNECTIVITY")
+                                Text(KTMString("ktm_connectivity"))
                                     .font(KTMFonts.titleLarge(size: 26)).italic()
                                     .foregroundColor(KTMColors.textPrimary)
                                     .tracking(1.0)
@@ -352,9 +453,9 @@ struct OnboardingView: View {
                         
                         // Feature Highlights Grid
                         VStack(spacing: 12) {
-                            WelcomeFeatureRow(icon: "bluetooth", title: "BLE TFT LINK", subtitle: "Pairs seamlessly with KTM motorcycle dashboard.")
-                            WelcomeFeatureRow(icon: "location.fill", title: "SMART NAVIGATION", subtitle: "Streams turn icons, distance, & ETA directly to screen.")
-                            WelcomeFeatureRow(icon: "map.fill", title: "GPX ROUTE TRACKER", subtitle: "Import offline GPX routes & record your rides.")
+                            WelcomeFeatureRow(icon: "bluetooth", title: KTMString("ble_tft_link"), subtitle: KTMString("ble_tft_link_sub"))
+                            WelcomeFeatureRow(icon: "location.fill", title: KTMString("smart_nav"), subtitle: KTMString("smart_nav_sub"))
+                            WelcomeFeatureRow(icon: "map.fill", title: KTMString("gpx_tracker"), subtitle: KTMString("gpx_tracker_sub"))
                         }
                         .padding(.horizontal, 24)
                         .offset(y: isAnimatingIn ? 0 : 25)
@@ -362,9 +463,9 @@ struct OnboardingView: View {
                         
                         Spacer()
                     }
-                    .tag(0)
+                    .tag(1)
                     
-                    // Slide 1: Connection
+                    // Slide 2: Connection
                     VStack(spacing: 32) {
                         Spacer()
                         
@@ -372,47 +473,12 @@ struct OnboardingView: View {
                             .frame(width: 260, height: 260)
                         
                         VStack(spacing: 10) {
-                            HStack(spacing: 8) {
-                                Text("BLE")
-                                    .font(KTMFonts.titleLarge(size: 26)).italic()
-                                    .foregroundColor(KTMColors.textPrimary)
-                                Text("CONNECTIVITY")
-                                    .font(KTMFonts.titleLarge(size: 26)).italic()
-                                    .foregroundColor(KTMColors.orange)
-                            }
-                            
-                            Text("Connect your iPhone with the KTM TFT screen via Bluetooth Low Energy for real-time navigation updates while riding.")
-                                .font(KTMFonts.bodyRegular(size: 14))
-                                .foregroundColor(KTMColors.textSecondary)
+                            Text(KTMString("ble_tft_link"))
+                                .font(KTMFonts.titleLarge(size: 24)).italic()
+                                .foregroundColor(KTMColors.orange)
                                 .multilineTextAlignment(.center)
-                                .lineSpacing(4)
-                                .padding(.horizontal, 32)
-                        }
-                        
-                        Spacer()
-                    }
-                    .tag(1)
-                    
-                    // Slide 2: Navigation
-                    VStack(spacing: 32) {
-                        Spacer()
-                        
-                        SmartNavigationIcon()
-                            .frame(width: 240, height: 240)
-                            .rotation3DEffect(.degrees(30), axis: (x: 1, y: 0, z: 0))
-                            .rotation3DEffect(.degrees(-20), axis: (x: 0, y: 0, z: 1))
-                        
-                        VStack(spacing: 10) {
-                            HStack(spacing: 8) {
-                                Text("SMART")
-                                    .font(KTMFonts.titleLarge(size: 26)).italic()
-                                    .foregroundColor(KTMColors.textPrimary)
-                                Text("NAVIGATION")
-                                    .font(KTMFonts.titleLarge(size: 26)).italic()
-                                    .foregroundColor(KTMColors.orange)
-                            }
                             
-                            Text("Get turn-by-turn direction arrows, remaining distance, and estimated arrival time on your motorcycle display.")
+                            Text(KTMString("ble_conn_desc"))
                                 .font(KTMFonts.bodyRegular(size: 14))
                                 .foregroundColor(KTMColors.textSecondary)
                                 .multilineTextAlignment(.center)
@@ -424,20 +490,43 @@ struct OnboardingView: View {
                     }
                     .tag(2)
                     
-                    // Slide 3: Motorcycle Selection
+                    // Slide 3: Navigation
+                    VStack(spacing: 32) {
+                        Spacer()
+                        
+                        SmartNavigationIcon()
+                            .frame(width: 240, height: 240)
+                            .rotation3DEffect(.degrees(30), axis: (x: 1, y: 0, z: 0))
+                            .rotation3DEffect(.degrees(-20), axis: (x: 0, y: 0, z: 1))
+                        
+                        VStack(spacing: 10) {
+                            Text(KTMString("smart_nav"))
+                                .font(KTMFonts.titleLarge(size: 24)).italic()
+                                .foregroundColor(KTMColors.orange)
+                                .multilineTextAlignment(.center)
+                            
+                            Text(KTMString("smart_nav_desc"))
+                                .font(KTMFonts.bodyRegular(size: 14))
+                                .foregroundColor(KTMColors.textSecondary)
+                                .multilineTextAlignment(.center)
+                                .lineSpacing(4)
+                                .padding(.horizontal, 32)
+                        }
+                        
+                        Spacer()
+                    }
+                    .tag(3)
+                    
+                    // Slide 4: Motorcycle Selection
                     ScrollView {
                         VStack(spacing: 24) {
                             VStack(spacing: 8) {
-                                HStack(spacing: 8) {
-                                    Text("SELECT YOUR")
-                                        .font(KTMFonts.titleLarge(size: 24)).italic()
-                                        .foregroundColor(KTMColors.textPrimary)
-                                    Text("KTM MOTORCYCLE")
-                                        .font(KTMFonts.titleLarge(size: 24)).italic()
-                                        .foregroundColor(KTMColors.orange)
-                                }
+                                Text(KTMString("select_bike_title"))
+                                    .font(KTMFonts.titleLarge(size: 22)).italic()
+                                    .foregroundColor(KTMColors.orange)
+                                    .multilineTextAlignment(.center)
                                 
-                                Text("Choose your model to customize RideConnect for your motorcycle.")
+                                Text(KTMString("select_bike_sub"))
                                     .font(KTMFonts.bodyRegular(size: 14))
                                     .foregroundColor(KTMColors.textSecondary)
                                     .multilineTextAlignment(.center)
@@ -450,34 +539,31 @@ struct OnboardingView: View {
                                     KTMHaptics.medium()
                                     selectedBike = "DUKE_390"
                                 }
-                                
-                                BikeSelectionCard(id: "ADVENTURE_390", title: "390 ADVENTURE", subtitle: "Travel Enduro", image: "img_ktm_adventure", isSelected: selectedBike == "ADVENTURE_390") {
+                                BikeSelectionCard(id: "ADV_390", title: "390 ADVENTURE", subtitle: "Adventure touring & dual-sport", image: "img_ktm_adv", isSelected: selectedBike == "ADV_390") {
                                     KTMHaptics.medium()
-                                    selectedBike = "ADVENTURE_390"
+                                    selectedBike = "ADV_390"
                                 }
-                                
-                                BikeSelectionCard(id: "DUKE_250", title: "DUKE 250", subtitle: "Naked streetfighter", image: "img_ktm_duke_250", isSelected: selectedBike == "DUKE_250") {
+                                BikeSelectionCard(id: "DUKE_250", title: "DUKE 250", subtitle: "Lightweight corner rocket", image: "img_ktm_duke", isSelected: selectedBike == "DUKE_250") {
                                     KTMHaptics.medium()
                                     selectedBike = "DUKE_250"
                                 }
-                                
-                                BikeSelectionCard(id: "ADVENTURE_250", title: "250 ADVENTURE", subtitle: "Travel Enduro", image: "img_ktm_adventure_250", isSelected: selectedBike == "ADVENTURE_250") {
+                                BikeSelectionCard(id: "ADV_250", title: "250 ADVENTURE", subtitle: "Accessible lightweight travel", image: "img_ktm_adv", isSelected: selectedBike == "ADV_250") {
                                     KTMHaptics.medium()
-                                    selectedBike = "ADVENTURE_250"
+                                    selectedBike = "ADV_250"
                                 }
                             }
                             .padding(.horizontal, 24)
                             .padding(.bottom, 24)
                         }
                     }
-                    .tag(3)
+                    .tag(4)
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 
                 // Indicators & Next Button
                 VStack(spacing: 20) {
                     HStack(spacing: 8) {
-                        ForEach(0..<4, id: \.self) { idx in
+                        ForEach(0..<5, id: \.self) { idx in
                             let isSelected = currentPage == idx
                             Capsule()
                                 .fill(isSelected ? KTMColors.orange : KTMColors.surfaceHighlight)
@@ -487,11 +573,11 @@ struct OnboardingView: View {
                     }
                     
                     KTMButton(
-                        text: currentPage == 3 ? "START RIDING" : "CONTINUE",
-                        icon: currentPage == 3 ? "arrow.right.circle.fill" : "chevron.right"
+                        text: currentPage == 4 ? KTMString("btn_get_started") : KTMString("btn_continue"),
+                        icon: currentPage == 4 ? "arrow.right.circle.fill" : "chevron.right"
                     ) {
                         KTMHaptics.medium()
-                        if currentPage < 3 {
+                        if currentPage < 4 {
                             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                                 currentPage += 1
                             }

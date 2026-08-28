@@ -21,6 +21,7 @@ extension Notification.Name {
 }
 
 struct ContentView: View {
+    @ObservedObject private var langManager = LanguageManager.shared
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @State private var showSplash = true
     
@@ -44,6 +45,8 @@ struct ContentView: View {
                 .navigationViewStyle(.stack) // Enforce single pane navigation on all devices
             }
         }
+        .environment(\.locale, Locale(identifier: langManager.currentLanguage))
+        .environmentObject(langManager)
         .background(KTMColors.black)
         .onOpenURL { url in
             let _ = url.startAccessingSecurityScopedResource()
