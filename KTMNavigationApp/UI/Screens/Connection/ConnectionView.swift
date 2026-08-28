@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConnectionView: View {
     @StateObject private var viewModel = ConnectionViewModel()
+    @ObservedObject private var langManager = LanguageManager.shared
     @State private var showSetupGuide = false
     @State private var showHandlebarPopup = false
     @State private var pendingDevice: BLEScanner.ScanResultData? = nil
@@ -31,11 +32,11 @@ struct ConnectionView: View {
                     // ─── Header & Diagnostics Info ───────────────────────────────
                     HStack {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("BLE CONNECTIVITY")
+                            Text(KTMString("ble_title"))
                                 .font(KTMFonts.titleLarge(size: 24))
                                 .foregroundColor(KTMColors.textPrimary)
                             
-                            Text("Connect your iPhone with the KTM TFT dashboard.")
+                            Text(KTMString("ble_sub"))
                                 .font(KTMFonts.bodyRegular(size: 14))
                                 .foregroundColor(KTMColors.textSecondary)
                         }
@@ -89,11 +90,11 @@ struct ConnectionView: View {
                                 }
                                 
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("BLUETOOTH IS TURNED OFF")
+                                    Text(KTMString("ble_turned_off_title"))
                                         .font(KTMFonts.bodyBold(size: 14))
                                         .foregroundColor(KTMColors.error)
                                     
-                                    Text("Please turn on Bluetooth in iOS Control Center or Settings to discover and connect your KTM motorcycle screen.")
+                                    Text(KTMString("ble_turned_off_desc"))
                                         .font(KTMFonts.bodyRegular(size: 12))
                                         .foregroundColor(KTMColors.textSecondary)
                                 }
@@ -106,14 +107,14 @@ struct ConnectionView: View {
                     if viewModel.connectionState.isConnected {
                         KTMCard {
                             VStack(spacing: 12) {
-                                Text("Active Connection State: \(viewModel.connectionState.displayName)")
+                                Text("\(KTMString("ble_active_state")): \(viewModel.connectionState.displayName)")
                                     .font(KTMFonts.bodyBold(size: 15))
                                     .foregroundColor(KTMColors.success)
                                 
                                 KTMTactileButton(action: {
                                     viewModel.disconnect()
                                 }) {
-                                    Text("DISCONNECT FROM DASHBOARD")
+                                    Text(KTMString("ble_disconnect_btn"))
                                         .font(KTMFonts.bodyBold(size: 13))
                                         .foregroundColor(KTMColors.textPrimary)
                                         .padding(.vertical, 12)
@@ -139,7 +140,7 @@ struct ConnectionView: View {
                         }) {
                             HStack {
                                 Image(systemName: viewModel.isScanning ? "stop.fill" : "play.fill")
-                                Text(viewModel.isScanning ? "STOP SCANNING" : "START SCANNING FOR DEVICE")
+                                Text(viewModel.isScanning ? KTMString("ble_stop_scan_btn") : KTMString("ble_start_scan_btn"))
                             }
                             .font(KTMFonts.bodyBold(size: 13))
                             .foregroundColor(KTMColors.black)
@@ -153,7 +154,7 @@ struct ConnectionView: View {
                     
                     // ─── Discovered Devices List ──────────────────────────────────
                     if !viewModel.connectionState.isConnected {
-                        Text("DISCOVERED DEVICES")
+                        Text(KTMString("ble_discovered_devices"))
                             .font(KTMFonts.labelSmall(size: 11))
                             .foregroundColor(KTMColors.textTertiary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -165,16 +166,16 @@ struct ConnectionView: View {
                                     if !viewModel.isBluetoothOn || viewModel.connectionState == .bluetoothOff {
                                         KTMEmptyStateView(
                                             iconName: "bluetooth.slash",
-                                            title: "Bluetooth Turned Off",
-                                            description: "Your iPhone's Bluetooth is turned off. Please turn on Bluetooth in iOS Control Center or Settings."
+                                            title: KTMString("ble_turned_off_title"),
+                                            description: KTMString("ble_turned_off_desc")
                                         )
                                         .padding(.top, 20)
                                     } else {
                                         KTMEmptyStateView(
                                             iconName: "dot.radiowaves.left.and.right",
-                                            title: viewModel.isScanning ? "Scanning for KTM screens..." : "No scan active",
-                                            description: viewModel.isScanning ? "Bring your iPhone close to your KTM TFT dashboard with Bluetooth turned on." : "Tap the start scanning button above to search for nearby motorcycle screens.",
-                                            actionTitle: viewModel.isScanning ? nil : "START SCANNING",
+                                            title: viewModel.isScanning ? KTMString("ble_scanning_title") : KTMString("ble_no_scan_title"),
+                                            description: viewModel.isScanning ? KTMString("ble_scanning_desc") : KTMString("ble_no_scan_desc"),
+                                            actionTitle: viewModel.isScanning ? nil : KTMString("ble_start_scan_btn"),
                                             action: viewModel.isScanning ? nil : {
                                                 viewModel.startScanning()
                                             }
@@ -215,7 +216,7 @@ struct ConnectionView: View {
                                                         viewModel.connect(to: device)
                                                     }
                                                 }) {
-                                                    Text("CONNECT")
+                                                    Text(KTMString("ble_connect_btn"))
                                                         .font(KTMFonts.bodyBold(size: 12))
                                                         .foregroundColor(KTMColors.black)
                                                         .padding(.horizontal, 16)
@@ -236,7 +237,7 @@ struct ConnectionView: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .navigationBarItems(trailing: Button("Close") {
+            .navigationBarItems(trailing: Button(KTMString("ble_close_btn")) {
                 viewModel.stopScanning()
                 presentationMode.wrappedValue.dismiss()
             }.foregroundColor(KTMColors.orange))
@@ -309,6 +310,7 @@ struct HandlebarPairingGuidanceDialog: View {
     let deviceName: String
     let onConfirm: () -> Void
     let onDismiss: () -> Void
+    @ObservedObject private var langManager = LanguageManager.shared
     
     var body: some View {
         ZStack {
@@ -328,12 +330,12 @@ struct HandlebarPairingGuidanceDialog: View {
                     // Header
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("TFT DASHBOARD PAIRING")
+                            Text(KTMString("handlebar_tag"))
                                 .font(KTMFonts.labelSmall(size: 10))
                                 .foregroundColor(KTMColors.orange)
                                 .tracking(1.5)
                             
-                            Text("Accept Handlebar Popup")
+                            Text(KTMString("handlebar_title"))
                                 .font(KTMFonts.titleLarge(size: 20))
                                 .foregroundColor(KTMColors.textPrimary)
                         }
@@ -370,7 +372,7 @@ struct HandlebarPairingGuidanceDialog: View {
                     
                     // Description
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Navigate to Bluetooth. When prompted \"Do you want to register a new KTM app?\", press the RIGHT arrow button to confirm.")
+                        Text(KTMString("handlebar_desc"))
                             .font(KTMFonts.bodyRegular(size: 14))
                             .foregroundColor(KTMColors.textPrimary)
                             .lineSpacing(3)
@@ -381,7 +383,7 @@ struct HandlebarPairingGuidanceDialog: View {
                                 .foregroundColor(KTMColors.warning)
                                 .padding(.top, 2)
                             
-                            Text("If you don't press the RIGHT arrow button on your handlebar switchcube, the bike will reject the connection.")
+                            Text(KTMString("handlebar_warning"))
                                 .font(KTMFonts.bodyRegular(size: 12))
                                 .foregroundColor(KTMColors.textSecondary)
                         }
@@ -399,7 +401,7 @@ struct HandlebarPairingGuidanceDialog: View {
                         KTMTactileButton(action: {
                             onDismiss()
                         }) {
-                            Text("CANCEL")
+                            Text(KTMString("btn_cancel"))
                                 .font(KTMFonts.bodyBold(size: 13))
                                 .foregroundColor(KTMColors.textSecondary)
                                 .padding(.vertical, 14)
@@ -411,7 +413,7 @@ struct HandlebarPairingGuidanceDialog: View {
                         KTMTactileButton(action: {
                             onConfirm()
                         }) {
-                            Text("CONNECT TO BIKE")
+                            Text(KTMString("handlebar_connect_btn"))
                                 .font(KTMFonts.bodyBold(size: 13))
                                 .foregroundColor(KTMColors.black)
                                 .padding(.vertical, 14)

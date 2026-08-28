@@ -379,7 +379,7 @@ struct OnboardingView: View {
                         HStack(spacing: 6) {
                             Image(systemName: "info.circle.fill")
                                 .font(.system(size: 14, weight: .bold))
-                            Text("iOS Setup Guide")
+                            Text(KTMString("settings_setup_guide_title"))
                                 .font(KTMFonts.bodyBold(size: 13))
                         }
                         .foregroundColor(KTMColors.orange)
@@ -535,19 +535,19 @@ struct OnboardingView: View {
                             .padding(.horizontal, 24)
                             
                             VStack(spacing: 14) {
-                                BikeSelectionCard(id: "DUKE_390", title: "DUKE 390", subtitle: "Naked streetfighter", image: "img_ktm_duke", isSelected: selectedBike == "DUKE_390") {
+                                BikeSelectionCard(id: "DUKE_390", title: "DUKE 390", subtitle: KTMString("bike_desc_duke_390"), image: "img_ktm_duke", isSelected: selectedBike == "DUKE_390") {
                                     KTMHaptics.medium()
                                     selectedBike = "DUKE_390"
                                 }
-                                BikeSelectionCard(id: "ADV_390", title: "390 ADVENTURE", subtitle: "Adventure touring & dual-sport", image: "img_ktm_adv", isSelected: selectedBike == "ADV_390") {
+                                BikeSelectionCard(id: "ADV_390", title: "390 ADVENTURE", subtitle: KTMString("bike_desc_adv_390"), image: "img_ktm_adv", isSelected: selectedBike == "ADV_390") {
                                     KTMHaptics.medium()
                                     selectedBike = "ADV_390"
                                 }
-                                BikeSelectionCard(id: "DUKE_250", title: "DUKE 250", subtitle: "Lightweight corner rocket", image: "img_ktm_duke", isSelected: selectedBike == "DUKE_250") {
+                                BikeSelectionCard(id: "DUKE_250", title: "DUKE 250", subtitle: KTMString("bike_desc_duke_250"), image: "img_ktm_duke", isSelected: selectedBike == "DUKE_250") {
                                     KTMHaptics.medium()
                                     selectedBike = "DUKE_250"
                                 }
-                                BikeSelectionCard(id: "ADV_250", title: "250 ADVENTURE", subtitle: "Accessible lightweight travel", image: "img_ktm_adv", isSelected: selectedBike == "ADV_250") {
+                                BikeSelectionCard(id: "ADV_250", title: "250 ADVENTURE", subtitle: KTMString("bike_desc_adv_250"), image: "img_ktm_adv", isSelected: selectedBike == "ADV_250") {
                                     KTMHaptics.medium()
                                     selectedBike = "ADV_250"
                                 }
@@ -678,7 +678,7 @@ struct BikeSelectionCard: View {
                     if isSelected {
                         Spacer().frame(height: 6)
                         
-                        Text("SELECTED")
+                        Text(KTMString("badge_selected"))
                             .font(KTMFonts.labelSmall(size: 9))
                             .foregroundColor(KTMColors.black)
                             .padding(.horizontal, 10)

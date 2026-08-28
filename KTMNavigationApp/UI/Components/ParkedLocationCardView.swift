@@ -14,7 +14,7 @@ struct ParkedLocationCardView: View {
         VStack(alignment: .leading, spacing: 12) {
             // ─── Top Bar: Category (Left) & Parked Badge + Close (Right) ───
             HStack(alignment: .center, spacing: 8) {
-                Text("LAST RECORDED POSITION")
+                Text(KTMString("parked_title"))
                     .font(KTMFonts.labelSmall(size: 10))
                     .foregroundColor(KTMColors.orange)
                     .tracking(1.4)
@@ -27,7 +27,7 @@ struct ParkedLocationCardView: View {
                         .fill(KTMColors.orange)
                         .frame(width: 5, height: 5)
                     
-                    Text("PARKED")
+                    Text(KTMString("parked_badge"))
                         .font(KTMFonts.bodyBold(size: 9))
                         .foregroundColor(KTMColors.orange)
                         .tracking(1.0)
@@ -122,7 +122,7 @@ struct ParkedLocationCardView: View {
                         Image(systemName: "figure.walk.circle.fill")
                             .font(.system(size: 15, weight: .bold))
                         
-                        Text("WALK TO BIKE")
+                        Text(KTMString("parked_walk_btn"))
                             .font(KTMFonts.bodyBold(size: 12))
                             .tracking(0.8)
                     }

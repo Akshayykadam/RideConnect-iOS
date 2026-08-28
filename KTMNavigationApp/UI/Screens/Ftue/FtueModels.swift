@@ -20,27 +20,31 @@ enum FtueShapeType {
 struct FtueStep: Identifiable {
     let id: String
     let key: FtueStepKey
-    let title: String
-    let description: String
-    let actionHint: String
+    let titleKey: String
+    let descKey: String
+    let hintKey: String
     let requiresInteraction: Bool
     let shapeType: FtueShapeType
     let targetTab: String // "navigation", "dashboard", etc.
 
+    var title: String { KTMString(titleKey) }
+    var description: String { KTMString(descKey) }
+    var actionHint: String { KTMString(hintKey) }
+
     init(
         key: FtueStepKey,
-        title: String,
-        description: String,
-        actionHint: String,
+        titleKey: String,
+        descKey: String,
+        hintKey: String,
         requiresInteraction: Bool = true,
         shapeType: FtueShapeType = .roundedRect,
         targetTab: String = "navigation"
     ) {
         self.id = key.rawValue
         self.key = key
-        self.title = title
-        self.description = description
-        self.actionHint = actionHint
+        self.titleKey = titleKey
+        self.descKey = descKey
+        self.hintKey = hintKey
         self.requiresInteraction = requiresInteraction
         self.shapeType = shapeType
         self.targetTab = targetTab
@@ -52,45 +56,45 @@ struct FtueTourDefinition {
     static let steps: [FtueStep] = [
         FtueStep(
             key: .searchBar,
-            title: "DESTINATION & ROUTE SEARCH",
-            description: "Search any destination, address, or POI to calculate fast motorcycle routes with real-time turn guidance.",
-            actionHint: "Tap the search bar to test destination entry",
+            titleKey: "ftue_step1_title",
+            descKey: "ftue_step1_desc",
+            hintKey: "ftue_step1_hint",
             requiresInteraction: true,
             shapeType: .cutCorner,
             targetTab: "navigation"
         ),
         FtueStep(
             key: .squadButton,
-            title: "LIVE SQUAD TRACKING",
-            description: "Ride together in real-time. Scan QR codes or enter a squad code to track buddies on map with live speed badges & straggler alerts.",
-            actionHint: "Tap the Squad Beacon button to open radar",
+            titleKey: "ftue_step2_title",
+            descKey: "ftue_step2_desc",
+            hintKey: "ftue_step2_hint",
             requiresInteraction: true,
             shapeType: .cutCorner,
             targetTab: "navigation"
         ),
         FtueStep(
             key: .mapModeButton,
-            title: "MAP CAMERA PERSPECTIVES",
-            description: "Quickly toggle camera viewports between North-Up overview, dynamic heading motorcycle chase, and 3D terrain tilt.",
-            actionHint: "Tap to cycle camera perspectives",
+            titleKey: "ftue_step3_title",
+            descKey: "ftue_step3_desc",
+            hintKey: "ftue_step3_hint",
             requiresInteraction: true,
             shapeType: .cutCorner,
             targetTab: "navigation"
         ),
         FtueStep(
             key: .ridesTab,
-            title: "RIDES & GPX TRAILS",
-            description: "Access automatic trip recordings, export/import GPX tracks, and compete on riding segment leaderboards.",
-            actionHint: "Tap the RIDES tab in the bottom bar",
+            titleKey: "ftue_step4_title",
+            descKey: "ftue_step4_desc",
+            hintKey: "ftue_step4_hint",
             requiresInteraction: true,
             shapeType: .roundedRect,
             targetTab: "navigation"
         ),
         FtueStep(
             key: .dashboardTab,
-            title: "KTM BLUETOOTH & TFT MIRROR",
-            description: "Pair your KTM motorcycle over BLE to mirror turn-by-turn navigation arrows directly onto your bike's TFT dashboard screen.",
-            actionHint: "Tap DASH to complete your guided tour",
+            titleKey: "ftue_step5_title",
+            descKey: "ftue_step5_desc",
+            hintKey: "ftue_step5_hint",
             requiresInteraction: false,
             shapeType: .roundedRect,
             targetTab: "dashboard"

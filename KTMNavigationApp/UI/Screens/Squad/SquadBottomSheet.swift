@@ -4,6 +4,7 @@ import AVFoundation
 
 public struct SquadBottomSheet: View {
     @ObservedObject var viewModel: SquadViewModel
+    @ObservedObject private var langManager = LanguageManager.shared
     let onDismiss: () -> Void
     var onNavigateToMember: ((SquadMember) -> Void)? = nil
     
@@ -59,7 +60,7 @@ public struct SquadBottomSheet: View {
                     }
                     
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(viewModel.isInSquad ? (viewModel.currentSquad?.name.uppercased() ?? "SQUAD RIDE") : "LIVE SQUAD")
+                        Text(viewModel.isInSquad ? (viewModel.currentSquad?.name.uppercased() ?? KTMString("squad_ride_title")) : KTMString("squad_title"))
                             .font(KTMFonts.titleLarge(size: 17))
                             .foregroundColor(.white)
                             .tracking(0.8)
@@ -67,11 +68,11 @@ public struct SquadBottomSheet: View {
                         HStack(spacing: 5) {
                             if viewModel.isInSquad {
                                 PulsingBadge(color: KTMColors.success)
-                                Text("\(viewModel.squadMembers.count) \(viewModel.squadMembers.count == 1 ? "RIDER" : "RIDERS") CONNECTED")
+                                Text("\(viewModel.squadMembers.count) \(viewModel.squadMembers.count == 1 ? KTMString("squad_rider_connected_single") : KTMString("squad_riders_connected"))")
                                     .font(KTMFonts.labelSmall(size: 10))
                                     .foregroundColor(KTMColors.success)
                             } else {
-                                Text("Group Ride Beacon & Live Radar")
+                                Text(KTMString("squad_sub_header"))
                                     .font(KTMFonts.labelSmall(size: 10))
                                     .foregroundColor(KTMColors.textSecondary)
                             }
@@ -122,7 +123,7 @@ public struct SquadBottomSheet: View {
                                     .font(KTMFonts.bodyRegular(size: 11))
                                     .foregroundColor(Color(red: 1.0, green: 0.6, blue: 0.6))
                                 Spacer()
-                                Button("DISMISS") {
+                                Button(KTMString("btn_dismiss")) {
                                     viewModel.clearError()
                                 }
                                 .font(KTMFonts.labelSmall(size: 10))
@@ -181,7 +182,7 @@ public struct SquadBottomSheet: View {
             }
         }
         .confirmationDialog(
-            "Manage Rider: \(selectedMemberForAction?.name ?? "")",
+            "\(KTMString("squad_manage_rider_title")): \(selectedMemberForAction?.name ?? "")",
             isPresented: Binding(
                 get: { selectedMemberForAction != nil },
                 set: { if !$0 { selectedMemberForAction = nil } }
@@ -189,29 +190,29 @@ public struct SquadBottomSheet: View {
             titleVisibility: .visible
         ) {
             if let member = selectedMemberForAction {
-                Button("Make Squad Leader") {
+                Button(KTMString("squad_make_leader")) {
                     viewModel.transferLeadership(newLeaderId: member.id)
                     selectedMemberForAction = nil
                 }
                 
                 let isSweeper = viewModel.currentSquad?.sweeperId == member.id
-                Button(isSweeper ? "Remove as Sweeper" : "Assign as Sweeper") {
+                Button(isSweeper ? KTMString("squad_remove_sweeper") : KTMString("squad_assign_sweeper")) {
                     viewModel.toggleSweeper(memberId: member.id)
                     selectedMemberForAction = nil
                 }
                 
-                Button("Focus on Map") {
+                Button(KTMString("squad_focus_map")) {
                     onNavigateToMember?(member)
                     selectedMemberForAction = nil
                     onDismiss()
                 }
                 
-                Button("Remove from Squad", role: .destructive) {
+                Button(KTMString("squad_remove_member"), role: .destructive) {
                     viewModel.removeMember(memberId: member.id)
                     selectedMemberForAction = nil
                 }
                 
-                Button("Cancel", role: .cancel) {
+                Button(KTMString("btn_cancel"), role: .cancel) {
                     selectedMemberForAction = nil
                 }
             }
@@ -227,7 +228,7 @@ public struct SquadBottomSheet: View {
                     Image(systemName: "person.crop.circle.badge.checkmark")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundColor(KTMColors.orange)
-                    Text("YOUR RIDER PROFILE")
+                    Text(KTMString("squad_profile_section"))
                         .font(KTMFonts.labelSmall(size: 10))
                         .foregroundColor(KTMColors.orange)
                         .tracking(0.8)
@@ -240,7 +241,7 @@ public struct SquadBottomSheet: View {
                         Image(systemName: "exclamationmark.circle.fill")
                             .font(.system(size: 10))
                             .foregroundColor(KTMColors.error)
-                        Text("NAME COMPULSORY")
+                        Text(KTMString("squad_name_compulsory"))
                             .font(KTMFonts.labelSmall(size: 9))
                             .foregroundColor(KTMColors.error)
                     }
@@ -254,11 +255,11 @@ public struct SquadBottomSheet: View {
             HStack(spacing: 12) {
                 // Name Input (2-Cut styling)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Display Name *")
+                    Text(KTMString("squad_display_name_label"))
                         .font(KTMFonts.labelSmall(size: 10))
                         .foregroundColor(isNameValid ? KTMColors.textSecondary : KTMColors.orange)
                     
-                    TextField("Your Name", text: $displayNameInput)
+                    TextField(KTMString("squad_your_name_placeholder"), text: $displayNameInput)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundColor(.white)
                         .padding(.horizontal, 12)
@@ -276,7 +277,7 @@ public struct SquadBottomSheet: View {
                 
                 // Bike Model Dropdown (2-Cut styling)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Bike Model")
+                    Text(KTMString("squad_bike_model_label"))
                         .font(KTMFonts.labelSmall(size: 10))
                         .foregroundColor(KTMColors.textSecondary)
                     
@@ -297,7 +298,7 @@ public struct SquadBottomSheet: View {
                         }
                     } label: {
                         HStack {
-                            Text(selectedBikeModel.isEmpty ? "Select Bike" : selectedBikeModel)
+                            Text(selectedBikeModel.isEmpty ? KTMString("squad_select_bike_menu") : selectedBikeModel)
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundColor(.white)
                                 .lineLimit(1)
@@ -320,7 +321,7 @@ public struct SquadBottomSheet: View {
             
             // Color Swatches (2-Cut styling)
             VStack(alignment: .leading, spacing: 6) {
-                Text("Radar Marker Color")
+                Text(KTMString("squad_marker_color_label"))
                     .font(KTMFonts.labelSmall(size: 10))
                     .foregroundColor(KTMColors.textSecondary)
                 
@@ -361,13 +362,13 @@ public struct SquadBottomSheet: View {
     
     private var LobbyTabs: some View {
         HStack(spacing: 10) {
-            TabHeaderButton(title: "CREATE SQUAD", icon: "plus.circle.fill", isSelected: selectedTab == 0) {
+            TabHeaderButton(title: KTMString("squad_tab_create"), icon: "plus.circle.fill", isSelected: selectedTab == 0) {
                 KTMHaptics.light()
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                     selectedTab = 0
                 }
             }
-            TabHeaderButton(title: "JOIN SQUAD", icon: "link", isSelected: selectedTab == 1) {
+            TabHeaderButton(title: KTMString("squad_tab_join"), icon: "link", isSelected: selectedTab == 1) {
                 KTMHaptics.light()
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                     selectedTab = 1
@@ -405,11 +406,11 @@ public struct SquadBottomSheet: View {
     private var CreateSquadSection: some View {
         VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Squad Ride Name")
+                Text(KTMString("squad_ride_name_label"))
                     .font(KTMFonts.labelSmall(size: 10))
                     .foregroundColor(KTMColors.textSecondary)
                 
-                TextField("e.g. Lonavala Breakfast Ride", text: $squadNameInput)
+                TextField(KTMString("squad_ride_name_placeholder"), text: $squadNameInput)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(.white)
                     .padding(.horizontal, 14)
@@ -433,7 +434,7 @@ public struct SquadBottomSheet: View {
                     } else {
                         Image(systemName: "antenna.radiowaves.left.and.right")
                             .font(.system(size: 15, weight: .bold))
-                        Text("START SQUAD BEACON")
+                        Text(KTMString("squad_start_beacon_btn"))
                             .font(KTMFonts.bodyBold(size: 14))
                             .tracking(1.0)
                     }
@@ -452,7 +453,7 @@ public struct SquadBottomSheet: View {
             .disabled(viewModel.isBusy || !isNameValid)
             
             if !isNameValid {
-                Text("ENTER YOUR RIDER NAME ABOVE TO START RIDE")
+                Text(KTMString("squad_name_warning_start"))
                     .font(KTMFonts.labelSmall(size: 10))
                     .foregroundColor(KTMColors.orange)
             }
@@ -462,12 +463,12 @@ public struct SquadBottomSheet: View {
     private var JoinSquadSection: some View {
         VStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Enter Squad Code")
+                Text(KTMString("squad_enter_code_label"))
                     .font(KTMFonts.labelSmall(size: 10))
                     .foregroundColor(KTMColors.textSecondary)
                 
                 HStack {
-                    TextField("Enter Squad Code", text: $joinCodeInput)
+                    TextField(KTMString("squad_enter_code_label"), text: $joinCodeInput)
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(KTMColors.orange)
                         .autocapitalization(.allCharacters)
@@ -481,7 +482,7 @@ public struct SquadBottomSheet: View {
                     }) {
                         HStack(spacing: 3) {
                             Image(systemName: "qrcode.viewfinder")
-                            Text("SCAN")
+                            Text(KTMString("btn_scan"))
                         }
                         .font(KTMFonts.labelSmall(size: 10))
                         .foregroundColor(.white)
@@ -496,7 +497,7 @@ public struct SquadBottomSheet: View {
                             KTMHaptics.light()
                             joinCodeInput = SquadCodeGenerator.normalize(clipString)
                         }) {
-                            Text("PASTE")
+                            Text(KTMString("btn_paste"))
                                 .font(KTMFonts.labelSmall(size: 10))
                                 .foregroundColor(KTMColors.orange)
                                 .padding(.horizontal, 8)
@@ -530,7 +531,7 @@ public struct SquadBottomSheet: View {
                     } else {
                         Image(systemName: "link")
                             .font(.system(size: 15, weight: .bold))
-                        Text("CONNECT TO SQUAD")
+                        Text(KTMString("squad_connect_btn"))
                             .font(KTMFonts.bodyBold(size: 14))
                             .tracking(1.0)
                     }
@@ -549,7 +550,7 @@ public struct SquadBottomSheet: View {
             .disabled(viewModel.isBusy || !isNameValid || !SquadCodeGenerator.isValid(joinCodeInput))
             
             if !isNameValid {
-                Text("ENTER YOUR RIDER NAME ABOVE TO JOIN SQUAD")
+                Text(KTMString("squad_name_warning_join"))
                     .font(KTMFonts.labelSmall(size: 10))
                     .foregroundColor(KTMColors.orange)
             }
@@ -564,7 +565,7 @@ public struct SquadBottomSheet: View {
             // Share Code Card (2-Cut styling)
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("SQUAD CODE")
+                    Text(KTMString("squad_code_card_title"))
                         .font(KTMFonts.labelSmall(size: 9))
                         .foregroundColor(KTMColors.textTertiary)
                         .tracking(0.8)
@@ -613,7 +614,7 @@ public struct SquadBottomSheet: View {
                             Image(systemName: isCopiedAlert ? "checkmark.circle.fill" : "doc.on.doc")
                                 .font(.system(size: 13, weight: .bold))
                             if isCopiedAlert {
-                                Text("COPIED")
+                                Text(KTMString("btn_copied"))
                                     .font(KTMFonts.labelSmall(size: 10))
                                     .fontWeight(.bold)
                             }
@@ -665,7 +666,7 @@ public struct SquadBottomSheet: View {
                         .font(KTMFonts.labelSmall(size: 11))
                         .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.5))
                     Spacer()
-                    Button("DISMISS") {
+                    Button(KTMString("btn_dismiss")) {
                         viewModel.dismissStragglerAlert()
                     }
                     .font(KTMFonts.labelSmall(size: 10))
@@ -682,7 +683,7 @@ public struct SquadBottomSheet: View {
             
             // Radar Header
             HStack {
-                Text("SQUAD RADAR (\(viewModel.squadMembers.count))")
+                Text("\(KTMString("squad_radar_header")) (\(viewModel.squadMembers.count))")
                     .font(KTMFonts.labelSmall(size: 11))
                     .foregroundColor(KTMColors.textSecondary)
                     .tracking(0.8)
@@ -691,7 +692,7 @@ public struct SquadBottomSheet: View {
                 
                 HStack(spacing: 6) {
                     PulsingBadge(color: KTMColors.success)
-                    Text("LIVE")
+                    Text(KTMString("squad_live_badge"))
                         .font(KTMFonts.labelSmall(size: 10))
                         .foregroundColor(KTMColors.success)
                         .tracking(0.8)
@@ -725,7 +726,7 @@ public struct SquadBottomSheet: View {
                     HStack(spacing: 6) {
                         Image(systemName: "bell.badge.fill")
                             .foregroundColor(KTMColors.orange)
-                        Text("REGROUP")
+                        Text(KTMString("squad_regroup_btn"))
                             .font(KTMFonts.bodyBold(size: 12))
                             .foregroundColor(.white)
                     }
@@ -747,7 +748,7 @@ public struct SquadBottomSheet: View {
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.octagon.fill")
                             .foregroundColor(KTMColors.error)
-                        Text("SOS")
+                        Text(KTMString("squad_sos_btn"))
                             .font(KTMFonts.bodyBold(size: 12))
                             .foregroundColor(KTMColors.error)
                     }
@@ -777,7 +778,7 @@ public struct SquadBottomSheet: View {
                 HStack(spacing: 8) {
                     Image(systemName: isLeader ? "flag.checkered" : "arrow.right.square")
                         .foregroundColor(isLeader ? KTMColors.error : KTMColors.textSecondary)
-                    Text(isLeader ? "END SQUAD RIDE" : "LEAVE SQUAD")
+                    Text(isLeader ? KTMString("squad_end_ride_btn") : KTMString("squad_leave_btn"))
                         .font(KTMFonts.bodyBold(size: 12))
                         .foregroundColor(isLeader ? KTMColors.error : KTMColors.textSecondary)
                         .tracking(0.8)
@@ -813,12 +814,12 @@ public struct SquadBottomSheet: View {
                 }
                 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("SQUAD AUDIO & HELMET ALERTS")
+                    Text(KTMString("squad_audio_title"))
                         .font(KTMFonts.labelSmall(size: 11))
                         .foregroundColor(.white)
                         .tracking(0.6)
                     
-                    Text(viewModel.isSoundEnabled ? "Active • Independent of Navigation Sound" : "Squad Audio Muted (Independent)")
+                    Text(viewModel.isSoundEnabled ? KTMString("squad_audio_active_sub") : KTMString("squad_audio_muted_sub"))
                         .font(KTMFonts.labelSmall(size: 10))
                         .foregroundColor(viewModel.isSoundEnabled ? KTMColors.success : KTMColors.textSecondary)
                 }
@@ -829,7 +830,7 @@ public struct SquadBottomSheet: View {
                     KTMHaptics.light()
                     SquadSoundManager.shared.play(.connected, announcement: "Squad audio active")
                 }) {
-                    Text("TEST")
+                    Text(KTMString("btn_test"))
                         .font(KTMFonts.labelSmall(size: 10))
                         .foregroundColor(viewModel.isSoundEnabled ? KTMColors.orange : KTMColors.textSecondary)
                         .padding(.horizontal, 10)
@@ -851,7 +852,7 @@ public struct SquadBottomSheet: View {
                 get: { viewModel.isSoundEffectsEnabled && viewModel.isSoundEnabled },
                 set: { viewModel.setSoundEffectsEnabled($0) }
             )) {
-                Text("Sound Chimes (Join/SOS/Leave)")
+                Text(KTMString("squad_audio_chimes"))
                     .font(KTMFonts.bodyRegular(size: 12))
                     .foregroundColor(KTMColors.textPrimary)
             }
@@ -863,7 +864,7 @@ public struct SquadBottomSheet: View {
                 get: { viewModel.isVoicePromptsEnabled && viewModel.isSoundEnabled },
                 set: { viewModel.setVoicePromptsEnabled($0) }
             )) {
-                Text("Voice Announcements (Spoken)")
+                Text(KTMString("squad_audio_voice"))
                     .font(KTMFonts.bodyRegular(size: 12))
                     .foregroundColor(KTMColors.textPrimary)
             }
@@ -915,7 +916,7 @@ public struct SquadBottomSheet: View {
                                 Image(systemName: "star.fill")
                                     .font(.system(size: 8))
                                     .foregroundColor(KTMColors.orange)
-                                Text("LEADER")
+                                Text(KTMString("squad_role_leader"))
                                     .font(KTMFonts.labelSmall(size: 8))
                                     .foregroundColor(KTMColors.orange)
                             }
@@ -928,7 +929,7 @@ public struct SquadBottomSheet: View {
                                 Image(systemName: "shield.fill")
                                     .font(.system(size: 8))
                                     .foregroundColor(Color(red: 0.2, green: 0.5, blue: 1.0))
-                                Text("SWEEPER")
+                                Text(KTMString("squad_role_sweeper"))
                                     .font(KTMFonts.labelSmall(size: 8))
                                     .foregroundColor(Color(red: 0.2, green: 0.5, blue: 1.0))
                             }
@@ -962,7 +963,7 @@ public struct SquadBottomSheet: View {
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundColor(KTMColors.orange)
                         } else {
-                            Text("Locating...")
+                            Text(KTMString("squad_locating"))
                                 .font(KTMFonts.labelSmall(size: 9))
                                 .foregroundColor(KTMColors.textTertiary)
                         }
@@ -990,10 +991,10 @@ public struct SquadBottomSheet: View {
     
     private func resolveStatusUI(_ status: RiderStatus) -> (String, Color) {
         switch status {
-        case .riding: return ("MOVING", KTMColors.success)
-        case .stopped: return ("STOPPED", KTMColors.warning)
-        case .sos: return ("SOS", KTMColors.error)
-        case .offline: return ("OFFLINE", KTMColors.textTertiary)
+        case .riding: return (KTMString("squad_status_moving"), KTMColors.success)
+        case .stopped: return (KTMString("squad_status_stopped"), KTMColors.warning)
+        case .sos: return (KTMString("squad_status_sos"), KTMColors.error)
+        case .offline: return (KTMString("squad_status_offline"), KTMColors.textTertiary)
         }
     }
 }
@@ -1032,6 +1033,7 @@ extension Color {
 public struct SquadQrCodeSheet: View {
     let code: String
     let squadName: String
+    @ObservedObject private var langManager = LanguageManager.shared
     @Environment(\.dismiss) private var dismiss
     
     private var qrImage: UIImage? {
@@ -1059,7 +1061,7 @@ public struct SquadQrCodeSheet: View {
                     .frame(width: 36, height: 4)
                     .padding(.top, 10)
                 
-                Text("SQUAD QR CODE")
+                Text(KTMString("squad_qr_modal_title"))
                     .font(KTMFonts.titleLarge(size: 18))
                     .foregroundColor(KTMColors.orange)
                     .tracking(1.0)
@@ -1088,12 +1090,12 @@ public struct SquadQrCodeSheet: View {
                         .stroke(KTMColors.orange, lineWidth: 2)
                 )
                 
-                Text("CODE: \(code)")
+                Text("\(KTMString("squad_code_card_title")): \(code)")
                     .font(KTMFonts.titleLarge(size: 20))
                     .foregroundColor(.white)
                     .tracking(2.0)
                 
-                Text("Scan from another rider's KTM app or enter code to join")
+                Text(KTMString("squad_qr_instruction"))
                     .font(KTMFonts.labelSmall(size: 11))
                     .foregroundColor(KTMColors.textTertiary)
                 
@@ -1107,7 +1109,7 @@ public struct SquadQrCodeSheet: View {
                         HStack(spacing: 8) {
                             Image(systemName: "square.and.arrow.up")
                                 .font(.system(size: 15, weight: .bold))
-                            Text("SHARE QR & CODE")
+                            Text(KTMString("squad_share_qr_btn"))
                                 .font(KTMFonts.bodyBold(size: 14))
                         }
                         .foregroundColor(.white)
@@ -1117,7 +1119,7 @@ public struct SquadQrCodeSheet: View {
                         .clipShape(KTMCutCornerShape(cutSize: 10))
                     }
                     
-                    Button("CLOSE") {
+                    Button(KTMString("btn_close")) {
                         dismiss()
                     }
                     .font(KTMFonts.bodyBold(size: 14))
@@ -1142,6 +1144,7 @@ public struct SquadQrCodeSheet: View {
 
 public struct SquadQrScannerSheet: View {
     let onCodeScanned: (String) -> Void
+    @ObservedObject private var langManager = LanguageManager.shared
     @Environment(\.dismiss) private var dismiss
     
     @State private var isTorchOn: Bool = false
@@ -1164,18 +1167,18 @@ public struct SquadQrScannerSheet: View {
                             .foregroundColor(KTMColors.orange)
                     }
                     
-                    Text("CAMERA ACCESS REQUIRED")
+                    Text(KTMString("squad_camera_perm_title"))
                         .font(KTMFonts.titleLarge(size: 17))
                         .foregroundColor(.white)
                         .tracking(0.8)
                     
-                    Text("Please enable camera access in iOS Settings to scan Squad QR codes.")
+                    Text(KTMString("squad_camera_perm_desc"))
                         .font(KTMFonts.bodyRegular(size: 13))
                         .foregroundColor(KTMColors.textSecondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 32)
                     
-                    Button("OPEN SETTINGS") {
+                    Button(KTMString("squad_open_settings")) {
                         if let settingsUrl = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(settingsUrl)
                         }
@@ -1189,7 +1192,7 @@ public struct SquadQrScannerSheet: View {
                     .padding(.horizontal, 40)
                     .padding(.top, 8)
                     
-                    Button("CANCEL") {
+                    Button(KTMString("btn_cancel")) {
                         dismiss()
                     }
                     .font(KTMFonts.labelSmall(size: 11))
@@ -1198,7 +1201,7 @@ public struct SquadQrScannerSheet: View {
             } else {
                 VStack(spacing: 0) {
                     HStack {
-                        Text("SCAN SQUAD QR CODE")
+                        Text(KTMString("squad_scan_qr_title"))
                             .font(KTMFonts.titleLarge(size: 16))
                             .foregroundColor(KTMColors.orange)
                             .tracking(0.8)
@@ -1220,7 +1223,7 @@ public struct SquadQrScannerSheet: View {
                         }
                         .padding(.trailing, 8)
                         
-                        Button("CANCEL") {
+                        Button(KTMString("btn_cancel")) {
                             dismiss()
                         }
                         .font(KTMFonts.labelSmall(size: 11))

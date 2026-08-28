@@ -12,6 +12,7 @@ import PhotosUI
 struct AddFuelSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: FuelViewModel
+    @ObservedObject private var langManager = LanguageManager.shared
 
     // Form state
     @State private var date         = Date()
@@ -88,11 +89,11 @@ struct AddFuelSheet: View {
                             .font(.system(size: 20, weight: .bold))
                             .foregroundColor(KTMColors.orange)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("LOG FUEL FILL-UP")
+                            Text(KTMString("add_fuel_title"))
                                 .font(KTMFonts.titleLarge(size: 18))
                                 .foregroundColor(KTMColors.textPrimary)
                                 .tracking(1.5)
-                            Text("Any two of litres / price / total — we'll work out the third.")
+                            Text(KTMString("add_fuel_sub"))
                                 .font(KTMFonts.bodyRegular(size: 11))
                                 .foregroundColor(KTMColors.textSecondary)
                         }
@@ -115,7 +116,7 @@ struct AddFuelSheet: View {
                     VStack(spacing: 14) {
 
                         // Date
-                        FuelFieldRow(label: "DATE") {
+                        FuelFieldRow(label: KTMString("add_fuel_date")) {
                             KTMTactileButton(action: { showDatePicker.toggle() }) {
                                 HStack {
                                     Text(df.string(from: date))
@@ -139,7 +140,7 @@ struct AddFuelSheet: View {
                         }
 
                         // Odometer
-                        FuelFieldRow(label: "ODOMETER") {
+                        FuelFieldRow(label: KTMString("add_fuel_odometer")) {
                             FuelTextField(text: $odometerText,
                                           placeholder: "e.g. 12500",
                                           keyboardType: .decimalPad,
@@ -150,7 +151,7 @@ struct AddFuelSheet: View {
                         VStack(spacing: 8) {
                             HStack(spacing: 10) {
                                 // Litres
-                                FuelFieldRow(label: "LITRES") {
+                                FuelFieldRow(label: KTMString("add_fuel_litres")) {
                                     FuelTextField(
                                         text: Binding(
                                             get: { litresText },
@@ -163,7 +164,7 @@ struct AddFuelSheet: View {
                                     )
                                 }
                                 // Price / L
-                                FuelFieldRow(label: "PRICE / L") {
+                                FuelFieldRow(label: KTMString("add_fuel_price")) {
                                     FuelTextField(
                                         text: Binding(
                                             get: { priceText },
@@ -178,7 +179,7 @@ struct AddFuelSheet: View {
                             }
 
                             // Total Cost — full-width, slightly raised
-                            FuelFieldRow(label: "TOTAL COST") {
+                            FuelFieldRow(label: KTMString("add_fuel_total")) {
                                 FuelTextField(
                                     text: Binding(
                                         get: { totalText },
@@ -210,7 +211,7 @@ struct AddFuelSheet: View {
 
                         // Full Tank toggle
                         HStack {
-                            Text("FULL TANK")
+                            Text(KTMString("add_fuel_full_tank"))
                                 .font(KTMFonts.titleMedium(size: 13))
                                 .foregroundColor(KTMColors.textPrimary)
                                 .tracking(0.8)
@@ -226,7 +227,7 @@ struct AddFuelSheet: View {
                             .stroke(KTMColors.surfaceHighlight, lineWidth: 1))
 
                         // Pump photo
-                        FuelFieldRow(label: "PUMP / BILL PHOTO") {
+                        FuelFieldRow(label: KTMString("add_fuel_photo")) {
                             if let img = pumpUIImage {
                                 ZStack(alignment: .topTrailing) {
                                     Image(uiImage: img)
@@ -257,7 +258,7 @@ struct AddFuelSheet: View {
                                         Image(systemName: "camera.fill")
                                             .font(.system(size: 16, weight: .semibold))
                                             .foregroundColor(KTMColors.orange)
-                                        Text("ATTACH PUMP / BILL PHOTO")
+                                        Text(KTMString("add_fuel_attach_photo"))
                                             .font(KTMFonts.titleMedium(size: 12))
                                             .foregroundColor(KTMColors.textSecondary)
                                             .tracking(0.4)
@@ -284,8 +285,8 @@ struct AddFuelSheet: View {
                         }
 
                         // Notes
-                        FuelFieldRow(label: "NOTES (OPTIONAL)") {
-                            TextField("Station, grade, remarks…", text: $notesText, axis: .vertical)
+                        FuelFieldRow(label: KTMString("add_fuel_notes")) {
+                            TextField(KTMString("add_fuel_notes_placeholder"), text: $notesText, axis: .vertical)
                                 .font(KTMFonts.bodyRegular(size: 14))
                                 .foregroundColor(KTMColors.textPrimary)
                                 .lineLimit(3, reservesSpace: true)
@@ -301,7 +302,7 @@ struct AddFuelSheet: View {
                     .padding(.bottom, 32)
 
                     // Save button
-                    KTMButton(text: "SAVE FILL-UP", icon: "checkmark", enabled: canSave) {
+                    KTMButton(text: KTMString("add_fuel_save_btn"), icon: "checkmark", enabled: canSave) {
                         KTMHaptics.success()
                         let L = Double(litresText) ?? 0
                         let T = Double(totalText)  ?? 0

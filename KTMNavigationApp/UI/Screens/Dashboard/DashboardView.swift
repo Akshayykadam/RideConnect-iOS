@@ -172,7 +172,7 @@ struct KTMDetailDialog<Content: View>: View {
                     .lineSpacing(4)
                     .padding(.horizontal, 16)
                 
-                KTMButton(text: "DISMISS") {
+                KTMButton(text: KTMString("btn_dismiss")) {
                     onDismiss()
                 }
                 .padding(.horizontal, 16)
@@ -196,6 +196,7 @@ struct KTMDetailDialog<Content: View>: View {
 struct DashboardView: View {
     @StateObject private var viewModel = DashboardViewModel()
     @ObservedObject private var parkedManager = ParkedLocationManager.shared
+    @ObservedObject private var langManager = LanguageManager.shared
     @State private var showConnectionSheet = false
     @State private var showSetupGuide = false
     @State private var activePopup: PopupType = .none
@@ -290,20 +291,20 @@ struct DashboardView: View {
                     VStack(spacing: 20) {
                         // ─── Stats Widgets Row ────────────────────────────────────────
                         HStack(spacing: 10) {
-                            HeaderStatCard(iconName: "sun.max.fill", value: "\(viewModel.currentTemp ?? 24)°C", label: "TEMPERATURE", isPrimary: true, isHighlighted: false) {
+                            HeaderStatCard(iconName: "sun.max.fill", value: "\(viewModel.currentTemp ?? 24)°C", label: KTMString("dash_stat_temp"), isPrimary: true, isHighlighted: false) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .temperature
                                 }
                             }
                             
                             let direction = compassDirection(for: viewModel.heading)
-                            HeaderStatCard(iconName: "safari.fill", value: "\(viewModel.heading)°", label: "HEADING \(direction)", isPrimary: true, isHighlighted: true) {
+                            HeaderStatCard(iconName: "safari.fill", value: "\(viewModel.heading)°", label: "\(KTMString("dash_stat_heading")) \(direction)", isPrimary: true, isHighlighted: true) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .compass
                                 }
                             }
                             
-                            HeaderStatCard(iconName: "mountain.2.fill", value: UnitFormatter.formatAltitude(meters: Double(viewModel.altitude)).uppercased(), label: "ALTITUDE", isPrimary: false, isHighlighted: false) {
+                            HeaderStatCard(iconName: "mountain.2.fill", value: UnitFormatter.formatAltitude(meters: Double(viewModel.altitude)).uppercased(), label: KTMString("dash_stat_altitude"), isPrimary: false, isHighlighted: false) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .altitude
                                 }
@@ -324,7 +325,7 @@ struct DashboardView: View {
                                         .font(KTMFonts.titleLarge(size: 20))
                                         .foregroundColor(viewModel.connectionState.isConnected ? KTMColors.orange : KTMColors.textPrimary)
                                         .tracking(1.0)
-                                    Text(viewModel.connectionState.isConnected ? "Connected via Bluetooth" : "Tap to connect via Bluetooth")
+                                    Text(viewModel.connectionState.isConnected ? KTMString("conn_status_connected") : KTMString("conn_status_not_connected"))
                                         .font(KTMFonts.bodyRegular(size: 13))
                                         .foregroundColor(KTMColors.textSecondary)
                                 }
@@ -350,7 +351,7 @@ struct DashboardView: View {
                                 HStack(spacing: 6) {
                                     Image(systemName: viewModel.connectionState.isConnected ? "checkmark.circle.fill" : "arrow.clockwise.circle.fill")
                                         .font(.system(size: 12, weight: .bold))
-                                    Text(viewModel.connectionState.isConnected ? "CONNECTED" : "RECONNECT BIKE")
+                                    Text(viewModel.connectionState.isConnected ? KTMString("conn_status_connected") : KTMString("dash_reconnect_bike"))
                                         .font(KTMFonts.labelSmall(size: 11))
                                         .tracking(1.5)
                                 }
@@ -378,16 +379,16 @@ struct DashboardView: View {
                                 .frame(height: 1)
                             
                             HStack(spacing: 0) {
-                                BikeSpecCol(label: "Engine", value: bike.engine)
+                                BikeSpecCol(label: KTMString("dash_spec_engine"), value: bike.engine)
                                     .frame(maxWidth: .infinity)
                                 Divider().background(KTMColors.surfaceHighlight).frame(height: 24)
-                                BikeSpecCol(label: "Power", value: bike.power)
+                                BikeSpecCol(label: KTMString("dash_spec_power"), value: bike.power)
                                     .frame(maxWidth: .infinity)
                                 Divider().background(KTMColors.surfaceHighlight).frame(height: 24)
-                                BikeSpecCol(label: "Torque", value: bike.torque)
+                                BikeSpecCol(label: KTMString("dash_spec_torque"), value: bike.torque)
                                     .frame(maxWidth: .infinity)
                                 Divider().background(KTMColors.surfaceHighlight).frame(height: 24)
-                                BikeSpecCol(label: "Weight", value: bike.weight)
+                                BikeSpecCol(label: KTMString("dash_spec_weight"), value: bike.weight)
                                     .frame(maxWidth: .infinity)
                             }
                             .padding(.horizontal, 12)
@@ -435,7 +436,7 @@ struct DashboardView: View {
                                         Circle()
                                             .fill(KTMColors.orange)
                                             .frame(width: 8, height: 8)
-                                        Text("RECORDING RIDE")
+                                        Text(KTMString("dash_recording_ride"))
                                             .font(KTMFonts.labelSmall(size: 10))
                                             .foregroundColor(KTMColors.orange)
                                             .tracking(1.2)
@@ -446,7 +447,7 @@ struct DashboardView: View {
                                     KTMTactileButton(action: {
                                         viewModel.stopRideRecording()
                                     }) {
-                                        Text("FINISH RIDE")
+                                        Text(KTMString("dash_finish_ride"))
                                             .font(KTMFonts.bodyBold(size: 11))
                                             .foregroundColor(KTMColors.black)
                                             .padding(.horizontal, 12)
@@ -525,7 +526,7 @@ struct DashboardView: View {
                                     }
                                     
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text("ACTIVE NAVIGATION")
+                                        Text(KTMString("dash_active_nav"))
                                             .font(KTMFonts.labelSmall(size: 10))
                                             .foregroundColor(KTMColors.textTertiary)
                                         
@@ -540,7 +541,7 @@ struct DashboardView: View {
                                                 .foregroundColor(KTMColors.orange)
                                             Text("•")
                                                 .foregroundColor(KTMColors.textTertiary)
-                                            Text("ETA: \(update.etaMinutes)m")
+                                            Text("\(KTMString("nav_eta")): \(update.etaMinutes)m")
                                                 .font(KTMFonts.bodyRegular(size: 12))
                                                 .foregroundColor(KTMColors.textSecondary)
                                         }
@@ -565,7 +566,7 @@ struct DashboardView: View {
                                     HStack {
                                         Image(systemName: "gauge.with.needle.fill")
                                             .foregroundColor(KTMColors.orange)
-                                        Text("ECU Telemetry Stream")
+                                        Text(KTMString("dash_ecu_title"))
                                             .font(KTMFonts.bodyBold(size: 15))
                                             .foregroundColor(KTMColors.textPrimary)
                                         Spacer()
@@ -576,7 +577,7 @@ struct DashboardView: View {
                                             Text("\(viewModel.rpm)")
                                                 .font(KTMFonts.titleLarge(size: 24))
                                                 .foregroundColor(KTMColors.textPrimary)
-                                            Text("Engine RPM")
+                                            Text(KTMString("dash_ecu_rpm"))
                                                 .font(KTMFonts.labelSmall(size: 10))
                                                 .foregroundColor(KTMColors.textTertiary)
                                         }
@@ -589,7 +590,7 @@ struct DashboardView: View {
                                             Text(String(format: "%.1f V", viewModel.voltage))
                                                 .font(KTMFonts.titleLarge(size: 24))
                                                 .foregroundColor(KTMColors.textPrimary)
-                                            Text("Battery Voltage")
+                                            Text(KTMString("dash_ecu_battery"))
                                                 .font(KTMFonts.labelSmall(size: 10))
                                                 .foregroundColor(KTMColors.textTertiary)
                                         }
@@ -602,22 +603,22 @@ struct DashboardView: View {
                         
                         // ─── Riding Statistics ────────────────────────────────────────
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("RIDING STATISTICS")
+                            Text(KTMString("dash_riding_stats"))
                                 .font(KTMFonts.labelSmall(size: 11))
                                 .foregroundColor(KTMColors.textTertiary)
                                 .tracking(1.5)
                             
                             HStack(spacing: 12) {
-                                DashboardMiniCard(label: "Total Distance", value: UnitFormatter.formatKilometers(viewModel.totalDistanceKm).uppercased())
-                                DashboardMiniCard(label: "Total Rides", value: "\(viewModel.totalRides)")
-                                DashboardMiniCard(label: "Total Hours", value: String(format: "%.1f H", viewModel.totalHours))
+                                DashboardMiniCard(label: KTMString("dash_total_distance"), value: UnitFormatter.formatKilometers(viewModel.totalDistanceKm).uppercased())
+                                DashboardMiniCard(label: KTMString("dash_total_rides"), value: "\(viewModel.totalRides)")
+                                DashboardMiniCard(label: KTMString("dash_total_hours"), value: String(format: "%.1f H", viewModel.totalHours))
                             }
                         }
                         .padding(.horizontal, 24)
                         
                         // ─── Recent Activities List ──────────────────────────────────
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("RECENT ACTIVITIES")
+                            Text(KTMString("dash_recent_activities"))
                                 .font(KTMFonts.labelSmall(size: 11))
                                 .foregroundColor(KTMColors.textTertiary)
                                 .tracking(1.5)
@@ -637,7 +638,7 @@ struct DashboardView: View {
                         // ─── Start Navigation CTA ────────────────────────────────────
                         Spacer().frame(height: 12)
                         KTMButton(
-                            text: viewModel.isNavigating ? "VIEW ACTIVE NAVIGATION" : "START MOTORCYCLE NAVIGATION",
+                            text: viewModel.isNavigating ? KTMString("dash_view_active_nav") : KTMString("dash_start_motorcycle_nav"),
                             icon: "location.fill",
                             enabled: true
                         ) {
@@ -667,32 +668,32 @@ struct DashboardView: View {
                                 .font(.system(size: 28))
                         }
                         
-                        Text("READY TO RACE")
+                        Text(KTMString("dash_ready_to_race"))
                             .font(.system(size: 24, weight: .black)).italic()
                             .foregroundColor(KTMColors.orange)
                             .tracking(1.5)
                         
-                        Text("Your KTM companion engine is configured. Follow these brief steps to start:")
+                        Text(KTMString("dash_ftue_sub"))
                             .font(KTMFonts.bodyRegular(size: 14))
                             .foregroundColor(KTMColors.textSecondary)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 8)
                         
                         VStack(spacing: 12) {
-                            FtueStepRow(number: "1", title: "Connect Your Bike", desc: "Tap the top-left Bluetooth icon to pair your dashboard screen.")
+                            FtueStepRow(number: "1", title: KTMString("dash_ftue_step1_title"), desc: KTMString("dash_ftue_step1_desc"))
                             
-                            FtueStepRow(number: "2", title: "Explore Navigation", desc: "Enter your destination and stream instructions to TFT dashboard.")
+                            FtueStepRow(number: "2", title: KTMString("dash_ftue_step2_title"), desc: KTMString("dash_ftue_step2_desc"))
                         }
                         
                         VStack(spacing: 10) {
-                            KTMButton(text: "VIEW SETUP GUIDE", icon: "info.circle") {
+                            KTMButton(text: KTMString("dash_view_setup_guide"), icon: "info.circle") {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     ftueShown = true
                                     showSetupGuide = true
                                 }
                             }
                             
-                            KTMButton(text: "START RIDE", outlined: true) {
+                            KTMButton(text: KTMString("dash_start_ride_btn"), outlined: true) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     ftueShown = true
                                 }
@@ -728,10 +729,10 @@ struct DashboardView: View {
             // ─── Dialog Popups Rendering ─────────────────────────────────────
             if activePopup == .temperature {
                 KTMDetailDialog(
-                    title: "Ambient Temperature",
+                    title: KTMString("dash_popup_temp_title"),
                     iconName: "sun.max.fill",
                     value: "\(viewModel.currentTemp ?? 24)°C",
-                    description: "Monitors ambient air temperature in real-time. Temperature readings assist in evaluating riding conditions, engine heat efficiency, and tire temperature impacts.",
+                    description: KTMString("dash_popup_temp_desc"),
                     onDismiss: {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                             activePopup = .none
@@ -744,10 +745,10 @@ struct DashboardView: View {
             } else if activePopup == .compass {
                 let direction = compassDirection(for: viewModel.heading)
                 KTMDetailDialog(
-                    title: "Compass Heading",
+                    title: KTMString("dash_popup_compass_title"),
                     iconName: "safari.fill",
                     value: "\(viewModel.heading)° \(direction)",
-                    description: "Displays real-time compass heading derived from your phone's magnetometer. Useful for geographical orientation, route checking, and general navigation calibration.",
+                    description: KTMString("dash_popup_compass_desc"),
                     onDismiss: {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                             activePopup = .none
@@ -759,10 +760,10 @@ struct DashboardView: View {
                 .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
             } else if activePopup == .altitude {
                 KTMDetailDialog(
-                    title: "Barometric Altitude",
+                    title: KTMString("dash_popup_alt_title"),
                     iconName: "mountain.2.fill",
                     value: "\(viewModel.altitude)M",
-                    description: "Displays your current elevation above sea level using phone GPS triangulation and barometric sensors. Ideal for monitoring elevation gain and pass heights during climbs.",
+                    description: KTMString("dash_popup_alt_desc"),
                     onDismiss: {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                             activePopup = .none
@@ -800,15 +801,15 @@ struct DashboardView: View {
     private func bleStatusText(for state: ConnectionState) -> String {
         switch state {
         case .ready, .connected, .syncing:
-            return "CONNECTED"
+            return KTMString("conn_status_connected")
         case .scanning, .connecting, .authenticating, .deviceFound:
-            return "CONNECTING"
+            return KTMString("conn_status_connecting")
         case .disconnected:
-            return "NOT CONNECTED"
+            return KTMString("conn_status_not_connected")
         case .bluetoothOff:
-            return "BLUETOOTH OFF"
+            return KTMString("conn_status_bt_off")
         case .error:
-            return "ERROR"
+            return KTMString("conn_status_error")
         }
     }
     
@@ -917,12 +918,12 @@ struct RecentRideRow: View {
 struct BoxEmptyState: View {
     var body: some View {
         VStack(spacing: 8) {
-            Text("NO RIDES RECORDED YET")
+            Text(KTMString("rides_empty_title"))
                 .font(KTMFonts.bodyBold(size: 14))
                 .foregroundColor(KTMColors.textTertiary)
                 .tracking(1.0)
             
-            Text("Start navigating to save your first ride.")
+            Text(KTMString("rides_empty_desc"))
                 .font(KTMFonts.bodyRegular(size: 12))
                 .foregroundColor(KTMColors.textTertiary)
         }

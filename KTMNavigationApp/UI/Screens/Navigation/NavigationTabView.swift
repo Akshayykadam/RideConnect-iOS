@@ -4,6 +4,7 @@ import MapKit
 struct NavigationTabView: View {
     @StateObject private var viewModel = NavigationViewModel()
     @ObservedObject private var squadManager = SquadManager.shared
+    @ObservedObject private var langManager = LanguageManager.shared
     @StateObject private var squadViewModel = SquadViewModel()
     
     @AppStorage("use_metric") private var useMetric = true
@@ -86,11 +87,11 @@ struct NavigationTabView: View {
                             ProgressView()
                                 .progressViewStyle(CircularProgressViewStyle(tint: KTMColors.orange))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("CALCULATING MOTORCYCLE ROUTE...")
+                                Text(KTMString("nav_calc_route"))
                                     .font(.system(size: 11, weight: .bold))
                                     .foregroundColor(KTMColors.orange)
                                     .tracking(0.8)
-                                Text(viewModel.selectedDestinationTitle ?? "Target Destination")
+                                Text(viewModel.selectedDestinationTitle ?? KTMString("nav_target_dest"))
                                     .font(.system(size: 12, weight: .regular))
                                     .foregroundColor(.white)
                                     .lineLimit(1)
@@ -178,7 +179,7 @@ struct NavigationTabView: View {
                         // Recent Search History Dropdown (max 3 items)
                         VStack(spacing: 0) {
                             HStack {
-                                Text("RECENT SEARCHES")
+                                Text(KTMString("nav_recent_searches"))
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundColor(KTMColors.orange)
                                     .tracking(0.8)
@@ -187,7 +188,7 @@ struct NavigationTabView: View {
                                     KTMHaptics.light()
                                     viewModel.clearAllSearchHistory()
                                 }) {
-                                    Text("CLEAR ALL")
+                                    Text(KTMString("btn_clear"))
                                         .font(.system(size: 10, weight: .bold))
                                         .foregroundColor(Color.white.opacity(0.5))
                                         .tracking(0.5)
@@ -244,7 +245,7 @@ struct NavigationTabView: View {
                                 HStack(spacing: 8) {
                                     PulsingBadge(color: KTMColors.success)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text("SQUAD: \(squad.code)")
+                                        Text("\(KTMString("nav_squad_code_pill")): \(squad.code)")
                                             .font(.system(size: 11, weight: .bold))
                                             .foregroundColor(KTMColors.orange)
                                             .tracking(0.8)
@@ -255,7 +256,7 @@ struct NavigationTabView: View {
                                         let distSweeper = sweeper.flatMap { squadManager.distanceToMemberMeters($0) } ?? 0.0
                                         
                                         let subInfo: String = {
-                                            var text = "\(squadManager.squadMembers.count) RIDERS"
+                                            var text = "\(squadManager.squadMembers.count) \(KTMString("nav_riders_count"))"
                                             if let leader = leader, leader.id != squadManager.myUserId, distLeader > 10 {
                                                 let lStr = distLeader >= 1000 ? String(format: "%.1fkm", distLeader / 1000.0) : "\(Int(distLeader))m"
                                                 text += " · ★ \(lStr)"
@@ -318,7 +319,7 @@ struct NavigationTabView: View {
                                     .foregroundColor(Color(red: 1.0, green: 0.88, blue: 0.5))
                                     .lineLimit(1)
                                 Spacer()
-                                Button("DISMISS") {
+                                Button(KTMString("btn_dismiss")) {
                                     squadManager.dismissStragglerAlert()
                                 }
                                 .font(KTMFonts.labelSmall(size: 9))
@@ -341,7 +342,7 @@ struct NavigationTabView: View {
                            squadDest.name != dismissedDestination {
                             HStack {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text("LEADER SET DESTINATION")
+                                    Text(KTMString("nav_leader_set_dest"))
                                         .font(KTMFonts.labelSmall(size: 9))
                                         .foregroundColor(KTMColors.orange)
                                         .tracking(0.6)
@@ -353,7 +354,7 @@ struct NavigationTabView: View {
                                 
                                 Spacer()
                                 
-                                Button("REROUTE") {
+                                Button(KTMString("btn_reroute")) {
                                     KTMHaptics.success()
                                     dismissedDestination = squadDest.name
                                     let coord = CLLocationCoordinate2D(latitude: squadDest.latitude, longitude: squadDest.longitude)
@@ -484,10 +485,10 @@ struct NavigationTabView: View {
                             let coord = mapCenterCoordinate
                             if viewModel.isPickingOriginOnMap {
                                 viewModel.isPickingOriginOnMap = false
-                                viewModel.selectOriginCoordinate(coord, title: "Pinned Start Point")
+                                viewModel.selectOriginCoordinate(coord, title: KTMString("nav_pinned_start"))
                             } else {
                                 viewModel.isPickingDestinationOnMap = false
-                                viewModel.selectDestinationCoordinate(coord, title: "Pinned Destination")
+                                viewModel.selectDestinationCoordinate(coord, title: KTMString("nav_pinned_dest"))
                             }
                         },
                         onCancel: {
@@ -565,7 +566,7 @@ struct CenterFixedPinCrosshairView: View {
             // Center Pin Marker with Ground Target
             VStack(spacing: 0) {
                 // Floating Tooltip Badge
-                Text("DRAG MAP TO POSITION PIN")
+                Text(KTMString("nav_drag_pin_hint"))
                     .font(.system(size: 10, weight: .bold))
                     .foregroundColor(.black)
                     .padding(.horizontal, 10)
@@ -620,11 +621,11 @@ struct CenterPinConfirmationCard: View {
                 }
                 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(isOrigin ? "SET START LOCATION" : "SET DESTINATION PIN")
+                    Text(isOrigin ? KTMString("nav_set_start_pin") : KTMString("nav_set_dest_pin"))
                         .font(.system(size: 13, weight: .bold))
                         .foregroundColor(.white)
                         .tracking(0.6)
-                    Text("Pan the map to position the center pin, then confirm")
+                    Text(KTMString("nav_pin_instruction"))
                         .font(.system(size: 11, weight: .regular))
                         .foregroundColor(Color.white.opacity(0.6))
                         .lineLimit(1)
@@ -644,7 +645,7 @@ struct CenterPinConfirmationCard: View {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 15, weight: .bold))
-                    Text(isOrigin ? "CONFIRM START POINT" : "CONFIRM DESTINATION")
+                    Text(isOrigin ? KTMString("nav_confirm_start") : KTMString("nav_confirm_dest"))
                         .font(.system(size: 13, weight: .bold))
                         .tracking(0.6)
                 }
@@ -698,7 +699,7 @@ struct DualRoutePlannerHeader: View {
                             Image(systemName: "arrow.triangle.swap")
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundColor(KTMColors.orange)
-                            Text("ROUTE PLANNER")
+                            Text(KTMString("nav_route_planner"))
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundColor(KTMColors.orange)
                                 .tracking(0.8)
@@ -715,7 +716,7 @@ struct DualRoutePlannerHeader: View {
                             }
                         }) {
                             HStack(spacing: 4) {
-                                Text("CLOSE")
+                                Text(KTMString("nav_close_planner"))
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundColor(Color.white.opacity(0.8))
                                 Image(systemName: "chevron.up.circle.fill")
@@ -736,8 +737,8 @@ struct DualRoutePlannerHeader: View {
                             .font(.system(size: 16, weight: .bold))
                             .foregroundColor(Color(red: 0.0, green: 0.82, blue: 0.95))
                         
-                        TextField("Current Location", text: Binding(
-                            get: { viewModel.selectedOrigin == nil ? (isOriginFocused ? viewModel.originSearchText : "Current Location") : viewModel.selectedOriginTitle },
+                        TextField(KTMString("nav_current_location"), text: Binding(
+                            get: { viewModel.selectedOrigin == nil ? (isOriginFocused ? viewModel.originSearchText : KTMString("nav_current_location")) : viewModel.selectedOriginTitle },
                             set: { viewModel.updateOriginSearchQuery($0) }
                         ))
                         .foregroundColor(viewModel.selectedOrigin == nil && !isOriginFocused ? Color.white.opacity(0.8) : Color(red: 0.0, green: 0.82, blue: 0.95))
@@ -756,7 +757,7 @@ struct DualRoutePlannerHeader: View {
                                 KTMHaptics.light()
                                 viewModel.resetOriginToCurrentLocation()
                             }) {
-                                Text("RESET GPS")
+                                Text(KTMString("nav_reset_gps"))
                                     .font(.system(size: 9, weight: .bold))
                                     .foregroundColor(Color(red: 0.0, green: 0.82, blue: 0.95))
                                     .padding(.horizontal, 6)
@@ -802,7 +803,7 @@ struct DualRoutePlannerHeader: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "arrow.up.arrow.down")
                                     .font(.system(size: 11, weight: .bold))
-                                Text("SWAP")
+                                Text(KTMString("nav_swap"))
                                     .font(.system(size: 10, weight: .bold))
                             }
                             .foregroundColor(KTMColors.orange)
@@ -819,7 +820,7 @@ struct DualRoutePlannerHeader: View {
                             .font(.system(size: 14, weight: .bold))
                             .foregroundColor(KTMColors.orange)
                         
-                        TextField("Search destination or drop pin...", text: Binding(
+                        TextField(KTMString("nav_search_placeholder"), text: Binding(
                             get: { viewModel.destSearchText.isEmpty ? (viewModel.selectedDestinationTitle ?? "") : viewModel.destSearchText },
                             set: { viewModel.updateDestSearchQuery($0) }
                         ))
@@ -880,7 +881,7 @@ struct DualRoutePlannerHeader: View {
                         .foregroundColor(KTMColors.orange)
                         .font(.system(size: 16, weight: .semibold))
                     
-                    TextField("Search destination or drop pin...", text: Binding(
+                    TextField(KTMString("nav_search_placeholder"), text: Binding(
                         get: { viewModel.destSearchText.isEmpty ? (viewModel.selectedDestinationTitle ?? "") : viewModel.destSearchText },
                         set: { viewModel.updateDestSearchQuery($0) }
                     ))
@@ -1028,7 +1029,7 @@ struct RoutePreviewBottomCard: View {
                 HStack(spacing: 8) {
                     Image(systemName: "location.fill")
                         .font(.system(size: 15, weight: .bold))
-                    Text(viewModel.selectedOrigin == nil ? "START NAVIGATION" : "NAVIGATE TO DESTINATION")
+                    Text(viewModel.selectedOrigin == nil ? KTMString("nav_start_navigation") : KTMString("nav_navigate_dest"))
                         .font(.system(size: 14, weight: .bold))
                         .tracking(0.6)
                 }
@@ -1139,7 +1140,7 @@ struct ActiveNavigationMetricsCard: View {
         VStack(spacing: 12) {
             HStack(alignment: .center) {
                 StatBox(
-                    label: "REMAINING",
+                    label: KTMString("nav_remaining"),
                     value: UnitFormatter.formatDistance(meters: update.remainingDistanceMeters),
                     icon: "arrow.triangle.swap"
                 )
@@ -1149,7 +1150,7 @@ struct ActiveNavigationMetricsCard: View {
                     .frame(height: 32)
                 
                 StatBox(
-                    label: "ETA",
+                    label: KTMString("nav_eta"),
                     value: UnitFormatter.formatEta(minutes: update.etaMinutes),
                     icon: "clock.fill"
                 )
@@ -1159,8 +1160,8 @@ struct ActiveNavigationMetricsCard: View {
                     .frame(height: 32)
                 
                 StatBox(
-                    label: "SPEED",
-                    value: "\(speedKmh) km/h",
+                    label: KTMString("nav_speed"),
+                    value: "\(speedKmh) \(KTMString("nav_speed_unit"))",
                     icon: "gauge.with.needle.fill"
                 )
             }

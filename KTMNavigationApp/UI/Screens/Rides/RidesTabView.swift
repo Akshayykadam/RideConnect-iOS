@@ -5,6 +5,7 @@ import MapKit
 
 struct RidesTabView: View {
     @StateObject private var viewModel = RidesViewModel()
+    @ObservedObject private var langManager = LanguageManager.shared
     @State private var selectedSubTab = 0 // 0: RIDE HISTORY, 1: IMPORTED ROUTES
     @State private var expandedRideId: UUID? = nil
     @State private var showFileImporter = false
@@ -31,12 +32,12 @@ struct RidesTabView: View {
                     // ─── Header & Info Action ─────────────────────────────────────
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("RIDES & ROUTES")
+                            Text(KTMString("rides_title"))
                                 .font(KTMFonts.titleLarge(size: 24))
                                 .foregroundColor(KTMColors.textPrimary)
                                 .tracking(1.5)
                             
-                            Text("Review your history, speeds, and map routes.")
+                            Text(KTMString("rides_subtitle"))
                                 .font(KTMFonts.bodyRegular(size: 13))
                                 .foregroundColor(KTMColors.textSecondary)
                         }
@@ -65,7 +66,7 @@ struct RidesTabView: View {
                                 KTMTactileButton(action: {
                                     withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) { selectedSubTab = 0 }
                                 }) {
-                                    Text("RIDE HISTORY")
+                                    Text(KTMString("rides_tab_history"))
                                         .font(KTMFonts.titleMedium(size: 12))
                                         .foregroundColor(selectedSubTab == 0 ? KTMColors.black : KTMColors.textPrimary)
                                         .frame(maxWidth: .infinity)
@@ -77,7 +78,7 @@ struct RidesTabView: View {
                                 KTMTactileButton(action: {
                                     withAnimation(.spring(response: 0.25, dampingFraction: 0.75)) { selectedSubTab = 1 }
                                 }) {
-                                    Text("IMPORTED ROUTES")
+                                    Text(KTMString("rides_tab_imported"))
                                         .font(KTMFonts.titleMedium(size: 12))
                                         .foregroundColor(selectedSubTab == 1 ? KTMColors.black : KTMColors.textPrimary)
                                         .frame(maxWidth: .infinity)
@@ -103,7 +104,7 @@ struct RidesTabView: View {
                                                 .fill(KTMColors.orange)
                                                 .frame(width: 8, height: 8)
                                             
-                                            Text("RECORDING RIDE IN PROGRESS")
+                                            Text(KTMString("rides_recording_progress"))
                                                 .font(KTMFonts.labelSmall(size: 10))
                                                 .foregroundColor(KTMColors.orange)
                                                 .tracking(1.2)
@@ -114,7 +115,7 @@ struct RidesTabView: View {
                                         KTMTactileButton(action: {
                                             viewModel.stopRecording()
                                         }) {
-                                            Text("FINISH RIDE")
+                                            Text(KTMString("dash_finish_ride"))
                                                 .font(KTMFonts.bodyBold(size: 11))
                                                 .foregroundColor(KTMColors.black)
                                                 .padding(.horizontal, 14)
@@ -135,7 +136,7 @@ struct RidesTabView: View {
                                             Text(UnitFormatter.formatDistance(meters: Int(stats.distanceMeters)))
                                                 .font(KTMFonts.titleLarge(size: 20))
                                                 .foregroundColor(KTMColors.textPrimary)
-                                            Text("DISTANCE")
+                                            Text(KTMString("rides_stat_distance"))
                                                 .font(KTMFonts.labelSmall(size: 9))
                                                 .foregroundColor(KTMColors.textTertiary)
                                         }
@@ -149,7 +150,7 @@ struct RidesTabView: View {
                                             Text(String(format: "%02d:%02d", mins, secs))
                                                 .font(KTMFonts.titleLarge(size: 20))
                                                 .foregroundColor(KTMColors.textPrimary)
-                                            Text("DURATION")
+                                            Text(KTMString("rides_stat_duration"))
                                                 .font(KTMFonts.labelSmall(size: 9))
                                                 .foregroundColor(KTMColors.textTertiary)
                                         }
@@ -162,7 +163,7 @@ struct RidesTabView: View {
                                             Text(String(format: "%.0f km/h", stats.avgSpeedKmh))
                                                 .font(KTMFonts.titleLarge(size: 20))
                                                 .foregroundColor(KTMColors.textPrimary)
-                                            Text("AVG SPEED")
+                                            Text(KTMString("rides_stat_avg_speed"))
                                                 .font(KTMFonts.labelSmall(size: 9))
                                                 .foregroundColor(KTMColors.textTertiary)
                                         }
@@ -194,7 +195,7 @@ struct RidesTabView: View {
                             // ─── Statistics Header Widget ───────────────────────────
                             if selectedSubTab == 0 {
                                 HStack(spacing: 0) {
-                                    OrangeStatCol(label: "Total", value: "\(totalRidesCount)")
+                                    OrangeStatCol(label: KTMString("rides_stat_total"), value: "\(totalRidesCount)")
                                     
                                     Divider()
                                         .background(KTMColors.surfaceHighlight)
@@ -208,13 +209,13 @@ struct RidesTabView: View {
                                         .background(KTMColors.surfaceHighlight)
                                         .frame(width: 1, height: 32)
                                     
-                                    OrangeStatCol(label: "Hours", value: String(format: "%.1f", totalHoursCount))
+                                    OrangeStatCol(label: KTMString("dash_total_hours"), value: String(format: "%.1f", totalHoursCount))
                                     
                                     Divider()
                                         .background(KTMColors.surfaceHighlight)
                                         .frame(width: 1, height: 32)
                                     
-                                    let speedLabel = useMetric ? "Max" : "Max MPH"
+                                    let speedLabel = useMetric ? KTMString("rides_stat_max_speed") : "\(KTMString("rides_stat_max_speed")) MPH"
                                     let speedVal = "\(Int(useMetric ? maxSpeedKmh : maxSpeedKmh * 0.621371))"
                                     OrangeStatCol(label: speedLabel, value: speedVal)
                                 }
@@ -234,14 +235,14 @@ struct RidesTabView: View {
                                 .padding(.horizontal, 24)
                                 
                                 if !viewModel.isRecording {
-                                    KTMButton(text: "START MANUAL RIDE RECORDING", icon: "record.circle") {
+                                    KTMButton(text: KTMString("rides_start_recording"), icon: "record.circle") {
                                         viewModel.startRecording()
                                     }
                                     .padding(.horizontal, 24)
                                 }
                             } else {
                                 // Import GPX Button on Routes page
-                                KTMButton(text: "IMPORT OFFLINE GPX", icon: "square.and.arrow.down.fill") {
+                                KTMButton(text: KTMString("rides_import_gpx"), icon: "square.and.arrow.down.fill") {
                                     showFileImporter = true
                                 }
                                 .padding(.horizontal, 24)
@@ -255,9 +256,9 @@ struct RidesTabView: View {
                             if filteredRides.isEmpty {
                                 KTMEmptyStateView(
                                     iconName: selectedSubTab == 0 ? "helmet" : "square.and.arrow.down",
-                                    title: selectedSubTab == 0 ? "NO RIDES RECORDED YET" : "NO IMPORTED GPX ROUTES",
-                                    description: selectedSubTab == 0 ? "Start a ride, connect to your bike, or tap record to log your GPS telemetry, speed, and route." : "Import GPX route files to view trackpoints, elevation profiles, and stream navigation to your KTM TFT screen.",
-                                    actionTitle: selectedSubTab == 0 ? (viewModel.isRecording ? nil : "RECORD A RIDE") : "IMPORT GPX FILE",
+                                    title: selectedSubTab == 0 ? KTMString("rides_empty_title") : KTMString("rides_empty_gpx_title"),
+                                    description: selectedSubTab == 0 ? KTMString("rides_empty_desc") : KTMString("rides_empty_gpx_desc"),
+                                    actionTitle: selectedSubTab == 0 ? (viewModel.isRecording ? nil : KTMString("rides_record_a_ride")) : KTMString("rides_import_gpx_btn"),
                                     action: selectedSubTab == 0 ? (viewModel.isRecording ? nil : { viewModel.startRecording() }) : {
                                         showFileImporter = true
                                     }
@@ -356,9 +357,9 @@ struct RidesTabView: View {
                                                 VStack(alignment: .leading, spacing: 14) {
                                                     // Info stats list card
                                                     VStack(spacing: 6) {
-                                                        DetailRowItem(iconName: "play.circle.fill", label: "Start Time", value: timeFormatter.string(from: ride.startTime))
+                                                        DetailRowItem(iconName: "play.circle.fill", label: KTMString("rides_detail_start_time"), value: timeFormatter.string(from: ride.startTime))
                                                         Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
-                                                        DetailRowItem(iconName: "stop.circle.fill", label: "End Time", value: ride.endTime != nil ? timeFormatter.string(from: ride.endTime!) : "--:--")
+                                                        DetailRowItem(iconName: "stop.circle.fill", label: KTMString("rides_detail_end_time"), value: ride.endTime != nil ? timeFormatter.string(from: ride.endTime!) : "--:--")
                                                         Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
                                                         
                                                         let speedText: String = {
@@ -368,7 +369,7 @@ struct RidesTabView: View {
                                                                 return String(format: "%.1f MPH", ride.avgSpeedKmh * 0.621371)
                                                             }
                                                         }()
-                                                        DetailRowItem(iconName: "speedometer", label: "Avg Speed", value: speedText)
+                                                        DetailRowItem(iconName: "speedometer", label: KTMString("rides_stat_avg_speed"), value: speedText)
                                                         Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
                                                         
                                                         let elevationText: String = {
@@ -378,7 +379,7 @@ struct RidesTabView: View {
                                                                 return "\(Int(ride.elevationGainMeters * 3.28084)) FT"
                                                             }
                                                         }()
-                                                        DetailRowItem(iconName: "mountain.2.fill", label: "Elevation Gain", value: elevationText)
+                                                        DetailRowItem(iconName: "mountain.2.fill", label: KTMString("rides_detail_elev_gain"), value: elevationText)
                                                     }
                                                     .padding(.horizontal, 14)
                                                     .padding(.vertical, 10)
@@ -396,7 +397,7 @@ struct RidesTabView: View {
                                                         
                                                         Map(interactionModes: []) {
                                                             MapPolyline(coordinates: coordinates)
-                                                                .stroke(KTMColors.orange, lineWidth: 3)
+                                                                 .stroke(KTMColors.orange, lineWidth: 3)
                                                         }
                                                         .mapStyle(.standard)
                                                         .frame(height: 120)
@@ -411,7 +412,7 @@ struct RidesTabView: View {
                                                     HStack(spacing: 8) {
                                                         
                                                         NavigationLink(destination: RideDetailView(rideId: ride.id)) {
-                                                            Text("DETAILS")
+                                                            Text(KTMString("rides_btn_details"))
                                                                 .font(KTMFonts.bodyBold(size: 11))
                                                                 .foregroundColor(KTMColors.orange)
                                                                 .padding(.vertical, 10)
@@ -427,7 +428,7 @@ struct RidesTabView: View {
                                                         Button(action: {
                                                             viewModel.deleteRide(ride)
                                                         }) {
-                                                            Text("DELETE")
+                                                            Text(KTMString("rides_btn_delete"))
                                                                 .font(KTMFonts.bodyBold(size: 11))
                                                                 .foregroundColor(KTMColors.error)
                                                                 .padding(.vertical, 10)

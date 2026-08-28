@@ -47,7 +47,7 @@ struct BillPhotoViewer: View {
                     Image(systemName: "photo.slash")
                         .font(.system(size: 40))
                         .foregroundColor(KTMColors.textTertiary)
-                    Text("Image not found")
+                    Text(KTMString("fuel_image_not_found"))
                         .font(KTMFonts.bodyRegular(size: 14))
                         .foregroundColor(KTMColors.textTertiary)
                 }

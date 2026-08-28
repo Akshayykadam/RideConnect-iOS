@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FtueOverlayView: View {
     @ObservedObject var ftueManager = FtueManager.shared
+    @ObservedObject private var langManager = LanguageManager.shared
     @State private var isPulsing = false
 
     var body: some View {
@@ -113,7 +114,7 @@ private struct FtueTooltipCard: View {
             // Header: Step Badge & Skip Tour
             HStack {
                 HStack(spacing: 4) {
-                    Text("STEP \(currentIndex + 1) OF \(totalSteps)")
+                    Text("\(KTMString("ftue_step_prefix")) \(currentIndex + 1) \(KTMString("ftue_step_of")) \(totalSteps)")
                         .font(.system(size: 10, weight: .bold, design: .monospaced))
                         .foregroundColor(KTMColors.orange)
                 }
@@ -129,7 +130,7 @@ private struct FtueTooltipCard: View {
                 Spacer()
 
                 Button(action: onSkip) {
-                    Text("SKIP TOUR")
+                    Text(KTMString("ftue_skip_tour"))
                         .font(.system(size: 11, weight: .bold, design: .monospaced))
                         .foregroundColor(KTMColors.textTertiary)
                         .padding(4)
@@ -186,7 +187,7 @@ private struct FtueTooltipCard: View {
                 HStack(spacing: 8) {
                     if currentIndex > 0 {
                         Button(action: onPrev) {
-                            Text("BACK")
+                            Text(KTMString("btn_back"))
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                                 .foregroundColor(.white)
                                 .padding(.horizontal, 12)
@@ -198,7 +199,7 @@ private struct FtueTooltipCard: View {
 
                     Button(action: onNext) {
                         HStack(spacing: 4) {
-                            Text(currentIndex == totalSteps - 1 ? "FINISH" : "NEXT")
+                            Text(currentIndex == totalSteps - 1 ? KTMString("btn_finish") : KTMString("btn_next"))
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                                 .foregroundColor(.white)
 

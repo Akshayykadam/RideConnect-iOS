@@ -10,6 +10,7 @@ struct SetupGuideView: View {
     
     @State private var currentStep: Int = 0
     @StateObject private var connectionViewModel = ConnectionViewModel()
+    @ObservedObject private var langManager = LanguageManager.shared
     @State private var locationPermissionGranted = false
     @State private var notificationPermissionGranted = false
     @State private var bluetoothState: CBManagerState = .unknown
@@ -22,7 +23,7 @@ struct SetupGuideView: View {
             VStack(spacing: 14) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("RIDECONNECT SETUP")
+                        Text(KTMString("guide_main_title"))
                             .font(KTMFonts.titleLarge(size: 18))
                             .foregroundColor(KTMColors.textPrimary)
                             .tracking(1.5)
@@ -105,7 +106,7 @@ struct SetupGuideView: View {
                             currentStep -= 1
                         }
                     }) {
-                        Text("PREVIOUS")
+                        Text(KTMString("guide_prev_btn"))
                             .font(KTMFonts.bodyBold(size: 13))
                             .foregroundColor(KTMColors.textPrimary)
                             .padding(.vertical, 14)
@@ -125,7 +126,7 @@ struct SetupGuideView: View {
                         onDismiss()
                     }
                 }) {
-                    Text(currentStep == 0 ? "GET STARTED" : (currentStep == 3 ? "START RIDING" : "NEXT STEP"))
+                    Text(currentStep == 0 ? KTMString("guide_next_btn") : (currentStep == 3 ? KTMString("guide_start_riding_btn") : KTMString("guide_next_btn")))
                         .font(KTMFonts.bodyBold(size: 13))
                         .foregroundColor(KTMColors.black)
                         .padding(.vertical, 14)
@@ -144,10 +145,10 @@ struct SetupGuideView: View {
     
     private func stepSubtitle(for step: Int) -> String {
         switch step {
-        case 0: return "WELCOME TO RIDECONNECT"
-        case 1: return "STEP 1: REQUIRED PERMISSIONS"
-        case 2: return "STEP 2: CONNECT KTM TFT"
-        case 3: return "STEP 3: READY TO RIDE"
+        case 0: return KTMString("guide_sub_0")
+        case 1: return KTMString("guide_sub_1")
+        case 2: return KTMString("guide_sub_2")
+        case 3: return KTMString("guide_sub_3")
         default: return ""
         }
     }
@@ -188,11 +189,11 @@ struct WelcomeStepView: View {
             }
             
             VStack(spacing: 8) {
-                Text("Your KTM Companion")
+                Text(KTMString("guide_welcome_title"))
                     .font(KTMFonts.titleLarge(size: 22))
                     .foregroundColor(KTMColors.textPrimary)
                 
-                Text("Connect your iPhone to your KTM motorcycle dashboard for seamless turn-by-turn navigation and GPS ride tracking.")
+                Text(KTMString("guide_welcome_sub"))
                     .font(KTMFonts.bodyRegular(size: 14))
                     .foregroundColor(KTMColors.textSecondary)
                     .multilineTextAlignment(.center)
@@ -200,9 +201,9 @@ struct WelcomeStepView: View {
             }
             
             VStack(spacing: 10) {
-                FeatureHighlightRow(icon: "location.fill", title: "Turn-by-Turn Navigation", desc: "Streams turn icons, distance, & ETA to TFT screen")
-                FeatureHighlightRow(icon: "clock.arrow.circlepath", title: "GPS Ride Tracking", desc: "Logs ride tracks, distance, duration, & elevation stats")
-                FeatureHighlightRow(icon: "map.fill", title: "GPX Route Import", desc: "Import offline GPX maps & track motorcycle rides")
+                FeatureHighlightRow(icon: "location.fill", title: KTMString("guide_feat1_title"), desc: KTMString("guide_feat1_sub"))
+                FeatureHighlightRow(icon: "clock.arrow.circlepath", title: KTMString("guide_feat2_title"), desc: KTMString("guide_feat2_sub"))
+                FeatureHighlightRow(icon: "map.fill", title: KTMString("guide_feat3_title"), desc: KTMString("guide_feat3_sub"))
             }
         }
     }
@@ -244,11 +245,11 @@ struct PermissionsStepView: View {
     var body: some View {
         VStack(spacing: 20) {
             VStack(spacing: 8) {
-                Text("Required Permissions")
+                Text(KTMString("guide_perm_title"))
                     .font(KTMFonts.titleLarge(size: 20))
                     .foregroundColor(KTMColors.textPrimary)
                 
-                Text("Grant location and notification permissions so RideConnect can calculate route guidance and log ride telemetry.")
+                Text(KTMString("guide_perm_sub"))
                     .font(KTMFonts.bodyRegular(size: 14))
                     .foregroundColor(KTMColors.textSecondary)
                     .multilineTextAlignment(.center)
@@ -258,20 +259,20 @@ struct PermissionsStepView: View {
             VStack(spacing: 12) {
                 PermissionRow(
                     icon: "location.fill",
-                    title: "Location Access",
-                    desc: "Calculates turn-by-turn navigation steps & records GPS tracks.",
+                    title: KTMString("guide_perm_loc_title"),
+                    desc: KTMString("guide_perm_loc_sub"),
                     isGranted: locationGranted
                 )
                 
                 PermissionRow(
                     icon: "bell.fill",
-                    title: "Notifications",
-                    desc: "Sends navigation arrival alerts & trip summaries.",
+                    title: KTMString("guide_perm_notif_title"),
+                    desc: KTMString("guide_perm_notif_sub"),
                     isGranted: notificationGranted
                 )
             }
             
-            KTMButton(text: "GRANT PERMISSIONS", icon: "shield.fill") {
+            KTMButton(text: KTMString("guide_grant_perm_btn"), icon: "shield.fill") {
                 KTMHaptics.medium()
                 onRequestPermissions()
             }
@@ -318,11 +319,11 @@ struct ConnectTftStepView: View {
     var body: some View {
         VStack(spacing: 20) {
             VStack(spacing: 8) {
-                Text("Connect Your Motorcycle")
+                Text(KTMString("guide_conn_title"))
                     .font(KTMFonts.titleLarge(size: 20))
                     .foregroundColor(KTMColors.textPrimary)
                 
-                Text("Turn your motorcycle ignition switch ON and tap start scanning to discover and pair your TFT dashboard.")
+                Text(KTMString("guide_conn_sub"))
                     .font(KTMFonts.bodyRegular(size: 14))
                     .foregroundColor(KTMColors.textSecondary)
                     .multilineTextAlignment(.center)
@@ -340,11 +341,11 @@ struct ConnectTftStepView: View {
                         .frame(width: 10, height: 10)
                     
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Status: \(viewModel.connectionState.displayName.uppercased())")
+                        Text("\(KTMString("guide_conn_status_label")): \(viewModel.connectionState.displayName.uppercased())")
                             .font(KTMFonts.bodyBold(size: 13))
                             .foregroundColor(statusColor)
                         
-                        Text(isConnected ? "Dashboard connected & authenticated" : (viewModel.isScanning ? "Scanning for nearby KTM screens..." : "Tap scan below to search"))
+                        Text(isConnected ? KTMString("guide_conn_connected_sub") : (viewModel.isScanning ? KTMString("guide_conn_scanning_sub") : KTMString("guide_conn_tap_scan_sub")))
                             .font(KTMFonts.labelSmall(size: 11))
                             .foregroundColor(KTMColors.textSecondary)
                     }
@@ -363,7 +364,7 @@ struct ConnectTftStepView: View {
                 }) {
                     HStack(spacing: 8) {
                         Image(systemName: viewModel.isScanning ? "stop.fill" : "play.fill")
-                        Text(viewModel.isScanning ? "STOP SCANNING" : "START SCANNING FOR BIKE")
+                        Text(viewModel.isScanning ? KTMString("ble_stop_scan_btn") : KTMString("guide_start_scan_btn"))
                     }
                     .font(KTMFonts.bodyBold(size: 13))
                     .foregroundColor(KTMColors.black)
@@ -394,7 +395,7 @@ struct ConnectTftStepView: View {
                                     KTMHaptics.medium()
                                     viewModel.connect(to: device)
                                 }) {
-                                    Text("CONNECT")
+                                    Text(KTMString("ble_connect_btn"))
                                         .font(KTMFonts.bodyBold(size: 12))
                                         .foregroundColor(KTMColors.black)
                                         .padding(.horizontal, 14)
@@ -428,19 +429,19 @@ struct ReadyToRideStepView: View {
             }
             
             VStack(spacing: 8) {
-                Text("READY TO RACE")
+                Text(KTMString("guide_ready_title"))
                     .font(KTMFonts.titleLarge(size: 24))
                     .foregroundColor(KTMColors.textPrimary)
                     .tracking(2.0)
                 
-                Text("Setup complete! Search for destinations to stream turn-by-turn navigation or track your motorcycle rides.")
+                Text(KTMString("guide_ready_sub"))
                     .font(KTMFonts.bodyRegular(size: 14))
                     .foregroundColor(KTMColors.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
             }
             
-            KTMButton(text: "START RIDING NOW", icon: "arrow.right.circle.fill") {
+            KTMButton(text: KTMString("guide_start_riding_btn"), icon: "arrow.right.circle.fill") {
                 onStart()
             }
             .padding(.top, 8)

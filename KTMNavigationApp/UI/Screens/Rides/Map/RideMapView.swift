@@ -21,7 +21,7 @@ struct RideMapView: View {
                     Image(systemName: "map")
                         .font(.largeTitle)
                         .foregroundColor(KTMColors.textTertiary)
-                    Text("No GPS route trace available")
+                    Text(KTMString("ride_detail_no_gps"))
                         .font(KTMFonts.bodyRegular(size: 14))
                         .foregroundColor(KTMColors.textSecondary)
                 }
@@ -32,7 +32,7 @@ struct RideMapView: View {
                     
                     // Mark start point
                     if let start = coordinates.first {
-                        Annotation("Start", coordinate: start) {
+                        Annotation(KTMString("btn_start"), coordinate: start) {
                             Image(systemName: "play.circle.fill")
                                 .foregroundColor(KTMColors.success)
                                 .font(.title3)
@@ -41,7 +41,7 @@ struct RideMapView: View {
                     
                     // Mark end point
                     if let end = coordinates.last {
-                        Annotation("End", coordinate: end) {
+                        Annotation(KTMString("nav_dest_title"), coordinate: end) {
                             Image(systemName: "flag.circle.fill")
                                 .foregroundColor(KTMColors.error)
                                 .font(.title3)
@@ -51,7 +51,7 @@ struct RideMapView: View {
                 .mapStyle(.standard)
             }
         }
-        .navigationBarTitle("Ride Trace Map", displayMode: .inline)
+        .navigationBarTitle(KTMString("ride_trace_map_title"), displayMode: .inline)
         .onAppear {
             showTabBar = false
         }

@@ -8,6 +8,7 @@ import PhotosUI
 struct AddServiceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: FuelViewModel
+    @ObservedObject private var langManager = LanguageManager.shared
 
     @State private var titleText    = ""
     @State private var amountText   = ""
@@ -43,11 +44,11 @@ struct AddServiceSheet: View {
                             .font(.system(size: 18, weight: .bold))
                             .foregroundColor(KTMColors.orange)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("LOG SERVICE")
+                            Text(KTMString("add_service_title"))
                                 .font(KTMFonts.titleLarge(size: 18))
                                 .foregroundColor(KTMColors.textPrimary)
                                 .tracking(1.2)
-                            Text("Record cost, odometer & bill photo.")
+                            Text(KTMString("add_service_sub"))
                                 .font(KTMFonts.bodyRegular(size: 12))
                                 .foregroundColor(KTMColors.textSecondary)
                         }
@@ -74,13 +75,13 @@ struct AddServiceSheet: View {
                     VStack(spacing: 12) {
 
                         // Description
-                        FuelFieldRow(label: "WHAT WAS DONE") {
+                        FuelFieldRow(label: KTMString("add_service_what")) {
                             FuelTextField(text: $titleText,
-                                          placeholder: "e.g. Oil & Filter Change")
+                                          placeholder: KTMString("add_service_what_placeholder"))
                         }
 
                         // Cost
-                        FuelFieldRow(label: "AMOUNT SPENT") {
+                        FuelFieldRow(label: KTMString("add_service_amount")) {
                             FuelTextField(text: $amountText,
                                           placeholder: "0",
                                           keyboardType: .decimalPad,
@@ -89,13 +90,13 @@ struct AddServiceSheet: View {
 
                         // Odometer + Date side-by-side
                         HStack(spacing: 10) {
-                            FuelFieldRow(label: "ODOMETER") {
+                            FuelFieldRow(label: KTMString("add_fuel_odometer")) {
                                 FuelTextField(text: $odometerText,
                                               placeholder: "km",
                                               keyboardType: .numberPad,
                                               suffix: "km")
                             }
-                            FuelFieldRow(label: "DATE") {
+                            FuelFieldRow(label: KTMString("add_fuel_date")) {
                                 KTMTactileButton(action: { showDatePicker.toggle() }) {
                                     HStack {
                                         Text(df.string(from: date))
@@ -124,7 +125,7 @@ struct AddServiceSheet: View {
                         }
 
                         // Bill photo
-                        FuelFieldRow(label: "BILL PHOTO") {
+                        FuelFieldRow(label: KTMString("add_service_photo")) {
                             if let img = billUIImage {
                                 ZStack(alignment: .topTrailing) {
                                     Image(uiImage: img)
@@ -153,7 +154,7 @@ struct AddServiceSheet: View {
                                         Image(systemName: "photo.on.rectangle.angled")
                                             .font(.system(size: 18, weight: .semibold))
                                             .foregroundColor(KTMColors.orange)
-                                        Text("ATTACH BILL / RECEIPT")
+                                        Text(KTMString("add_service_attach_photo"))
                                             .font(KTMFonts.titleMedium(size: 12))
                                             .foregroundColor(KTMColors.textSecondary)
                                             .tracking(0.4)
@@ -178,7 +179,7 @@ struct AddServiceSheet: View {
                         }
 
                         // Notes
-                        FuelFieldRow(label: "NOTES (OPTIONAL)") {
+                        FuelFieldRow(label: KTMString("add_fuel_notes")) {
                             TextField("Workshop name, parts replaced…",
                                       text: $notesText, axis: .vertical)
                                 .font(KTMFonts.bodyRegular(size: 14))
@@ -197,9 +198,9 @@ struct AddServiceSheet: View {
 
                     // ─── Buttons ─────────────────────────────────────────
                     HStack(spacing: 10) {
-                        KTMButton(text: "CANCEL", outlined: true) { dismiss() }
+                        KTMButton(text: KTMString("btn_cancel"), outlined: true) { dismiss() }
                             .frame(maxWidth: 130)
-                        KTMButton(text: "SAVE SERVICE",
+                        KTMButton(text: KTMString("add_service_save_btn"),
                                   icon: "checkmark",
                                   enabled: canSave) {
                             KTMHaptics.success()

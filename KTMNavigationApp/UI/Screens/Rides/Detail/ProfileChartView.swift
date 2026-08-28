@@ -32,17 +32,17 @@ struct ProfileChartView: View {
             HStack(spacing: 2) {
                 if let val = draggedValue, let timeText = draggedTimeText {
                     HStack(spacing: 12) {
-                        Text(String(format: "VALUE: %.1f %@", val, unit))
+                        Text("\(KTMString("chart_value_label")): \(String(format: "%.1f", val)) \(unit)")
                             .foregroundColor(lineColor)
                             .bold()
-                        Text("TIME: \(timeText)")
+                        Text("\(KTMString("chart_time_label")): \(timeText)")
                             .foregroundColor(KTMColors.textSecondary)
                     }
                     .font(KTMFonts.labelSmall(size: 10))
                     .transition(.opacity)
                 } else {
                     Spacer()
-                    Text("MAX: \(Int(maxVal))")
+                    Text("\(KTMString("chart_max_label")): \(Int(maxVal))")
                         .font(KTMFonts.labelSmall(size: 9))
                         .foregroundColor(KTMColors.textPrimary)
                         .bold()

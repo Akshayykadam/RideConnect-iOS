@@ -35,7 +35,7 @@ struct SplashView: View {
                 
                 // ─── 4. Bottom Loading Section ────────────────────────────
                 VStack(spacing: 12) {
-                    Text("LOADING YOUR JOURNEY")
+                    Text(KTMString("splash_loading_text"))
                         .font(.system(size: 9, weight: .bold))
                         .foregroundColor(KTMColors.textSecondary)
                         .tracking(3.0)

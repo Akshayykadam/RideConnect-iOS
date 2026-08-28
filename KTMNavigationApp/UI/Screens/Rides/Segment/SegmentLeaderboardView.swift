@@ -3,6 +3,7 @@ import SwiftUI
 struct SegmentLeaderboardView: View {
     let segmentId: UUID
     @StateObject private var viewModel = SegmentLeaderboardViewModel()
+    @ObservedObject private var langManager = LanguageManager.shared
     
     private let dateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -25,11 +26,11 @@ struct SegmentLeaderboardView: View {
                                 .foregroundColor(KTMColors.textPrimary)
                             
                             HStack {
-                                Text(String(format: "Distance: %.1f m", segment.distanceMeters))
+                                Text("\(KTMString("rides_stat_distance")): \(String(format: "%.1f m", segment.distanceMeters))")
                                     .font(KTMFonts.bodyRegular(size: 13))
                                     .foregroundColor(KTMColors.textSecondary)
                                 Spacer()
-                                Text("Leaderboard")
+                                Text(KTMString("rides_view_leaderboard"))
                                     .font(KTMFonts.labelSmall(size: 10))
                                     .foregroundColor(KTMColors.orange)
                             }
@@ -45,7 +46,7 @@ struct SegmentLeaderboardView: View {
                                     Image(systemName: "flag.fill")
                                         .font(.system(size: 44))
                                         .foregroundColor(KTMColors.surfaceHighlight)
-                                    Text("No recorded attempts on this segment")
+                                    Text(KTMString("segment_no_attempts"))
                                         .font(KTMFonts.bodyRegular(size: 14))
                                         .foregroundColor(KTMColors.textSecondary)
                                 }
@@ -96,7 +97,7 @@ struct SegmentLeaderboardView: View {
                 }
             }
         }
-        .navigationBarTitle("Segment Standings", displayMode: .inline)
+        .navigationBarTitle(KTMString("segment_standings_title"), displayMode: .inline)
         .onAppear {
             viewModel.loadLeaderboard(segmentId: segmentId)
         }

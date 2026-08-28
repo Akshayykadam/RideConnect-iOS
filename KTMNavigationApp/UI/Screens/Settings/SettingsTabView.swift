@@ -71,19 +71,19 @@ struct SettingsTabView: View {
                         
                         // ─── Bluetooth Section ────────────────────────────────────
                         SettingsSection(title: KTMString("settings_section_bluetooth")) {
-                            SettingsToggleRow(iconName: "bluetooth", title: KTMString("settings_auto_reconnect"), subtitle: KTMString("settings_auto_reconnect"), isOn: $autoReconnect)
+                            SettingsToggleRow(iconName: "bluetooth", title: KTMString("settings_auto_reconnect"), subtitle: KTMString("settings_auto_reconnect_sub"), isOn: $autoReconnect)
                         }
                         
                         // ─── Navigation Section ───────────────────────────────────
                         SettingsSection(title: KTMString("settings_section_navigation")) {
-                            SettingsToggleRow(iconName: "speaker.wave.2.fill", title: KTMString("settings_voice_guidance"), subtitle: isVoiceEnabled ? "Spoken turn instructions over Bluetooth" : "Voice guidance muted", isOn: $isVoiceEnabled)
-                            SettingsToggleRow(iconName: "moon.fill", title: "Map Dark Mode", subtitle: isMapDark ? "Dark theme for high contrast night riding" : "Light map theme", isOn: $isMapDark)
-                            SettingsToggleRow(iconName: "ruler", title: KTMString("settings_metric_units"), subtitle: useMetric ? "Using kilometers/meters/°C" : "Using miles/feet/°F", isOn: $useMetric)
+                            SettingsToggleRow(iconName: "speaker.wave.2.fill", title: KTMString("settings_voice_guidance"), subtitle: isVoiceEnabled ? KTMString("settings_voice_guidance_on") : KTMString("settings_voice_guidance_off"), isOn: $isVoiceEnabled)
+                            SettingsToggleRow(iconName: "moon.fill", title: KTMString("settings_map_dark_mode"), subtitle: isMapDark ? KTMString("settings_map_dark_on") : KTMString("settings_map_dark_off"), isOn: $isMapDark)
+                            SettingsToggleRow(iconName: "ruler", title: KTMString("settings_metric_units"), subtitle: useMetric ? KTMString("settings_metric_on") : KTMString("settings_metric_off"), isOn: $useMetric)
                         }
                         
                         // ─── Motorcycle Section ───────────────────────────────────
                         let bike = getBikeDetails(for: selectedBike)
-                        SettingsSection(title: "MOTORCYCLE") {
+                        SettingsSection(title: KTMString("settings_section_motorcycle")) {
                             SettingsItemRow(iconName: "motorcycle", title: bike.displayName, subtitle: bike.category) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showBikeDialog = true
@@ -91,7 +91,7 @@ struct SettingsTabView: View {
                             }
                             
                             if let parked = parkedManager.parkedLocation {
-                                SettingsItemRow(iconName: "trash", title: "Clear Last Parked Location", subtitle: parked.address) {
+                                SettingsItemRow(iconName: "trash", title: KTMString("settings_clear_parked"), subtitle: parked.address) {
                                     parkedManager.clearParkedLocation()
                                 }
                             }
@@ -99,17 +99,17 @@ struct SettingsTabView: View {
                         
                         // ─── About Section ────────────────────────────────────────
                         SettingsSection(title: KTMString("settings_section_about")) {
-                            SettingsItemRow(iconName: "safari.fill", title: "Interactive Guided Tour", subtitle: "Restart interactive spotlight walkthrough") {
+                            SettingsItemRow(iconName: "safari.fill", title: KTMString("settings_guided_tour"), subtitle: KTMString("settings_guided_tour_sub")) {
                                 FtueManager.shared.resetTour()
                             }
                             
-                            SettingsItemRow(iconName: "info.circle", title: KTMString("setup_guide"), subtitle: "4-step minimal iOS setup walkthrough") {
+                            SettingsItemRow(iconName: "info.circle", title: KTMString("settings_setup_guide_title"), subtitle: KTMString("settings_setup_guide_sub")) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showSetupGuide = true
                                 }
                             }
                             
-                            SettingsItemRow(iconName: "questionmark.circle", title: KTMString("settings_help_support"), subtitle: "FAQ and troubleshooting details") {
+                            SettingsItemRow(iconName: "questionmark.circle", title: KTMString("settings_help_support"), subtitle: KTMString("settings_help_support_sub")) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showFaqDialog = true
                                 }
@@ -117,8 +117,8 @@ struct SettingsTabView: View {
                         }
                         
                         // ─── Developer Mode Section ───────────────────────────────
-                        SettingsSection(title: "DEVELOPER MODE") {
-                            SettingsToggleRow(iconName: "play.circle.fill", title: "Navigation Simulator", subtitle: isSimulatorEnabled ? "Simulates GPS movement along route for testing" : "OFF (Real GPS navigation enabled)", isOn: $isSimulatorEnabled)
+                        SettingsSection(title: KTMString("settings_section_dev")) {
+                            SettingsToggleRow(iconName: "play.circle.fill", title: KTMString("settings_nav_sim_title"), subtitle: isSimulatorEnabled ? KTMString("settings_nav_sim_on") : KTMString("settings_nav_sim_off"), isOn: $isSimulatorEnabled)
                         }
                         
                         // Footer
@@ -211,7 +211,7 @@ struct SettingsTabView: View {
                                 }
                             }
                             
-                            KTMButton(text: "CANCEL", outlined: true) {
+                            KTMButton(text: KTMString("btn_cancel"), outlined: true) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showLanguageDialog = false
                                 }
@@ -241,7 +241,7 @@ struct SettingsTabView: View {
                             }
                         
                         VStack(spacing: 16) {
-                            Text("SELECT MOTORCYCLE")
+                            Text(KTMString("settings_select_bike_dialog"))
                                 .font(KTMFonts.titleLarge(size: 18))
                                 .foregroundColor(KTMColors.orange)
                                 .tracking(1.5)
@@ -253,7 +253,7 @@ struct SettingsTabView: View {
                                 BikeRadioOption(label: "KTM 250 Adventure", id: "ADVENTURE_250")
                             }
                             
-                            KTMButton(text: "CANCEL", outlined: true) {
+                            KTMButton(text: KTMString("btn_cancel"), outlined: true) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showBikeDialog = false
                                 }
@@ -283,23 +283,23 @@ struct SettingsTabView: View {
                             }
                         
                         VStack(spacing: 16) {
-                            Text("FAQ & TROUBLESHOOTING")
+                            Text(KTMString("faq_title"))
                                 .font(KTMFonts.titleLarge(size: 18))
                                 .foregroundColor(KTMColors.orange)
                                 .tracking(1.5)
                             
                             ScrollView {
                                 VStack(alignment: .leading, spacing: 14) {
-                                    FaqItem(q: "Bike doesn't connect?", a: "Ensure your dashboard is on and Bluetooth is enabled on your phone. If connection issues persist, try 'Clear Persisted BLE Keys' to reset.")
+                                    FaqItem(q: KTMString("faq_q1"), a: KTMString("faq_a1"))
                                     
-                                    FaqItem(q: "No navigation instructions?", a: "Ensure destination navigation is started on the Navigation screen and KTM companion app is connected.")
+                                    FaqItem(q: KTMString("faq_q2"), a: KTMString("faq_a2"))
                                     
-                                    FaqItem(q: "Compass values are wrong?", a: "Calibrate your phone compass sensor by rotating your device in a figure-8 shape.")
+                                    FaqItem(q: KTMString("faq_q3"), a: KTMString("faq_a3"))
                                 }
                              }
                             .frame(maxHeight: 250)
                             
-                            KTMButton(text: "CLOSE") {
+                            KTMButton(text: KTMString("btn_close")) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showFaqDialog = false
                                 }
@@ -336,7 +336,7 @@ struct SettingsTabView: View {
                             ProgressView()
                                 .tint(KTMColors.orange)
                                 .scaleEffect(1.5)
-                            Text("Checking for updates...")
+                            Text(KTMString("settings_checking_updates"))
                                 .font(KTMFonts.bodyMedium(size: 15))
                                 .foregroundColor(KTMColors.textPrimary)
                         }
@@ -357,20 +357,20 @@ struct SettingsTabView: View {
             }
             .alert(isPresented: $showResetAlert) {
                 Alert(
-                    title: Text("Clear BLE Keys"),
-                    message: Text("Are you sure you want to clear stored pairing keys? You will need to pair with your KTM dashboard again."),
-                    primaryButton: .destructive(Text("Clear")) {
+                    title: Text(KTMString("settings_clear_keys_title")),
+                    message: Text(KTMString("settings_clear_keys_msg")),
+                    primaryButton: .destructive(Text(KTMString("settings_clear_keys_btn"))) {
                         AESChallengeAuth.shared.clearCredentials()
                         logCollector.add("Diagnostics: Cleared stored pairing keys & active authentication tokens")
                     },
-                    secondaryButton: .cancel()
+                    secondaryButton: .cancel(Text(KTMString("btn_cancel")))
                 )
             }
             .alert(isPresented: $showUpdateAlert) {
                 Alert(
-                    title: Text("Software Update"),
+                    title: Text(KTMString("settings_update_dialog_title")),
                     message: Text(updateAlertMessage),
-                    dismissButton: .default(Text("OK"))
+                    dismissButton: .default(Text(KTMString("btn_ok")))
                 )
             }
     }

@@ -4,6 +4,7 @@ import MapKit
 struct RideDetailView: View {
     let rideId: UUID
     @StateObject private var viewModel = RideDetailViewModel()
+    @ObservedObject private var langManager = LanguageManager.shared
     @State private var gpxExportURL: URL?
     @AppStorage("use_metric") private var useMetric = true
     
@@ -34,7 +35,7 @@ struct RideDetailView: View {
                                                 Image(systemName: "map")
                                                     .font(.largeTitle)
                                                     .foregroundColor(KTMColors.textTertiary)
-                                                Text("NO GPS ROUTE TRACE AVAILABLE")
+                                                Text(KTMString("ride_detail_no_gps"))
                                                     .font(KTMFonts.labelSmall(size: 11))
                                                     .foregroundColor(KTMColors.textSecondary)
                                             }
@@ -72,7 +73,7 @@ struct RideDetailView: View {
                                     .overlay(
                                         VStack(spacing: 12) {
                                             Spacer()
-                                            Text("VIEW INTERACTIVE MAP")
+                                            Text(KTMString("rides_view_map"))
                                                 .font(KTMFonts.labelSmall(size: 11))
                                                 .foregroundColor(KTMColors.orange)
                                                 .bold()
@@ -104,7 +105,7 @@ struct RideDetailView: View {
                                 HStack(spacing: 10) {
                                     Image(systemName: "location.fill")
                                         .font(.system(size: 15, weight: .bold))
-                                    Text("START NAVIGATION TO END POINT")
+                                    Text(KTMString("rides_navigate_end"))
                                         .font(KTMFonts.bodyBold(size: 14))
                                         .tracking(0.6)
                                 }
@@ -146,7 +147,7 @@ struct RideDetailView: View {
                         
                         // ─── Stats Grid (Route Metrics) ──────────────────────────────
                         VStack(alignment: .leading, spacing: 12) {
-                            Text("ROUTE METRICS")
+                            Text(KTMString("rides_route_metrics"))
                                 .font(KTMFonts.labelSmall(size: 11))
                                 .foregroundColor(KTMColors.textTertiary)
                                 .padding(.horizontal)
@@ -156,7 +157,7 @@ struct RideDetailView: View {
                                 // Row 1: TOP SPEED + DISTANCE
                                 HStack(spacing: 12) {
                                     DetailStatCard(
-                                        label: "TOP SPEED",
+                                        label: KTMString("rides_stat_top_speed"),
                                         value: String(format: "%.0f", useMetric ? ride.maxSpeedKmh : ride.maxSpeedKmh * 0.621371),
                                         unit: useMetric ? "KM/H" : "MPH",
                                         icon: "gauge.with.needle",
@@ -164,7 +165,7 @@ struct RideDetailView: View {
                                     )
                                     
                                     DetailStatCard(
-                                        label: "DISTANCE",
+                                        label: KTMString("rides_stat_distance"),
                                         value: String(format: "%.1f", useMetric ? ride.totalDistanceMeters / 1000.0 : (ride.totalDistanceMeters / 1000.0) * 0.621371),
                                         unit: useMetric ? "KM" : "MI",
                                         icon: "road.lanes",
@@ -175,7 +176,7 @@ struct RideDetailView: View {
                                 // Row 2: MOVING TIME + TOTAL TIME
                                 HStack(spacing: 12) {
                                     DetailStatCard(
-                                        label: "MOVING TIME",
+                                        label: KTMString("rides_stat_moving_time"),
                                         value: "\(movingMin)",
                                         unit: "MIN",
                                         icon: "clock.fill",
@@ -183,7 +184,7 @@ struct RideDetailView: View {
                                     )
                                     
                                     DetailStatCard(
-                                        label: "TOTAL TIME",
+                                        label: KTMString("rides_stat_total_time"),
                                         value: "\(durationMin)",
                                         unit: "MIN",
                                         icon: "timer",
@@ -194,7 +195,7 @@ struct RideDetailView: View {
                                 // Row 3: ELEV. GAIN + AVG SPEED
                                 HStack(spacing: 12) {
                                     DetailStatCard(
-                                        label: "ELEV. GAIN",
+                                        label: KTMString("rides_detail_elev_gain"),
                                         value: String(format: "%.0f", useMetric ? max(0.0, ride.elevationGainMeters) : max(0.0, ride.elevationGainMeters) * 3.28084),
                                         unit: useMetric ? "M" : "FT",
                                         icon: "arrow.up.right",
@@ -212,7 +213,7 @@ struct RideDetailView: View {
                                     }()
                                     
                                     DetailStatCard(
-                                        label: "AVG SPEED",
+                                        label: KTMString("rides_stat_avg_speed"),
                                         value: String(format: "%.0f", safeAvgSpeed),
                                         unit: useMetric ? "KM/H" : "MPH",
                                         icon: "speedometer",
@@ -226,7 +227,7 @@ struct RideDetailView: View {
                         // ─── Speed Profile Chart ──────────────────────────────────────
                         if !ride.gpsPoints.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("SPEED PROFILE")
+                                Text(KTMString("rides_speed_profile"))
                                     .font(KTMFonts.labelSmall(size: 11))
                                     .foregroundColor(KTMColors.textTertiary)
                                     .padding(.horizontal)
@@ -246,7 +247,7 @@ struct RideDetailView: View {
                         // ─── Elevation Profile Chart ──────────────────────────────────
                         if !ride.gpsPoints.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("ELEVATION PROFILE")
+                                Text(KTMString("rides_elevation_profile"))
                                     .font(KTMFonts.labelSmall(size: 11))
                                     .foregroundColor(KTMColors.textTertiary)
                                     .padding(.horizontal)
@@ -267,7 +268,7 @@ struct RideDetailView: View {
                         // ─── Segment Efforts ─────────────────────────────────────────
                         if !ride.segmentEfforts.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {
-                                Text("MATCHED ROAD SEGMENTS")
+                                Text(KTMString("rides_matched_segments"))
                                     .font(KTMFonts.labelSmall(size: 11))
                                     .foregroundColor(KTMColors.textTertiary)
                                     .padding(.horizontal)
@@ -291,7 +292,7 @@ struct RideDetailView: View {
                                                         Text(String(format: "%.1f km/h", effort.avgSpeedKmh))
                                                             .font(KTMFonts.bodyBold(size: 14))
                                                             .foregroundColor(KTMColors.orange)
-                                                        Text("View Leaderboard")
+                                                        Text(KTMString("rides_view_leaderboard"))
                                                             .font(KTMFonts.labelSmall(size: 9))
                                                             .foregroundColor(KTMColors.textTertiary)
                                                     }
@@ -308,7 +309,7 @@ struct RideDetailView: View {
                         // ─── Export Trigger ──────────────────────────────────────────
                         if let url = gpxExportURL {
                             ShareLink(item: url) {
-                                Label("SHARE GPX JOURNAL FILE", systemImage: "square.and.arrow.up")
+                                Label(KTMString("rides_share_gpx"), systemImage: "square.and.arrow.up")
                                     .font(KTMFonts.bodyBold(size: 13))
                                     .foregroundColor(KTMColors.black)
                                     .padding(.vertical, 14)

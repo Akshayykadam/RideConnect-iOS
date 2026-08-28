@@ -6,6 +6,7 @@ import SwiftUI
 
 struct FuelTabView: View {
     @StateObject private var viewModel = FuelViewModel()
+    @ObservedObject private var langManager = LanguageManager.shared
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
     @AppStorage("use_metric") private var useMetric = true
 
@@ -34,11 +35,11 @@ struct FuelTabView: View {
                 // ─── Header ───────────────────────────────────────────────
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("FUEL & SERVICE")
+                        Text(KTMString("fuel_header_title"))
                             .font(KTMFonts.titleLarge(size: 24))
                             .foregroundColor(KTMColors.textPrimary)
                             .tracking(1.5)
-                        Text("Track every fill-up and maintenance cost.")
+                        Text(KTMString("fuel_header_sub"))
                             .font(KTMFonts.bodyRegular(size: 13))
                             .foregroundColor(KTMColors.textSecondary)
                     }
@@ -77,14 +78,14 @@ struct FuelTabView: View {
                                         .lineLimit(2)
                                     
                                     HStack(spacing: 6) {
-                                        Text("PETROL")
+                                        Text(KTMString("fuel_petrol_badge"))
                                             .font(KTMFonts.labelSmall(size: 9))
                                             .foregroundColor(KTMColors.black)
                                             .padding(.horizontal, 7)
                                             .padding(.vertical, 3)
                                             .background(KTMColors.orange)
                                             .clipShape(KTMCutCornerShape(cutSize: 4))
-                                        Text("SINGLE TANK")
+                                        Text(KTMString("fuel_single_tank_badge"))
                                             .font(KTMFonts.labelSmall(size: 9))
                                             .foregroundColor(KTMColors.textTertiary)
                                             .tracking(0.5)
@@ -97,7 +98,7 @@ struct FuelTabView: View {
                                         Text(viewModel.formatCurrency(viewModel.grandTotalSpend))
                                             .font(KTMFonts.titleLarge(size: 18))
                                             .foregroundColor(KTMColors.orange)
-                                        Text("TOTAL SPENT")
+                                        Text(KTMString("fuel_total_spent"))
                                             .font(KTMFonts.labelSmall(size: 9))
                                             .foregroundColor(KTMColors.textTertiary)
                                             .tracking(0.8)
@@ -123,22 +124,22 @@ struct FuelTabView: View {
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                             // Total Fuel
                             FuelKPICell(icon: "fuelpump.fill",
-                                        label: "FUEL SPEND",
+                                        label: KTMString("fuel_kpi_fuel"),
                                         value: viewModel.formatCurrency(viewModel.totalFuelSpend),
                                         accent: KTMColors.orange)
                             // Total Service
                             FuelKPICell(icon: "wrench.and.screwdriver.fill",
-                                        label: "SERVICE SPEND",
+                                        label: KTMString("fuel_kpi_service"),
                                         value: viewModel.formatCurrency(viewModel.totalServiceSpend),
                                         accent: KTMColors.info)
                             // Efficiency
                             FuelKPICell(icon: "gauge.with.dots.needle.67percent",
-                                        label: "AVG EFFICIENCY",
+                                        label: KTMString("fuel_kpi_efficiency"),
                                         value: viewModel.avgEfficiencyKmL.map { viewModel.formatEfficiency($0, useMetric: useMetric) } ?? "—",
                                         accent: KTMColors.success)
                             // Cost per km
                             FuelKPICell(icon: "chart.line.downtrend.xyaxis",
-                                        label: "COST / KM",
+                                        label: KTMString("fuel_kpi_cost_km"),
                                         value: viewModel.costPerKm.map { viewModel.formatCostPerKm($0, useMetric: useMetric) } ?? "—",
                                         accent: KTMColors.warning)
                         }
@@ -146,11 +147,11 @@ struct FuelTabView: View {
 
                         // ─── Action Buttons ───────────────────────────────────
                         HStack(spacing: 10) {
-                            KTMButton(text: "+ FUEL", icon: "fuelpump.fill") {
+                            KTMButton(text: KTMString("fuel_btn_add_fuel"), icon: "fuelpump.fill") {
                                 KTMHaptics.medium()
                                 showAddFuel = true
                             }
-                            KTMButton(text: "+ SERVICE", icon: "wrench.and.screwdriver.fill", outlined: true) {
+                            KTMButton(text: KTMString("fuel_btn_add_service"), icon: "wrench.and.screwdriver.fill", outlined: true) {
                                 KTMHaptics.medium()
                                 showAddService = true
                             }
@@ -159,9 +160,9 @@ struct FuelTabView: View {
 
                         // ─── Sub-Tab Selector ─────────────────────────────────
                         HStack(spacing: 0) {
-                            SubTabButton(label: "ALL", index: 0, selected: $selectedSubTab)
-                            SubTabButton(label: "FUEL", index: 1, selected: $selectedSubTab)
-                            SubTabButton(label: "SERVICES", index: 2, selected: $selectedSubTab)
+                            SubTabButton(label: KTMString("fuel_subtab_all"), index: 0, selected: $selectedSubTab)
+                            SubTabButton(label: KTMString("fuel_subtab_fuel"), index: 1, selected: $selectedSubTab)
+                            SubTabButton(label: KTMString("fuel_subtab_services"), index: 2, selected: $selectedSubTab)
                         }
                         .background(KTMColors.darkGray)
                         .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
@@ -198,10 +199,10 @@ struct FuelTabView: View {
                                             .font(.system(size: 28, weight: .semibold))
                                             .foregroundColor(KTMColors.orange)
                                     }
-                                    Text(selectedSubTab == 1 ? "No fuel fill-ups yet" : selectedSubTab == 2 ? "No service records yet" : "No records yet")
+                                    Text(selectedSubTab == 1 ? KTMString("fuel_empty_fuel_title") : selectedSubTab == 2 ? KTMString("fuel_empty_service_title") : KTMString("fuel_empty_all_title"))
                                         .font(KTMFonts.titleLarge(size: 17))
                                         .foregroundColor(KTMColors.textPrimary)
-                                    Text(selectedSubTab == 1 ? "Tap + FUEL to log your first fill-up" : selectedSubTab == 2 ? "Tap + SERVICE to log a maintenance" : "Tap + FUEL or + SERVICE to get started")
+                                    Text(selectedSubTab == 1 ? KTMString("fuel_empty_fuel_desc") : selectedSubTab == 2 ? KTMString("fuel_empty_service_desc") : KTMString("fuel_empty_all_desc"))
                                         .font(KTMFonts.bodyRegular(size: 13))
                                         .foregroundColor(KTMColors.textSecondary)
                                         .multilineTextAlignment(.center)
@@ -329,7 +330,7 @@ private struct FuelEntryRow: View {
                         .foregroundColor(KTMColors.textPrimary)
 
                     if entry.isFull {
-                        Text("FULL")
+                        Text(KTMString("fuel_entry_full_badge"))
                             .font(KTMFonts.labelSmall(size: 8))
                             .foregroundColor(KTMColors.black)
                             .padding(.horizontal, 6)
@@ -440,7 +441,7 @@ private struct ServiceExpenseRow: View {
                             HStack(spacing: 5) {
                                 Image(systemName: "photo.fill")
                                     .font(.system(size: 10, weight: .bold))
-                                Text("BILL")
+                                Text(KTMString("fuel_entry_bill_chip"))
                                     .font(KTMFonts.labelSmall(size: 9))
                                     .tracking(0.5)
                             }

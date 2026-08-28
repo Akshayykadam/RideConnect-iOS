@@ -3,6 +3,7 @@ import SwiftUI
 /// Premium floating testing HUD control card for driving navigation simulations
 struct SimulatorControlHudView: View {
     @ObservedObject private var simulator = NavigationSimulatorManager.shared
+    @ObservedObject private var langManager = LanguageManager.shared
     
     var body: some View {
         VStack(spacing: 10) {
@@ -19,12 +20,12 @@ struct SimulatorControlHudView: View {
                 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text("NAVIGATION SIMULATOR")
+                        Text(KTMString("sim_title"))
                             .font(.system(size: 11, weight: .bold))
                             .foregroundColor(KTMColors.orange)
                             .tracking(0.8)
                         
-                        Text(simulator.isPaused ? "PAUSED" : "RUNNING")
+                        Text(simulator.isPaused ? KTMString("sim_paused") : KTMString("sim_running"))
                             .font(.system(size: 8, weight: .bold))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
@@ -42,7 +43,7 @@ struct SimulatorControlHudView: View {
                 Spacer()
                 
                 // Speed indicator chip
-                Text("\(Int(simulator.speedMultiplier))x SPEED")
+                Text("\(Int(simulator.speedMultiplier))x \(KTMString("sim_speed_label"))")
                     .font(.system(size: 10, weight: .bold))
                     .foregroundColor(.white)
                     .padding(.horizontal, 8)
@@ -68,7 +69,7 @@ struct SimulatorControlHudView: View {
                     HStack(spacing: 4) {
                         Image(systemName: simulator.isPaused ? "play.fill" : "pause.fill")
                             .font(.system(size: 12, weight: .bold))
-                        Text(simulator.isPaused ? "RESUME" : "PAUSE")
+                        Text(simulator.isPaused ? KTMString("sim_resume") : KTMString("sim_pause"))
                             .font(.system(size: 11, weight: .bold))
                     }
                     .foregroundColor(.black)
@@ -99,7 +100,7 @@ struct SimulatorControlHudView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "forward.fill")
                             .font(.system(size: 11, weight: .bold))
-                        Text("NEXT TURN")
+                        Text(KTMString("sim_next_turn"))
                             .font(.system(size: 10, weight: .bold))
                     }
                     .foregroundColor(.white)
