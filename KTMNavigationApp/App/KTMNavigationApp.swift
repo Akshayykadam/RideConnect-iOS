@@ -18,6 +18,7 @@ struct KTMNavigationApp: App {
 extension Notification.Name {
     static let didReceiveSharedLocationUrl = Notification.Name("didReceiveSharedLocationUrl")
     static let didSelectAppTab = Notification.Name("didSelectAppTab")
+    static let didRequestOpenConnectionSheet = Notification.Name("didRequestOpenConnectionSheet")
 }
 
 struct ContentView: View {
@@ -62,6 +63,10 @@ struct ContentView: View {
                         Task {
                             try? await SquadManager.shared.joinSquad(code: normalized)
                         }
+                    }
+                } else if url.host == "connection" || url.host == "ble" || components.path.contains("connection") {
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(name: .didRequestOpenConnectionSheet, object: nil)
                     }
                 } else if let tabName = components.queryItems?.first(where: { $0.name == "tab" || $0.name == "name" })?.value ?? (components.host == "tab" ? components.queryItems?.first(where: { $0.name == "name" })?.value : nil) {
                     DispatchQueue.main.async {

@@ -89,7 +89,7 @@ public class LanguageManager: ObservableObject {
         "tab_nav": ["en": "NAV", "de": "NAV", "fr": "NAV", "it": "NAV", "es": "NAV"],
         "tab_rides": ["en": "RIDES", "de": "FAHRTEN", "fr": "TRAJETS", "it": "VIAGGI", "es": "VIAJES"],
         "tab_fuel": ["en": "FUEL", "de": "TANKEN", "fr": "CARBURANT", "it": "CARBURANTE", "es": "COMBUSTIBLE"],
-        "tab_settings": ["en": "SETTINGS", "de": "EINSTELLUNGEN", "fr": "RÉGLAGES", "it": "IMPOSTAZIONI", "es": "AJUSTES"],
+        "tab_settings": ["en": "SETTINGS", "de": "SETUP", "fr": "RÉGLAGES", "it": "SETUP", "es": "AJUSTES"],
 
         // ─── FTUE Guided Tour ───
         "ftue_step_prefix": ["en": "STEP", "de": "SCHRITT", "fr": "ÉTAPE", "it": "PASSO", "es": "PASO"],

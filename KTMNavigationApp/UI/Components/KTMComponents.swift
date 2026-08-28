@@ -442,4 +442,23 @@ struct KTMBluetoothIcon: View {
     }
 }
 
+struct KTMBluetoothOffIcon: View {
+    var color: Color = KTMColors.error
+    
+    var body: some View {
+        ZStack {
+            KTMBluetoothIcon()
+                .foregroundColor(color)
+                .frame(width: 18, height: 24)
+            
+            Rectangle()
+                .fill(color)
+                .frame(width: 2.2, height: 28)
+                .rotationEffect(.degrees(-45))
+        }
+        .frame(width: 24, height: 28)
+    }
+}
+
+
 

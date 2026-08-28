@@ -207,9 +207,11 @@ struct MainTabView: View {
                 }
                 
                 Text(label)
-                    .font(.system(size: 8, weight: isSelected ? .black : .bold))
+                    .font(.system(size: 8.5, weight: isSelected ? .black : .bold))
                     .foregroundColor(activeColor)
-                    .tracking(0.5)
+                    .tracking(0.4)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 4)

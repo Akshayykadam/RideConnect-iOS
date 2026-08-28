@@ -84,9 +84,7 @@ struct ConnectionView: View {
                                         .fill(KTMColors.error.opacity(0.18))
                                         .frame(width: 48, height: 48)
                                     
-                                    Image(systemName: "bluetooth.slash")
-                                        .font(.system(size: 22, weight: .bold))
-                                        .foregroundColor(KTMColors.error)
+                                    KTMBluetoothOffIcon(color: KTMColors.error)
                                 }
                                 
                                 VStack(alignment: .leading, spacing: 4) {
@@ -165,7 +163,7 @@ struct ConnectionView: View {
                                 if viewModel.discoveredDevices.isEmpty {
                                     if !viewModel.isBluetoothOn || viewModel.connectionState == .bluetoothOff {
                                         KTMEmptyStateView(
-                                            iconName: "bluetooth.slash",
+                                            iconName: "antenna.radiowaves.left.and.right.slash",
                                             title: KTMString("ble_turned_off_title"),
                                             description: KTMString("ble_turned_off_desc")
                                         )

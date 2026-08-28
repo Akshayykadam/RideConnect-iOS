@@ -781,6 +781,9 @@ struct DashboardView: View {
         .sheet(isPresented: $showConnectionSheet) {
             ConnectionView()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .didRequestOpenConnectionSheet).receive(on: RunLoop.main)) { _ in
+            showConnectionSheet = true
+        }
     }
     
     // ─── BLE Helper Mappings ──────────────────────────────────────────
@@ -916,19 +919,37 @@ struct RecentRideRow: View {
 }
 
 struct BoxEmptyState: View {
+    @ObservedObject private var langManager = LanguageManager.shared
+    
     var body: some View {
-        VStack(spacing: 8) {
-            Text(KTMString("rides_empty_title"))
-                .font(KTMFonts.bodyBold(size: 14))
-                .foregroundColor(KTMColors.textTertiary)
-                .tracking(1.0)
+        VStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(KTMColors.surfaceHighlight.opacity(0.4))
+                    .frame(width: 48, height: 48)
+                
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundColor(KTMColors.orange)
+            }
             
-            Text(KTMString("rides_empty_desc"))
-                .font(KTMFonts.bodyRegular(size: 12))
-                .foregroundColor(KTMColors.textTertiary)
+            VStack(spacing: 4) {
+                Text(KTMString("rides_empty_title"))
+                    .font(KTMFonts.bodyBold(size: 13))
+                    .foregroundColor(KTMColors.textSecondary)
+                    .tracking(0.8)
+                    .multilineTextAlignment(.center)
+                
+                Text(KTMString("rides_empty_desc"))
+                    .font(KTMFonts.bodyRegular(size: 12))
+                    .foregroundColor(KTMColors.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
+            }
         }
         .frame(maxWidth: .infinity)
-        .padding(.all, 24)
+        .padding(.vertical, 20)
+        .padding(.horizontal, 16)
         .background(KTMColors.darkGray)
         .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
         .overlay(
