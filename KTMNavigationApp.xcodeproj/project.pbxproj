@@ -81,6 +81,8 @@
 		F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */; };
 		F1F001D52A2EAE2F00000001 /* img_ktm_duke.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */; };
 		F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */; };
+		KTMIMG01000000000000002 /* img_ktm_enduro_390.png in Resources */ = {isa = PBXBuildFile; fileRef = KTMIMG01000000000000001 /* img_ktm_enduro_390.png */; };
+		KTMIMG01000000000000004 /* img_ktm_smc_r.png in Resources */ = {isa = PBXBuildFile; fileRef = KTMIMG01000000000000003 /* img_ktm_smc_r.png */; };
 		F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D82A2EAE2F00000001 /* RideConnect.png */; };
 		F1F001EA2A2EAE2F00000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1F001E92A2EAE2F00000001 /* Assets.xcassets */; };
 		F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001EC2A2EAE2F00000001 /* AppLogo.png */; };
@@ -128,6 +130,8 @@
 		F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_duke.png; sourceTree = "<group>"; };
 		F1F001D52A2EAE2F00000008 /* KTMCharacteristics.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMCharacteristics.swift; sourceTree = "<group>"; };
 		F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_duke_250.png; sourceTree = "<group>"; };
+		KTMIMG01000000000000001 /* img_ktm_enduro_390.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_enduro_390.png; sourceTree = "<group>"; };
+		KTMIMG01000000000000003 /* img_ktm_smc_r.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_smc_r.png; sourceTree = "<group>"; };
 		F1F001D72A2EAE2F00000009 /* TurnIcon.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TurnIcon.swift; sourceTree = "<group>"; };
 		F1F001D82A2EAE2F00000001 /* RideConnect.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = RideConnect.png; sourceTree = "<group>"; };
 		F1F001E92A2EAE2F00000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -445,6 +449,8 @@
 				F1F001D22A2EAE2F00000001 /* img_ktm_adventure_250.png */,
 				F1F001D42A2EAE2F00000001 /* img_ktm_duke.png */,
 				F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */,
+				KTMIMG01000000000000001 /* img_ktm_enduro_390.png */,
+				KTMIMG01000000000000003 /* img_ktm_smc_r.png */,
 				F1F001D82A2EAE2F00000001 /* RideConnect.png */,
 				F1F001EC2A2EAE2F00000001 /* AppLogo.png */,
 				G1F001EF2A2EAE2F00000001 /* img_guide_step_9.png */,
@@ -755,6 +761,8 @@
 				F1F001D32A2EAE2F00000001 /* img_ktm_adventure_250.png in Resources */,
 				F1F001D52A2EAE2F00000001 /* img_ktm_duke.png in Resources */,
 				F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */,
+				KTMIMG01000000000000002 /* img_ktm_enduro_390.png in Resources */,
+				KTMIMG01000000000000004 /* img_ktm_smc_r.png in Resources */,
 				F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */,
 				F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */,
 				F1F001ED2A2EAE2F00000001 /* splash_text_logo.png in Resources */,
@@ -1080,7 +1088,7 @@
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -1113,7 +1121,7 @@
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};

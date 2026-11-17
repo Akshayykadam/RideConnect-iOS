@@ -365,6 +365,7 @@ struct DashboardView: View {
                                         .stroke(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.3) : KTMColors.orange.opacity(0.6), lineWidth: 1)
                                 )
                             }
+                            .buttonStyle(KTMTactileButtonStyle())
                             
                             Spacer().frame(height: 16)
                             
@@ -881,12 +882,6 @@ struct BikeSpecCol: View {
 struct RecentRideRow: View {
     let ride: RideModel
     
-    private let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "MMM dd, yyyy - hh:mm a"
-        return formatter
-    }()
-    
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: "map")
@@ -898,7 +893,7 @@ struct RecentRideRow: View {
                     .font(KTMFonts.bodyBold(size: 14))
                     .foregroundColor(KTMColors.textPrimary)
                 
-                Text(dateFormatter.string(from: ride.startTime))
+                Text(KTMDateFormatters.dateTime.string(from: ride.startTime))
                     .font(KTMFonts.labelSmall(size: 9))
                     .foregroundColor(KTMColors.textTertiary)
             }
@@ -1004,7 +999,11 @@ struct BikeDetails {
 
 func getBikeDetails(for rawModel: String) -> BikeDetails {
     let upper = rawModel.uppercased().replacingOccurrences(of: " ", with: "_").replacingOccurrences(of: "-", with: "_")
-    if upper.contains("ADV") || upper.contains("ADVENTURE") {
+    if upper.contains("ENDURO") {
+        return BikeDetails(displayName: "KTM 390 ENDURO R", imageName: "img_ktm_enduro_390", engine: "398.7 cc", power: "46 PS", torque: "39 Nm", weight: "159 kg", category: "Off-Road Dual-Sport")
+    } else if upper.contains("SMC") {
+        return BikeDetails(displayName: "KTM 390 SMC R", imageName: "img_ktm_smc_r", engine: "398.7 cc", power: "46 PS", torque: "39 Nm", weight: "158 kg", category: "Supermoto Precision")
+    } else if upper.contains("ADV") || upper.contains("ADVENTURE") {
         if upper.contains("250") {
             return BikeDetails(displayName: "KTM 250 ADVENTURE", imageName: "img_ktm_adventure_250", engine: "249.1 cc", power: "31 PS", torque: "25 Nm", weight: "177 kg", category: "Travel Enduro")
         } else {

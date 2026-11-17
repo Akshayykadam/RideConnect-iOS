@@ -37,15 +37,19 @@ final class NavigationViewModel: NSObject, ObservableObject {
     
     // Route & Metrics
     @Published var remainingRouteCoordinates: [CLLocationCoordinate2D] = []
+    @Published var availableRoutes: [NavRoute] = []
+    @Published var selectedRouteIndex: Int = 0
     @Published var routePreviewDistanceMeters: Int = 0
     @Published var routePreviewDurationSeconds: Int = 0
     @Published var showArrivalDialog = false
+    @Published var routingErrorMessage: String? = nil
     
     private let searchHistoryKey = "saved_search_history_items_v1"
     private let navigationEngine = NavigationEngine.shared
     private let bleConnectionManager = BLEConnectionManager.shared
     private var searchCompleter = MKLocalSearchCompleter()
     private var activeProvider: MapKitProvider?
+    private var routeCalculationTimeoutTimer: Timer?
     
     private var cancellables = Set<AnyCancellable>()
     
@@ -56,10 +60,20 @@ final class NavigationViewModel: NSObject, ObservableObject {
         navigationEngine.$navState
             .receive(on: RunLoop.main)
             .sink { [weak self] state in
-                self?.navState = state
+                guard let self = self else { return }
+                self.navState = state
+                if state == .idle {
+                    self.routeCalculationTimeoutTimer?.invalidate()
+                    self.routeCalculationTimeoutTimer = nil
+                } else if state == .started {
+                    self.startRouteCalculationTimeout()
+                } else if state == .navigating {
+                    self.routeCalculationTimeoutTimer?.invalidate()
+                    self.routeCalculationTimeoutTimer = nil
+                }
                 if state == .arrived {
-                    if (self?.currentUpdate?.remainingDistanceMeters ?? 0) <= 50 {
-                        self?.showArrivalDialog = true
+                    if (self.currentUpdate?.remainingDistanceMeters ?? 0) <= 50 {
+                        self.showArrivalDialog = true
                     }
                 }
             }
@@ -68,9 +82,15 @@ final class NavigationViewModel: NSObject, ObservableObject {
         navigationEngine.$currentUpdate
             .receive(on: RunLoop.main)
             .sink { [weak self] update in
-                self?.currentUpdate = update
+                guard let self = self else { return }
+                self.currentUpdate = update
+                if update != nil {
+                    self.routeCalculationTimeoutTimer?.invalidate()
+                    self.routeCalculationTimeoutTimer = nil
+                    self.routingErrorMessage = nil
+                }
                 if update?.turnIcon == .end && update?.remainingDistanceMeters ?? 0 <= 50 {
-                    self?.showArrivalDialog = true
+                    self.showArrivalDialog = true
                 }
             }
             .store(in: &cancellables)
@@ -106,6 +126,17 @@ final class NavigationViewModel: NSObject, ObservableObject {
                 }
             }
             .store(in: &cancellables)
+    }
+    
+    private func startRouteCalculationTimeout() {
+        routeCalculationTimeoutTimer?.invalidate()
+        routeCalculationTimeoutTimer = Timer.scheduledTimer(withTimeInterval: 12.0, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            if self.navState != .idle && self.currentUpdate == nil {
+                self.stopNavigation()
+                self.routingErrorMessage = KTMString("nav_route_calc_failed")
+            }
+        }
     }
     
     func updateSearchQuery(_ query: String) {
@@ -257,21 +288,37 @@ final class NavigationViewModel: NSObject, ObservableObject {
     
     func selectAndStartNavigation(coordinate: CLLocationCoordinate2D, title: String) async {
         dismissKeyboard()
+        self.routingErrorMessage = nil
         self.selectedDestination = coordinate
         self.selectedDestinationTitle = title
         self.destSearchText = title
         if title != "Pinned Location" {
             self.addSearchHistory(title: title, subtitle: "", coordinate: coordinate)
         }
-        let provider = MapKitProvider(destination: coordinate, origin: selectedOrigin)
+        let provider = MapKitProvider(destination: coordinate, destinationTitle: title, origin: selectedOrigin, originTitle: selectedOriginTitle)
         self.activeProvider = provider
         
         provider.$remainingPolylineCoordinates
             .receive(on: RunLoop.main)
             .assign(to: &$remainingRouteCoordinates)
             
-        await provider.calculateRoute()
-        self.navigationEngine.startNavigation(provider: provider)
+        provider.$availableRoutes
+            .receive(on: RunLoop.main)
+            .assign(to: &$availableRoutes)
+            
+        provider.$selectedRouteIndex
+            .receive(on: RunLoop.main)
+            .assign(to: &$selectedRouteIndex)
+            
+        let routes = await provider.calculateRoutes()
+        if let route = routes.first {
+            self.routePreviewDistanceMeters = Int(route.distance)
+            self.routePreviewDurationSeconds = Int(route.expectedTravelTime)
+            self.navigationEngine.startNavigation(provider: provider)
+        } else {
+            self.routingErrorMessage = KTMString("nav_route_calc_failed")
+            self.stopNavigation()
+        }
     }
     
     func pasteFromClipboard() {
@@ -374,26 +421,48 @@ final class NavigationViewModel: NSObject, ObservableObject {
     
     func recalculateRoutePreview() {
         guard let dest = selectedDestination else {
+            availableRoutes = []
+            selectedRouteIndex = 0
             remainingRouteCoordinates = []
             routePreviewDistanceMeters = 0
             routePreviewDurationSeconds = 0
             return
         }
         
-        let provider = MapKitProvider(destination: dest, origin: selectedOrigin)
+        let provider = MapKitProvider(destination: dest, destinationTitle: selectedDestinationTitle, origin: selectedOrigin, originTitle: selectedOriginTitle)
         self.activeProvider = provider
         
         provider.$remainingPolylineCoordinates
             .receive(on: RunLoop.main)
             .assign(to: &$remainingRouteCoordinates)
+            
+        provider.$availableRoutes
+            .receive(on: RunLoop.main)
+            .assign(to: &$availableRoutes)
+            
+        provider.$selectedRouteIndex
+            .receive(on: RunLoop.main)
+            .assign(to: &$selectedRouteIndex)
         
         Task {
-            if let route = await provider.calculateRoute() {
+            let routes = await provider.calculateRoutes()
+            if let first = routes.first {
                 await MainActor.run {
-                    self.routePreviewDistanceMeters = Int(route.distance)
-                    self.routePreviewDurationSeconds = Int(route.expectedTravelTime)
+                    self.routePreviewDistanceMeters = Int(first.distance)
+                    self.routePreviewDurationSeconds = Int(first.expectedTravelTime)
                 }
             }
+        }
+    }
+    
+    func selectRoute(at index: Int) {
+        guard index >= 0 && index < availableRoutes.count else { return }
+        selectedRouteIndex = index
+        let chosen = availableRoutes[index]
+        self.routePreviewDistanceMeters = Int(chosen.distance)
+        self.routePreviewDurationSeconds = Int(chosen.expectedTravelTime)
+        Task {
+            await activeProvider?.selectRoute(at: index)
         }
     }
     
@@ -451,9 +520,10 @@ final class NavigationViewModel: NSObject, ObservableObject {
     
     func startSelectedDestinationNavigation() {
         dismissKeyboard()
+        self.routingErrorMessage = nil
         guard let dest = selectedDestination else { return }
         if activeProvider == nil {
-            activeProvider = MapKitProvider(destination: dest, origin: selectedOrigin)
+            activeProvider = MapKitProvider(destination: dest, destinationTitle: selectedDestinationTitle, origin: selectedOrigin, originTitle: selectedOriginTitle)
         }
         if let provider = activeProvider {
             navigationEngine.startNavigation(provider: provider)
@@ -467,7 +537,11 @@ final class NavigationViewModel: NSObject, ObservableObject {
     }
     
     func stopNavigation() {
+        routeCalculationTimeoutTimer?.invalidate()
+        routeCalculationTimeoutTimer = nil
         activeProvider = nil
+        availableRoutes = []
+        selectedRouteIndex = 0
         remainingRouteCoordinates = []
         selectedDestination = nil
         selectedDestinationTitle = nil

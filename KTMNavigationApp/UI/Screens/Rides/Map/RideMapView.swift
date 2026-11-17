@@ -7,7 +7,7 @@ struct RideMapView: View {
     @State private var position: MapCameraPosition = .automatic
     @AppStorage("show_tab_bar") private var showTabBar = true
     
-    var coordinates: [CLLocationCoordinate2D] {
+    private var coordinates: [CLLocationCoordinate2D] {
         points.sorted { $0.timestamp < $1.timestamp }.map {
             CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
         }

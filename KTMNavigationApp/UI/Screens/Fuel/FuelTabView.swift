@@ -23,6 +23,8 @@ struct FuelTabView: View {
         case "DUKE_200":    return "KTM Duke 200"
         case "DUKE_250":    return "KTM Duke 250"
         case "RC_200":      return "KTM RC 200"
+        case "ENDURO_390":  return "KTM 390 Enduro R"
+        case "SMC_R":       return "KTM 390 SMC R"
         default:            return selectedBike.replacingOccurrences(of: "_", with: " ")
         }
     }
@@ -311,10 +313,6 @@ private struct FuelEntryRow: View {
     let useMetric: Bool
     let onDelete: () -> Void
 
-    private let dateFormatter: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "dd MMM yyyy"; return f
-    }()
-
     var body: some View {
         HStack(spacing: 14) {
             // Left accent strip
@@ -325,7 +323,7 @@ private struct FuelEntryRow: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(dateFormatter.string(from: entry.date))
+                    Text(KTMDateFormatters.dateOnly.string(from: entry.date))
                         .font(KTMFonts.titleMedium(size: 13))
                         .foregroundColor(KTMColors.textPrimary)
 
@@ -380,10 +378,6 @@ private struct ServiceExpenseRow: View {
     let onViewBill: () -> Void
     let onDelete: () -> Void
 
-    private let dateFormatter: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "dd MMM yyyy"; return f
-    }()
-
     private var categoryColor: Color {
         switch expense.serviceType {
         case "OIL_CHANGE": return KTMColors.warning
@@ -430,7 +424,7 @@ private struct ServiceExpenseRow: View {
                 }
 
                 HStack(spacing: 16) {
-                    FuelMetaChip(icon: "calendar", label: dateFormatter.string(from: expense.date))
+                    FuelMetaChip(icon: "calendar", label: KTMDateFormatters.dateOnly.string(from: expense.date))
                     if let odo = expense.odometer {
                         FuelMetaChip(icon: "gauge.open.with.lines.needle.33percent", label: "\(String(format: "%.0f", odo)) km")
                     }

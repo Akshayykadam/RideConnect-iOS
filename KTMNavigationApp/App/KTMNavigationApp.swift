@@ -22,6 +22,7 @@ extension Notification.Name {
 }
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var langManager = LanguageManager.shared
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @State private var showSplash = true
@@ -36,6 +37,7 @@ struct ContentView: View {
                 }
             } else if !hasCompletedOnboarding {
                 OnboardingView {
+                    UserDefaults.standard.set(true, forKey: "hasCompletedOnboarding")
                     hasCompletedOnboarding = true
                 }
             } else {
@@ -49,6 +51,13 @@ struct ContentView: View {
         .environment(\.locale, Locale(identifier: langManager.currentLanguage))
         .environmentObject(langManager)
         .background(KTMColors.black)
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .background {
+                if NavigationEngine.shared.navState == .idle {
+                    NavigationEngine.shared.clearTftDisplay()
+                }
+            }
+        }
         .onOpenURL { url in
             let _ = url.startAccessingSecurityScopedResource()
             defer { url.stopAccessingSecurityScopedResource() }

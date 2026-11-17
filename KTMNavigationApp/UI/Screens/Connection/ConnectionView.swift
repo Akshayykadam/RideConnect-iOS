@@ -65,10 +65,10 @@ struct ConnectionView: View {
                     
                     if viewModel.connectionState.isConnected {
                         HStack(spacing: 16) {
-                            Text("Tx: \(viewModel.totalBytesWritten) bytes")
+                            Text("\(KTMString("tx_label")): \(viewModel.totalBytesWritten) \(KTMString("bytes_unit"))")
                                 .font(KTMFonts.labelSmall(size: 10))
                                 .foregroundColor(KTMColors.textTertiary)
-                            Text("Rx: \(viewModel.totalBytesRead) bytes")
+                            Text("\(KTMString("rx_label")): \(viewModel.totalBytesRead) \(KTMString("bytes_unit"))")
                                 .font(KTMFonts.labelSmall(size: 10))
                                 .foregroundColor(KTMColors.textTertiary)
                         }

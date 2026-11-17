@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import Combine
 
 struct MapKitMapView: UIViewRepresentable {
     var originCoordinate: CLLocationCoordinate2D? = nil
@@ -7,6 +8,11 @@ struct MapKitMapView: UIViewRepresentable {
     let destinationCoordinate: CLLocationCoordinate2D?
     let destinationTitle: String?
     let routePolylineCoordinates: [CLLocationCoordinate2D]
+    var allRoutes: [NavRoute] = []
+    var selectedRouteIndex: Int = 0
+    var onSelectRoute: ((Int) -> Void)? = nil
+    var onSelectCoordinate: ((CLLocationCoordinate2D) -> Void)? = nil
+    var currentHeading: Int = 0
     let isPickingDestination: Bool
     var isPickingOrigin: Bool = false
     let isSatellite: Bool
@@ -26,15 +32,33 @@ struct MapKitMapView: UIViewRepresentable {
         mapView.delegate = context.coordinator
         context.coordinator.mapView = mapView
         mapView.showsUserLocation = true
-        mapView.userTrackingMode = .followWithHeading
+        mapView.tintColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0) // KTM Orange puck
         mapView.showsCompass = false
         mapView.showsScale = true
         mapView.showsBuildings = false // Disable 3D building triangulation log spam
         mapView.isPitchEnabled = false // Strictly 2D mode for motorcycle navigation
         mapView.overrideUserInterfaceStyle = isMapDark ? .dark : .light
         
+        // Immediate center on current user location if already known from DeviceSensorProvider
+        if let initialLoc = DeviceSensorProvider.shared.location, initialLoc.coordinate.latitude != 0, initialLoc.coordinate.longitude != 0 {
+            let span = MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008)
+            let region = MKCoordinateRegion(center: initialLoc.coordinate, span: span)
+            mapView.setRegion(region, animated: false)
+            context.coordinator.hasCenteredOnUserLocation = true
+            mapCenterCoordinate = initialLoc.coordinate
+            if CLLocationManager.headingAvailable() {
+                mapView.setUserTrackingMode(.followWithHeading, animated: false)
+            } else {
+                mapView.setUserTrackingMode(.follow, animated: false)
+            }
+        }
+        
         let tapGesture = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         mapView.addGestureRecognizer(tapGesture)
+        
+        let longPressGesture = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
+        longPressGesture.minimumPressDuration = 0.45
+        mapView.addGestureRecognizer(longPressGesture)
         
         hideAttributionSubviews(in: mapView)
         return mapView
@@ -74,8 +98,19 @@ struct MapKitMapView: UIViewRepresentable {
         // 2. Handle Recenter Trigger
         if context.coordinator.lastRecenterTrigger != recenterTrigger {
             context.coordinator.lastRecenterTrigger = recenterTrigger
-            if mapView.userLocation.location != nil {
-                mapView.setUserTrackingMode(.followWithHeading, animated: true)
+            let targetCoord = mapView.userLocation.location?.coordinate 
+                ?? DeviceSensorProvider.shared.location?.coordinate
+            if let coord = targetCoord, coord.latitude != 0 && coord.longitude != 0 {
+                let span = MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008)
+                let region = MKCoordinateRegion(center: coord, span: span)
+                mapView.setRegion(region, animated: true)
+                mapCenterCoordinate = coord
+                
+                if CLLocationManager.headingAvailable() {
+                    mapView.setUserTrackingMode(.followWithHeading, animated: true)
+                } else {
+                    mapView.setUserTrackingMode(.follow, animated: true)
+                }
             }
         }
         
@@ -102,6 +137,11 @@ struct MapKitMapView: UIViewRepresentable {
             destinationTitle: destinationTitle,
             parked: parkedLocation
         )
+        
+        // 3a. Update KTM User Location Direction Pointer Heading
+        if let userLocView = mapView.view(for: mapView.userLocation) as? KTMUserLocationAnnotationView {
+            userLocView.updateHeading(Double(currentHeading))
+        }
         
         // 3b. Update Squad Member Annotations
         context.coordinator.updateSquadAnnotations(on: mapView, members: squadMembers)
@@ -180,6 +220,8 @@ struct MapKitMapView: UIViewRepresentable {
         var lastRouteCount: Int = 0
         var lastFirstCoord: CLLocationCoordinate2D?
         var lastLastCoord: CLLocationCoordinate2D?
+        var lastAllRoutesCount: Int = 0
+        var lastSelectedRouteIndex: Int = -1
         var lastAnnotationCoord: CLLocationCoordinate2D?
         var lastAnnotationTitle: String?
         var lastOriginCoord: CLLocationCoordinate2D?
@@ -187,12 +229,24 @@ struct MapKitMapView: UIViewRepresentable {
         var lastParkedCoord: CLLocationCoordinate2D?
         var lastFocusedDestination: CLLocationCoordinate2D?
         
+        var hasCenteredOnUserLocation: Bool = false
         var squadAnnotationsMap: [String: SquadRiderAnnotation] = [:]
+        var cancellables = Set<AnyCancellable>()
         
         init(_ parent: MapKitMapView) {
             self.parent = parent
             super.init()
             NotificationCenter.default.addObserver(self, selector: #selector(handleForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+            
+            DeviceSensorProvider.shared.$heading
+                .receive(on: RunLoop.main)
+                .sink { [weak self] heading in
+                    guard let self = self, let mv = self.mapView else { return }
+                    if let userLocView = mv.view(for: mv.userLocation) as? KTMUserLocationAnnotationView {
+                        userLocView.updateHeading(Double(heading))
+                    }
+                }
+                .store(in: &cancellables)
         }
         
         deinit {
@@ -208,6 +262,36 @@ struct MapKitMapView: UIViewRepresentable {
         
         func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) {
             parent.mapCenterCoordinate = mapView.centerCoordinate
+        }
+        
+        func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {
+            guard let location = userLocation.location,
+                  location.coordinate.latitude != 0,
+                  location.coordinate.longitude != 0 else { return }
+            
+            if !hasCenteredOnUserLocation {
+                hasCenteredOnUserLocation = true
+                let span = MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008)
+                let region = MKCoordinateRegion(center: location.coordinate, span: span)
+                mapView.setRegion(region, animated: true)
+                parent.mapCenterCoordinate = location.coordinate
+                
+                if CLLocationManager.headingAvailable() {
+                    mapView.setUserTrackingMode(.followWithHeading, animated: true)
+                } else {
+                    mapView.setUserTrackingMode(.follow, animated: true)
+                }
+            }
+        }
+        
+        func mapView(_ mapView: MKMapView, didFailToLocateUserWithError error: Error) {
+            if let sensorLoc = DeviceSensorProvider.shared.location, !hasCenteredOnUserLocation {
+                hasCenteredOnUserLocation = true
+                let span = MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008)
+                let region = MKCoordinateRegion(center: sensorLoc.coordinate, span: span)
+                mapView.setRegion(region, animated: true)
+                parent.mapCenterCoordinate = sensorLoc.coordinate
+            }
         }
         
         func updateStaticAnnotations(
@@ -303,6 +387,18 @@ struct MapKitMapView: UIViewRepresentable {
         }
         
         func refreshPolylineOverlayIfNeeded(on mapView: MKMapView) {
+            if parent.allRoutes.count > 1 {
+                let routesCountChanged = (lastAllRoutesCount != parent.allRoutes.count)
+                let selectionChanged = (lastSelectedRouteIndex != parent.selectedRouteIndex)
+                
+                if !routesCountChanged && !selectionChanged && !mapView.overlays.isEmpty {
+                    return
+                }
+                
+                forceRefreshPolylineOverlay(on: mapView)
+                return
+            }
+            
             let coords = parent.routePolylineCoordinates
             if coords.isEmpty {
                 if !mapView.overlays.isEmpty {
@@ -310,6 +406,8 @@ struct MapKitMapView: UIViewRepresentable {
                     lastRouteCount = 0
                     lastFirstCoord = nil
                     lastLastCoord = nil
+                    lastAllRoutesCount = 0
+                    lastSelectedRouteIndex = -1
                 }
                 return
             }
@@ -321,7 +419,7 @@ struct MapKitMapView: UIViewRepresentable {
             let firstUnchanged = (lastFirstCoord?.latitude == firstCoord?.latitude && lastFirstCoord?.longitude == firstCoord?.longitude)
             let lastUnchanged = (lastLastCoord?.latitude == lastCoord?.latitude && lastLastCoord?.longitude == lastCoord?.longitude)
             
-            if countUnchanged && firstUnchanged && lastUnchanged && !mapView.overlays.isEmpty {
+            if countUnchanged && firstUnchanged && lastUnchanged && !mapView.overlays.isEmpty && lastAllRoutesCount <= 1 {
                 return
             }
             
@@ -329,10 +427,52 @@ struct MapKitMapView: UIViewRepresentable {
         }
         
         func forceRefreshPolylineOverlay(on mapView: MKMapView) {
-            let coords = parent.routePolylineCoordinates
             mapView.removeOverlays(mapView.overlays)
+            
+            if parent.allRoutes.count > 1 {
+                let isNewRouteGroup = (lastAllRoutesCount != parent.allRoutes.count)
+                lastAllRoutesCount = parent.allRoutes.count
+                lastSelectedRouteIndex = parent.selectedRouteIndex
+                
+                var fullMapRect = MKMapRect.null
+                
+                // 1. Add non-selected alternate routes first (underneath)
+                for (idx, route) in parent.allRoutes.enumerated() where idx != parent.selectedRouteIndex {
+                    let coords = route.polylineCoordinates
+                    guard !coords.isEmpty else { continue }
+                    let polyline = MKPolyline(coordinates: coords, count: coords.count)
+                    polyline.title = "alternate"
+                    polyline.subtitle = "\(idx)"
+                    mapView.addOverlay(polyline)
+                    fullMapRect = fullMapRect.union(polyline.boundingMapRect)
+                }
+                
+                // 2. Add selected route on top
+                if parent.selectedRouteIndex < parent.allRoutes.count {
+                    let selRoute = parent.allRoutes[parent.selectedRouteIndex]
+                    let coords = selRoute.polylineCoordinates
+                    if !coords.isEmpty {
+                        let polyline = MKPolyline(coordinates: coords, count: coords.count)
+                        polyline.title = "selected"
+                        polyline.subtitle = "\(parent.selectedRouteIndex)"
+                        mapView.addOverlay(polyline)
+                        fullMapRect = fullMapRect.union(polyline.boundingMapRect)
+                    }
+                }
+                
+                if isNewRouteGroup && !fullMapRect.isNull {
+                    mapView.setVisibleMapRect(fullMapRect, edgePadding: UIEdgeInsets(top: 140, left: 45, bottom: 230, right: 45), animated: true)
+                }
+                return
+            }
+            
+            lastAllRoutesCount = 0
+            lastSelectedRouteIndex = -1
+            
+            let coords = parent.routePolylineCoordinates
             if !coords.isEmpty {
                 let polyline = MKPolyline(coordinates: coords, count: coords.count)
+                polyline.title = "selected"
                 mapView.addOverlay(polyline)
                 
                 let isNewRoute = (lastRouteCount != coords.count && abs(lastRouteCount - coords.count) > 10)
@@ -348,15 +488,91 @@ struct MapKitMapView: UIViewRepresentable {
         }
         
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {
-            // Dismiss keyboard on tap — no random pin placement on map touches
+            // Dismiss keyboard on tap
             UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            
+            guard let mv = mapView else { return }
+            let touchPoint = gesture.location(in: mv)
+            let touchCoord = mv.convert(touchPoint, toCoordinateFrom: mv)
+            
+            // 1. If alternate routes are available, check if user tapped near an alternate route (35m radius)
+            if parent.allRoutes.count > 1 {
+                let touchMapPoint = MKMapPoint(touchCoord)
+                let metersPerPoint = MKMetersPerMapPointAtLatitude(touchCoord.latitude)
+                let toleranceInMapPoints = 35.0 / metersPerPoint
+                
+                var bestRouteIndex: Int?
+                var minDistance = Double.greatestFiniteMagnitude
+                
+                for (idx, route) in parent.allRoutes.enumerated() {
+                    let coords = route.polylineCoordinates
+                    guard coords.count >= 2 else { continue }
+                    for i in 0..<(coords.count - 1) {
+                        let p1 = MKMapPoint(coords[i])
+                        let p2 = MKMapPoint(coords[i + 1])
+                        let dist = distancePointToSegment(touchMapPoint, p1, p2)
+                        if dist < minDistance && dist <= toleranceInMapPoints {
+                            minDistance = dist
+                            bestRouteIndex = idx
+                        }
+                    }
+                }
+                
+                if let chosenIdx = bestRouteIndex, chosenIdx != parent.selectedRouteIndex {
+                    KTMHaptics.medium()
+                    parent.onSelectRoute?(chosenIdx)
+                    return
+                }
+            }
+            
+            // 2. If in Picking Mode (Drop Pin mode), center map on tapped point immediately
+            if parent.isPickingDestination || parent.isPickingOrigin {
+                KTMHaptics.medium()
+                mv.setCenter(touchCoord, animated: true)
+                parent.mapCenterCoordinate = touchCoord
+                return
+            }
+            
+            // 3. If idle, tap on map drops a navigation point at that exact spot!
+            if parent.destinationCoordinate == nil || parent.routePolylineCoordinates.isEmpty {
+                KTMHaptics.medium()
+                parent.mapCenterCoordinate = touchCoord
+                parent.onSelectCoordinate?(touchCoord)
+            }
+        }
+        
+        @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
+            guard gesture.state == .began, let mv = mapView else { return }
+            let touchPoint = gesture.location(in: mv)
+            let touchCoord = mv.convert(touchPoint, toCoordinateFrom: mv)
+            
+            KTMHaptics.heavy()
+            parent.mapCenterCoordinate = touchCoord
+            parent.onSelectCoordinate?(touchCoord)
+        }
+        
+        private func distancePointToSegment(_ p: MKMapPoint, _ a: MKMapPoint, _ b: MKMapPoint) -> Double {
+            let dx = b.x - a.x
+            let dy = b.y - a.y
+            if dx == 0 && dy == 0 {
+                return hypot(p.x - a.x, p.y - a.y)
+            }
+            let t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)))
+            let projX = a.x + t * dx
+            let projY = a.y + t * dy
+            return hypot(p.x - projX, p.y - projY)
         }
         
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let polyline = overlay as? MKPolyline {
                 let renderer = MKPolylineRenderer(polyline: polyline)
-                renderer.strokeColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 0.95) // KTM Orange
-                renderer.lineWidth = 7.0
+                if polyline.title == "alternate" {
+                    renderer.strokeColor = UIColor(red: 0.42, green: 0.49, blue: 0.59, alpha: 0.85) // Slate grey/blue #6B7C96
+                    renderer.lineWidth = 5.0
+                } else {
+                    renderer.strokeColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 0.95) // KTM Orange #FF6600
+                    renderer.lineWidth = 7.0
+                }
                 renderer.lineCap = .round
                 renderer.lineJoin = .round
                 return renderer
@@ -365,7 +581,18 @@ struct MapKitMapView: UIViewRepresentable {
         }
         
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-            guard !(annotation is MKUserLocation) else { return nil }
+            // High-visibility KTM Motorcycle Location Pointer & Puck
+            if annotation is MKUserLocation {
+                let reuseId = "KTMUserLocationAnnotationView"
+                var pinView = mapView.dequeueReusableAnnotationView(withIdentifier: reuseId) as? KTMUserLocationAnnotationView
+                if pinView == nil {
+                    pinView = KTMUserLocationAnnotationView(annotation: annotation, reuseIdentifier: reuseId)
+                } else {
+                    pinView?.annotation = annotation
+                }
+                pinView?.updateHeading(Double(parent.currentHeading))
+                return pinView
+            }
             
             if let squadAnnotation = annotation as? SquadRiderAnnotation {
                 let reuseId = "SquadRiderPin"
@@ -431,6 +658,95 @@ struct MapKitMapView: UIViewRepresentable {
 final class StartPointAnnotation: MKPointAnnotation {}
 final class DestinationPointAnnotation: MKPointAnnotation {}
 final class ParkedBikeAnnotation: MKPointAnnotation {}
+
+// MARK: - KTM Directional Motorcycle Pointer & Navigation Puck
+
+final class KTMUserLocationAnnotationView: MKAnnotationView {
+    private let containerView = UIView()
+    private let pulseRing = UIView()
+    private let puckView = UIView()
+    private let chevronView = UIImageView()
+    
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        setupViews()
+    }
+    
+    required init?(coder aDecoder: NSCoder) {
+        super.init(coder: aDecoder)
+        setupViews()
+    }
+    
+    private func setupViews() {
+        self.frame = CGRect(x: 0, y: 0, width: 44, height: 44)
+        self.centerOffset = CGPoint(x: 0, y: 0)
+        self.canShowCallout = false
+        self.backgroundColor = .clear
+        
+        containerView.frame = self.bounds
+        containerView.backgroundColor = .clear
+        addSubview(containerView)
+        
+        // 1. Radar Pulse Ring (36x36)
+        pulseRing.frame = CGRect(x: 4, y: 4, width: 36, height: 36)
+        pulseRing.layer.cornerRadius = 18
+        pulseRing.backgroundColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 0.22)
+        pulseRing.layer.borderColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 0.5).cgColor
+        pulseRing.layer.borderWidth = 1.0
+        containerView.addSubview(pulseRing)
+        
+        // 2. Center Puck (18x18 white circle with KTM orange border & center)
+        puckView.frame = CGRect(x: 13, y: 13, width: 18, height: 18)
+        puckView.layer.cornerRadius = 9
+        puckView.backgroundColor = .white
+        puckView.layer.borderColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0).cgColor
+        puckView.layer.borderWidth = 3.5
+        puckView.layer.shadowColor = UIColor.black.cgColor
+        puckView.layer.shadowOpacity = 0.45
+        puckView.layer.shadowOffset = CGSize(width: 0, height: 2)
+        puckView.layer.shadowRadius = 3
+        containerView.addSubview(puckView)
+        
+        // 3. Directional Pointer Chevron
+        let chevronSize: CGFloat = 34
+        chevronView.frame = CGRect(x: (44 - chevronSize) / 2, y: (44 - chevronSize) / 2, width: chevronSize, height: chevronSize)
+        chevronView.contentMode = .scaleAspectFit
+        chevronView.image = createChevronImage(size: CGSize(width: chevronSize, height: chevronSize))
+        containerView.addSubview(chevronView)
+        
+        containerView.bringSubviewToFront(chevronView)
+    }
+    
+    private func createChevronImage(size: CGSize) -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: size)
+        return renderer.image { ctx in
+            let path = UIBezierPath()
+            let midX = size.width / 2.0
+            // Arrow tip pointing UP
+            path.move(to: CGPoint(x: midX, y: 1)) // Sharp apex
+            path.addLine(to: CGPoint(x: midX + 9, y: 16)) // Right wing
+            path.addLine(to: CGPoint(x: midX, y: 12)) // Inner notch
+            path.addLine(to: CGPoint(x: midX - 9, y: 16)) // Left wing
+            path.close()
+            
+            // Stroke in white for crisp high contrast on dark maps
+            UIColor.white.setStroke()
+            path.lineWidth = 2.0
+            path.stroke()
+            
+            // Fill with vibrant KTM Orange (#FF6600)
+            UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0).setFill()
+            path.fill()
+        }
+    }
+    
+    func updateHeading(_ degrees: Double) {
+        let radians = CGFloat(degrees * .pi / 180.0)
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+            self.chevronView.transform = CGAffineTransform(rotationAngle: radians)
+        }
+    }
+}
 
 // MARK: - Squad Rider Annotation & Find-My Style View
 

@@ -40,7 +40,14 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
     }
     
     func requestPermissions() {
-        locationManager.requestAlwaysAuthorization()
+        let auth = locationManager.authorizationStatus
+        if auth == .notDetermined {
+            locationManager.requestWhenInUseAuthorization()
+        } else if auth == .authorizedWhenInUse {
+            locationManager.requestAlwaysAuthorization()
+        }
+        locationManager.startUpdatingLocation()
+        locationManager.startUpdatingHeading()
     }
     
     /// Checks if any active subsystem requires continuous background GPS tracking.
@@ -82,6 +89,10 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
                 self.locationManager.stopUpdatingLocation()
                 self.locationManager.stopUpdatingHeading()
                 self.logger.info("[SENSORS] App in background & idle — stopped location updates (releasing Dynamic Island icon)")
+            } else {
+                self.locationManager.startUpdatingLocation()
+                self.locationManager.startUpdatingHeading()
+                self.logger.info("[SENSORS] App in foreground & idle — standard location updates active")
             }
             self.logger.info("[SENSORS] Idle state — High-accuracy background GPS tracking DISABLED")
         }

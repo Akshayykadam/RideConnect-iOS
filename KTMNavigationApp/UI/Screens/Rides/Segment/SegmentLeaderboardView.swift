@@ -5,13 +5,6 @@ struct SegmentLeaderboardView: View {
     @StateObject private var viewModel = SegmentLeaderboardViewModel()
     @ObservedObject private var langManager = LanguageManager.shared
     
-    private let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .none
-        return formatter
-    }()
-    
     var body: some View {
         ZStack {
             KTMColors.black.edgesIgnoringSafeArea(.all)
@@ -68,10 +61,10 @@ struct SegmentLeaderboardView: View {
                                             .padding(.trailing, 8)
                                             
                                             VStack(alignment: .leading, spacing: 4) {
-                                                Text(dateFormatter.string(from: effort.startTime))
+                                                Text(KTMDateFormatters.shortDate.string(from: effort.startTime))
                                                     .font(KTMFonts.bodyBold(size: 14))
                                                     .foregroundColor(KTMColors.textPrimary)
-                                                Text("Max: \(UnitFormatter.formatSpeed(kmh: effort.maxSpeedKmh, decimals: 1))")
+                                                Text("\(KTMString("stat_max")): \(UnitFormatter.formatSpeed(kmh: effort.maxSpeedKmh, decimals: 1))")
                                                     .font(KTMFonts.bodyRegular(size: 12))
                                                     .foregroundColor(KTMColors.textSecondary)
                                             }
@@ -81,7 +74,7 @@ struct SegmentLeaderboardView: View {
                                                 Text(String(format: "%.1fs", Double(effort.durationMs) / 1000.0))
                                                     .font(KTMFonts.titleLarge(size: 18))
                                                     .foregroundColor(KTMColors.orange)
-                                                Text("Avg: \(UnitFormatter.formatSpeed(kmh: effort.avgSpeedKmh, decimals: 1))")
+                                                Text("\(KTMString("stat_avg")): \(UnitFormatter.formatSpeed(kmh: effort.avgSpeedKmh, decimals: 1))")
                                                     .font(KTMFonts.labelSmall(size: 9))
                                                     .foregroundColor(KTMColors.textSecondary)
                                             }

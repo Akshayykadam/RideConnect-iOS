@@ -165,4 +165,34 @@ enum TurnIcon: Int, CaseIterable, Codable {
         let code = isLht ? (41 + sector) : (25 + sector)
         return fromCode(code)
     }
+    
+    /// Returns the horizontally inverted (mirrored) TurnIcon.
+    /// Used for KTM TFT dashboards (e.g. TFT SW 4.1 or Gen 2 hardware) where left and right icons are rendered in reverse.
+    var inverted: TurnIcon {
+        switch self {
+        case .turnRight: return .turnLeft
+        case .turnLeft: return .turnRight
+        case .keepRight: return .keepLeft
+        case .keepLeft: return .keepRight
+        case .sharpLeft: return .turnRight
+        case .uturnRight: return .uturnLeft
+        case .uturnLeft, .uturnLeftZigzag: return .uturnRight
+        case .laneForkRight: return .laneForkLeft
+        case .laneForkLeft, .laneForkLeftTriangle: return .laneForkRight
+        case .laneForkRightExit: return .laneForkLeft
+        case .exitRight: return .turnLeft
+        default:
+            if Self.isRoundabout(code: rawValue) {
+                let isLht = Self.isRoundaboutLht(code: rawValue)
+                if let sector = Self.roundaboutExitNumber(code: rawValue) {
+                    // Mirror sector horizontally across vertical 12-to-6 axis (16 sectors: 16 - sector)
+                    var mirrored = (16 - sector + 16) % 16
+                    if mirrored == 0 { mirrored = 16 }
+                    let code = isLht ? (41 + mirrored) : (25 + mirrored)
+                    return Self.fromCode(code)
+                }
+            }
+            return self
+        }
+    }
 }

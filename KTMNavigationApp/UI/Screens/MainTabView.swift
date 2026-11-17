@@ -56,44 +56,68 @@ struct MainTabView: View {
     @ObservedObject private var langManager = LanguageManager.shared
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
     
-    enum Tab {
-        case dashboard, navigation, rides, fuel, settings
+    enum Tab: Int, CaseIterable {
+        case dashboard = 0
+        case navigation = 1
+        case rides = 2
+        case fuel = 3
+        case settings = 4
+    }
+    
+    private func tabOffset(for tab: Tab) -> CGFloat {
+        let diff = tab.rawValue - selectedTab.rawValue
+        if diff == 0 { return 0 }
+        return diff > 0 ? 36 : -36
+    }
+    
+    private func tabOpacity(for tab: Tab) -> Double {
+        return selectedTab == tab ? 1.0 : 0.0
     }
     
     var body: some View {
         ZStack(alignment: .bottom) {
             KTMColors.black.edgesIgnoringSafeArea(.all)
             
-            // Content Views Stack (Keeps Map & Navigation alive across tab changes)
+            // Content Views Stack (Keeps Map & Navigation alive with smooth directional page transition)
             ZStack {
                 DashboardView(onNavigateToConnection: {
-                    selectedTab = .settings
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                        selectedTab = .settings
+                    }
                 }, onNavigateToNavigation: {
-                    selectedTab = .navigation
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                        selectedTab = .navigation
+                    }
                 })
                 .padding(.bottom, 80)
-                .opacity(selectedTab == .dashboard ? 1.0 : 0.0)
+                .offset(x: tabOffset(for: .dashboard))
+                .opacity(tabOpacity(for: .dashboard))
                 .allowsHitTesting(selectedTab == .dashboard)
                 
                 NavigationTabView()
-                    .opacity(selectedTab == .navigation ? 1.0 : 0.0)
+                    .offset(x: tabOffset(for: .navigation))
+                    .opacity(tabOpacity(for: .navigation))
                     .allowsHitTesting(selectedTab == .navigation)
                 
                 RidesTabView()
                     .padding(.bottom, 80)
-                    .opacity(selectedTab == .rides ? 1.0 : 0.0)
+                    .offset(x: tabOffset(for: .rides))
+                    .opacity(tabOpacity(for: .rides))
                     .allowsHitTesting(selectedTab == .rides)
 
                 FuelTabView()
                     .padding(.bottom, 80)
-                    .opacity(selectedTab == .fuel ? 1.0 : 0.0)
+                    .offset(x: tabOffset(for: .fuel))
+                    .opacity(tabOpacity(for: .fuel))
                     .allowsHitTesting(selectedTab == .fuel)
                 
                 SettingsTabView()
                     .padding(.bottom, 80)
-                    .opacity(selectedTab == .settings ? 1.0 : 0.0)
+                    .offset(x: tabOffset(for: .settings))
+                    .opacity(tabOpacity(for: .settings))
                     .allowsHitTesting(selectedTab == .settings)
             }
+            .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selectedTab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             
             // Custom Bottom Navigation Bar
@@ -142,7 +166,7 @@ struct MainTabView: View {
         }
         .onChange(of: ftueManager.currentStepIndex) { _ in
             if ftueManager.isActive, let step = ftueManager.currentStep {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(.easeInOut(duration: 0.18)) {
                     if step.targetTab == "navigation" && selectedTab != .navigation {
                         selectedTab = .navigation
                     } else if step.targetTab == "dashboard" && selectedTab != .dashboard {
@@ -180,7 +204,12 @@ struct MainTabView: View {
         let activeColor = isSelected ? KTMColors.orange : KTMColors.textTertiary
         
         KTMTactileButton(action: {
-            selectedTab = type
+            if selectedTab != type {
+                KTMHaptics.selection()
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                    selectedTab = type
+                }
+            }
             if type == .rides {
                 ftueManager.onTargetInteracted(key: .ridesTab)
             } else if type == .dashboard {
@@ -191,8 +220,9 @@ struct MainTabView: View {
                 // Active State Indicator Pill at the top
                 Capsule()
                     .fill(isSelected ? KTMColors.orange : Color.clear)
-                    .frame(width: 24, height: 3)
+                    .frame(width: isSelected ? 24 : 0, height: 3)
                     .padding(.bottom, 2)
+                    .animation(.easeInOut(duration: 0.18), value: isSelected)
                 
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: systemImage)
@@ -219,6 +249,7 @@ struct MainTabView: View {
             .background(
                 isSelected ? KTMColors.orange.opacity(0.08) : Color.clear
             )
+            .animation(.easeInOut(duration: 0.18), value: isSelected)
             .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: true, topTrailing: true, bottomLeading: true, bottomTrailing: true))
         }
     }

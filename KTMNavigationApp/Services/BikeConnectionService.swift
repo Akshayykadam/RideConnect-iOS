@@ -52,17 +52,17 @@ final class BikeConnectionService: ObservableObject {
                 _ = rideRecorder.startRecording(deviceMac: bleConnectionManager.bikeModel)
             }
         } else if rideRecorder.isRecording && hasHadActiveSession {
-            // Schedule delayed auto-stop (60s debounce like Android to absorb transient disconnects / nav flaps)
+            // Schedule delayed auto-stop (120s debounce like Android to absorb transient disconnects / nav flaps / fuel pump stops)
             if stopRecordingTask == nil {
-                logger.info("[SERVICE] Scheduling delayed auto-stop (60s debounce)")
+                logger.info("[SERVICE] Scheduling delayed auto-stop (120s debounce)")
                 stopRecordingTask = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 60_000_000_000)
+                    try? await Task.sleep(nanoseconds: 120_000_000_000)
                     guard !Task.isCancelled else { return }
                     if self.rideRecorder.isRecording {
                         let currentConnected = self.bleConnectionManager.connectionState.isConnected
                         let currentNav = self.navigationEngine.navState != .idle
                         if !currentConnected && !currentNav {
-                            self.logger.info("[SERVICE] Auto-stopping ride recording after 60s debounce elapsed")
+                            self.logger.info("[SERVICE] Auto-stopping ride recording after 120s debounce elapsed")
                             _ = self.rideRecorder.stopRecording()
                         }
                     }

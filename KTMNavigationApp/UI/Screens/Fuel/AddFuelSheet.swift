@@ -33,10 +33,6 @@ struct AddFuelSheet: View {
     private enum LastEdited { case litres, price, total }
     @State private var lastEdited: LastEdited = .litres
 
-    private let df: DateFormatter = {
-        let f = DateFormatter(); f.dateStyle = .medium; return f
-    }()
-
     private var canSave: Bool {
         (Double(odometerText) ?? 0) > 0 &&
         (Double(litresText)   ?? 0) > 0 &&
@@ -119,7 +115,7 @@ struct AddFuelSheet: View {
                         FuelFieldRow(label: KTMString("add_fuel_date")) {
                             KTMTactileButton(action: { showDatePicker.toggle() }) {
                                 HStack {
-                                    Text(df.string(from: date))
+                                    Text(KTMDateFormatters.mediumDate.string(from: date))
                                         .font(KTMFonts.bodyMedium(size: 15))
                                         .foregroundColor(KTMColors.textPrimary)
                                     Spacer()

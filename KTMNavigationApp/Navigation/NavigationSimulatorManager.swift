@@ -17,7 +17,6 @@ final class NavigationSimulatorManager: ObservableObject {
     
     private var timer: Timer?
     private var polylineCoordinates: [CLLocationCoordinate2D] = []
-    private var routeSteps: [MKRoute.Step] = []
     private var stepIndices: [Int] = []
     private var currentPolyIdx: Int = 0
     private weak var mapKitProvider: MapKitProvider?
@@ -26,22 +25,14 @@ final class NavigationSimulatorManager: ObservableObject {
     
     private init() {}
     
-    /// Starts simulation along a calculated route synchronously on MainActor
-    func startSimulation(route: MKRoute, mapKitProvider: MapKitProvider, polylineCoords: [CLLocationCoordinate2D], stepIndices: [Int]) {
+    /// Starts simulation along a calculated NavRoute synchronously on MainActor
+    func startSimulation(route: NavRoute, mapKitProvider: MapKitProvider, polylineCoords: [CLLocationCoordinate2D], stepIndices: [Int]) {
         stopSimulation()
         
         self.mapKitProvider = mapKitProvider
-        
-        // Extract polyline coordinates directly from MKRoute if passed array is empty
-        var coords = polylineCoords
-        if coords.isEmpty && route.polyline.pointCount > 0 {
-            var extracted = [CLLocationCoordinate2D](repeating: kCLLocationCoordinate2DInvalid, count: route.polyline.pointCount)
-            route.polyline.getCoordinates(&extracted, range: NSRange(location: 0, length: route.polyline.pointCount))
-            coords = extracted
-        }
+        let coords = polylineCoords.isEmpty ? route.polylineCoordinates : polylineCoords
         
         self.polylineCoordinates = coords
-        self.routeSteps = route.steps
         self.stepIndices = stepIndices
         self.activeRouteName = route.name.isEmpty ? "Simulated Route" : route.name
         self.currentPolyIdx = 0
@@ -59,6 +50,11 @@ final class NavigationSimulatorManager: ObservableObject {
         self.logger.info("[SIMULATOR] Started navigation simulation along \(coords.count) points")
     }
     
+    /// Starts simulation along a calculated MKRoute synchronously on MainActor
+    func startSimulation(mkRoute: MKRoute, mapKitProvider: MapKitProvider, polylineCoords: [CLLocationCoordinate2D], stepIndices: [Int]) {
+        startSimulation(route: NavRoute(mkRoute: mkRoute), mapKitProvider: mapKitProvider, polylineCoords: polylineCoords, stepIndices: stepIndices)
+    }
+    
     /// Stops simulation completely
     func stopSimulation() {
         self.timer?.invalidate()
@@ -68,7 +64,6 @@ final class NavigationSimulatorManager: ObservableObject {
         self.progressFraction = 0.0
         self.currentPolyIdx = 0
         self.polylineCoordinates.removeAll()
-        self.routeSteps.removeAll()
         self.stepIndices.removeAll()
         self.mapKitProvider = nil
         self.logger.info("[SIMULATOR] Stopped navigation simulation")

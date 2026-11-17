@@ -12,18 +12,6 @@ struct RidesTabView: View {
     
     @AppStorage("use_metric") private var useMetric = true
     
-    private let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "dd MMM yyyy - hh:mm a"
-        return formatter
-    }()
-    
-    private let timeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }()
-    
     var body: some View {
         ZStack {
             KTMColors.black.edgesIgnoringSafeArea(.all)
@@ -297,7 +285,7 @@ struct RidesTabView: View {
                                                             .foregroundColor(KTMColors.textTertiary)
                                                     }
                                                     
-                                                    Text(dateFormatter.string(from: ride.startTime))
+                                                    Text(KTMDateFormatters.dateTime.string(from: ride.startTime))
                                                         .font(KTMFonts.labelSmall(size: 10))
                                                         .foregroundColor(KTMColors.textTertiary)
                                                     
@@ -306,11 +294,11 @@ struct RidesTabView: View {
                                                         let distStr = useMetric ? String(format: "%.1f KM", ride.totalDistanceMeters / 1000.0) : String(format: "%.1f MI", (ride.totalDistanceMeters / 1000.0) * 0.621371)
                                                         
                                                         let safeSpeed: Double = {
-                                                            let spd = ride.avgSpeedKmh
-                                                            if spd.isNaN || spd.isInfinite || spd > 300.0 {
-                                                                return 40.0
-                                                            }
-                                                            return spd
+                                                             let spd = ride.avgSpeedKmh
+                                                             if spd.isNaN || spd.isInfinite || spd > 300.0 {
+                                                                 return 40.0
+                                                             }
+                                                             return spd
                                                         }()
                                                         let speedStr = useMetric ? String(format: "%.0f KM/H", safeSpeed) : String(format: "%.0f MPH", safeSpeed * 0.621371)
                                                         let elevStr = useMetric ? "\(Int(max(0.0, ride.elevationGainMeters))) M" : "\(Int(max(0.0, ride.elevationGainMeters) * 3.28084)) FT"
@@ -341,6 +329,7 @@ struct RidesTabView: View {
                                             .padding(.all, 14)
                                             .contentShape(Rectangle())
                                             .onTapGesture {
+                                                KTMHaptics.selection()
                                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                                     if isExpanded {
                                                         expandedRideId = nil
@@ -357,9 +346,9 @@ struct RidesTabView: View {
                                                 VStack(alignment: .leading, spacing: 14) {
                                                     // Info stats list card
                                                     VStack(spacing: 6) {
-                                                        DetailRowItem(iconName: "play.circle.fill", label: KTMString("rides_detail_start_time"), value: timeFormatter.string(from: ride.startTime))
+                                                        DetailRowItem(iconName: "play.circle.fill", label: KTMString("rides_detail_start_time"), value: KTMDateFormatters.time.string(from: ride.startTime))
                                                         Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
-                                                        DetailRowItem(iconName: "stop.circle.fill", label: KTMString("rides_detail_end_time"), value: ride.endTime != nil ? timeFormatter.string(from: ride.endTime!) : "--:--")
+                                                        DetailRowItem(iconName: "stop.circle.fill", label: KTMString("rides_detail_end_time"), value: ride.endTime != nil ? KTMDateFormatters.time.string(from: ride.endTime!) : "--:--")
                                                         Divider().background(KTMColors.surfaceHighlight.opacity(0.1))
                                                         
                                                         let speedText: String = {
@@ -424,8 +413,10 @@ struct RidesTabView: View {
                                                                         .stroke(KTMColors.orange, lineWidth: 1)
                                                                 )
                                                         }
+                                                        .buttonStyle(KTMTactileButtonStyle())
                                                         
                                                         Button(action: {
+                                                            KTMHaptics.warning()
                                                             viewModel.deleteRide(ride)
                                                         }) {
                                                             Text(KTMString("rides_btn_delete"))
@@ -440,6 +431,7 @@ struct RidesTabView: View {
                                                                         .stroke(KTMColors.error, lineWidth: 1)
                                                                 )
                                                         }
+                                                        .buttonStyle(KTMTactileButtonStyle())
                                                     }
                                                 }
                                                 .padding(.all, 14)
@@ -489,25 +481,19 @@ struct RidesTabView: View {
     
     // Stats calculation helpers
     private var totalDistanceKm: Double {
-        viewModel.rides.filter { !$0.isImported }.reduce(0.0) { $0 + $1.totalDistanceMeters } / 1000.0
+        viewModel.overallStats.totalDistanceKm
     }
     
     private var totalRidesCount: Int {
-        viewModel.rides.filter { !$0.isImported }.count
+        viewModel.overallStats.totalRidesCount
     }
     
     private var totalHoursCount: Double {
-        let totalSeconds = viewModel.rides.filter { !$0.isImported }.reduce(0.0) { result, ride in
-            if let end = ride.endTime {
-                return result + end.timeIntervalSince(ride.startTime)
-            }
-            return result
-        }
-        return totalSeconds / 3600.0
+        viewModel.overallStats.totalHoursCount
     }
     
     private var maxSpeedKmh: Double {
-        viewModel.rides.filter { !$0.isImported }.reduce(0.0) { max($0, $1.maxSpeedKmh) }
+        viewModel.overallStats.maxSpeedKmh
     }
 }
 

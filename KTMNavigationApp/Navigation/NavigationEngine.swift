@@ -21,7 +21,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         case arrived = "ARRIVED"
     }
     
-    private static let minUpdateIntervalMs = 400
+    private static let minUpdateIntervalMs = 800
     
     @Published var navState: NavState = .idle
     @Published var currentUpdate: NavigationUpdate?
@@ -132,21 +132,32 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 .receive(on: writeQueue)
                 .sink { [weak self] update in
                     KTMLogCollector.shared.add("[NAV-ENGINE] 📡 TFT Push: \(update.turnInstruction) (\(update.distanceToTurnMeters)m) ETA: \(update.etaMinutes)m")
-                    self?.processUpdate(update)
+                    self?.enqueueNavigationUpdate(update)
                 }
             
             await provider.start()
             await MainActor.run {
-                self.navState = .navigating
+                if provider.isActive {
+                    self.navState = .navigating
+                } else {
+                    self.logger.error("[NAV-ENGINE] Provider failed to activate (no route available). Resetting navState to idle.")
+                    self.stopNavigation()
+                }
             }
             
-            // Start a 2-second heartbeat timer on MainActor to continuously refresh the TFT display
+            // Start a 5-second heartbeat timer on MainActor to keep the TFT display alive during long stops
             await MainActor.run {
-                self.heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+                self.heartbeatTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
                     guard let self = self else { return }
                     self.writeQueue.async {
-                        if let current = self.currentUpdate, self.bleConnectionManager.connectionState.canWrite {
+                        let now = Int64(Date().timeIntervalSince1970 * 1000)
+                        if now - self.lastWriteTimeMs >= 5000,
+                           let current = self.currentUpdate,
+                           self.bleConnectionManager.connectionState.canWrite {
+                            self.lastSentTurnDistanceStr = nil
+                            self.lastSentTurnIcon = nil
                             self.writeTurnData(current)
+                            self.lastWriteTimeMs = now
                         }
                     }
                 }
@@ -160,18 +171,30 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         providerCancellable?.cancel()
         providerCancellable = nil
         
-        // Automatically stop and save ride recording if active
-        Task { @MainActor in
-            if RideRecorder.shared.isRecording {
-                _ = RideRecorder.shared.stopRecording()
-            }
-        }
-        
         DispatchQueue.main.async {
             self.heartbeatTimer?.invalidate()
             self.heartbeatTimer = nil
+            self.trailingUpdateTimer?.invalidate()
+            self.trailingUpdateTimer = nil
+            self.navState = .idle
+            self.currentUpdate = nil
+            self.handshakeSent = false
+            self.pendingUpdateOnReconnect = nil
+            self.lastWriteTimeMs = 0
+            
+            NavigationNotificationManager.shared.dismiss()
+            DeviceSensorProvider.shared.refreshTrackingState()
         }
         
+        // Immediately clear TFT display without waiting for provider.stop()
+        writeQueue.async { [weak self] in
+            guard let self = self else { return }
+            if self.bleConnectionManager.connectionState.canWrite {
+                self.clearTftDisplay()
+            }
+        }
+        
+        // Stop provider and ride recorder asynchronously
         let provider = activeProvider
         activeProvider = nil
         
@@ -179,27 +202,11 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
             if let p = provider {
                 await p.stop()
             }
-            
-            await MainActor.run {
-                self.navState = .idle
-                self.currentUpdate = nil
-                self.handshakeSent = false
-                self.pendingUpdateOnReconnect = nil
-                self.trailingUpdateTimer?.invalidate()
-                self.trailingUpdateTimer = nil
-                self.lastWriteTimeMs = 0
-                
-                NavigationNotificationManager.shared.dismiss()
-                
-                // Refresh background location tracking state based on active sessions
-                DeviceSensorProvider.shared.refreshTrackingState()
-                
-                // Send clear/hidden state to all TFT characteristics to turn off TFT nav card
-                if self.bleConnectionManager.connectionState.canWrite {
-                    self.writeQueue.async {
-                        self.clearTftDisplay()
-                    }
-                }
+        }
+        
+        Task { @MainActor in
+            if RideRecorder.shared.isRecording {
+                _ = RideRecorder.shared.stopRecording()
             }
         }
     }
@@ -213,7 +220,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         lastSentRemainingDistanceStr = nil
     }
     
-    private func clearTftDisplay() {
+    func clearTftDisplay() {
         resetLastSentCache()
         logger.info("[NAV-ENGINE] Clearing TFT display characteristics and terminating TBT session")
         KTMLogCollector.shared.add("[NAV-ENGINE] 🛑 Terminating TBT session (070C:200) & clearing TFT display")
@@ -221,33 +228,65 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
         // 1. Send TBT session termination response to 070C (unencrypted 200 SUCCESS)
         sendTbtFinished()
         
-        // 2. Set NavigationState to Idle (0703)
+        // 2. Set NavigationState to Idle (0703) [0x00, 0x30]
         writeNavigationState(.idle())
         
-        // 3. Stagger hidden/clear payload writes (0x01) to 0704-0709 to ensure CoreBluetooth delivery
-        writeQueue.asyncAfter(deadline: .now() + 0.02) { [weak self] in
-            self?.writeTurnIcon(.none)
-            self?.writeTurnDistance(-1)
-            self?.writeQueue.asyncAfter(deadline: .now() + 0.02) { [weak self] in
-                self?.writeTurnInfo("")
-                self?.writeTurnExtraInfo("")
-                self?.writeQueue.asyncAfter(deadline: .now() + 0.02) { [weak self] in
-                    self?.writeEta(-1)
-                    self?.writeRemainingDistance(-1)
-                    
-                    // 4. Double-flush clean frame after 200ms to guarantee hardware exit
-                    self?.writeQueue.asyncAfter(deadline: .now() + 0.20) { [weak self] in
-                        self?.sendTbtFinished()
-                        self?.writeNavigationState(.idle())
-                        self?.writeTurnIcon(.none)
-                    }
-                }
-            }
+        // 3. Immediately hide all data characteristics (0704-0709) with 0x01 HIDDEN payload
+        writeTurnIcon(.none)
+        writeTurnDistance(-1)
+        writeTurnInfo("")
+        writeTurnExtraInfo("")
+        writeEta(-1)
+        writeRemainingDistance(-1)
+        
+        // 4. Double-flush clean frame after 120ms to guarantee hardware exit
+        writeQueue.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            guard let self = self, self.navState == .idle else { return }
+            self.sendTbtFinished()
+            self.writeNavigationState(.idle())
+            self.writeTurnIcon(.none)
+            self.writeTurnDistance(-1)
+            self.writeTurnInfo("")
+            self.writeTurnExtraInfo("")
+            self.writeEta(-1)
+            self.writeRemainingDistance(-1)
         }
     }
     
-    /// Entry point for external or automatic updates (like simulators)
+    /// Synchronously clears the TFT display immediately when app is closing or terminating
+    func stopNavigationSync() {
+        logger.info("[NAV-ENGINE] stopNavigationSync — immediate hardware clear")
+        providerCancellable?.cancel()
+        providerCancellable = nil
+        heartbeatTimer?.invalidate()
+        heartbeatTimer = nil
+        trailingUpdateTimer?.invalidate()
+        trailingUpdateTimer = nil
+        navState = .idle
+        currentUpdate = nil
+        handshakeSent = false
+        pendingUpdateOnReconnect = nil
+        resetLastSentCache()
+        
+        if bleConnectionManager.connectionState.isConnected {
+            sendTbtFinished()
+            writeNavigationState(.idle())
+            writeTurnIcon(.none)
+            writeTurnDistance(-1)
+            writeTurnInfo("")
+            writeTurnExtraInfo("")
+            writeEta(-1)
+            writeRemainingDistance(-1)
+        }
+    }
+    
+    /// Entry point for external or automatic updates (like notification parsers)
     func onNotificationUpdate(_ update: NavigationUpdate) {
+        enqueueNavigationUpdate(update)
+    }
+    
+    /// Unified navigation update gateway enforcing BLE transmission rate-limiting and UI freshness
+    func enqueueNavigationUpdate(_ update: NavigationUpdate) {
         writeQueue.async { [weak self] in
             guard let self = self else { return }
             
@@ -263,6 +302,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 }
             }
             
+            // Immediate update for phone UI responsiveness
             DispatchQueue.main.async {
                 self.currentUpdate = update
                 NavigationNotificationManager.shared.showOrUpdate(update: update)
@@ -359,36 +399,67 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     }
     
     private func writeTurnData(_ update: NavigationUpdate) {
+        var writesToSend: [() -> Void] = []
+        
         if update.turnIcon != lastSentTurnIcon {
-            writeTurnIcon(update.turnIcon)
+            let icon = update.turnIcon
+            writesToSend.append { [weak self] in
+                self?.writeTurnIcon(icon)
+            }
             lastSentTurnIcon = update.turnIcon
         }
         
         let turnDistStr = DistanceQuantizer.formatTurnDistanceForTft(update.distanceToTurnMeters)
         if turnDistStr != lastSentTurnDistanceStr {
-            writeTurnDistance(update.distanceToTurnMeters)
+            let dist = update.distanceToTurnMeters
+            writesToSend.append { [weak self] in
+                self?.writeTurnDistance(dist)
+            }
             lastSentTurnDistanceStr = turnDistStr
         }
         
         if update.turnInstruction != lastSentTurnInfo {
-            writeTurnInfo(update.turnInstruction)
+            let info = update.turnInstruction
+            writesToSend.append { [weak self] in
+                self?.writeTurnInfo(info)
+            }
             lastSentTurnInfo = update.turnInstruction
         }
         
         if update.turnExtraInfo != lastSentTurnExtraInfo {
-            writeTurnExtraInfo(update.turnExtraInfo)
+            let extra = update.turnExtraInfo
+            writesToSend.append { [weak self] in
+                self?.writeTurnExtraInfo(extra)
+            }
             lastSentTurnExtraInfo = update.turnExtraInfo
         }
         
         if update.etaMinutes != lastSentEta {
-            writeEta(update.etaMinutes)
+            let eta = update.etaMinutes
+            writesToSend.append { [weak self] in
+                self?.writeEta(eta)
+            }
             lastSentEta = update.etaMinutes
         }
         
         let remDistStr = DistanceQuantizer.formatRemainingDistanceForTft(update.remainingDistanceMeters)
         if remDistStr != lastSentRemainingDistanceStr {
-            writeRemainingDistance(update.remainingDistanceMeters)
+            let rem = update.remainingDistanceMeters
+            writesToSend.append { [weak self] in
+                self?.writeRemainingDistance(rem)
+            }
             lastSentRemainingDistanceStr = remDistStr
+        }
+        
+        // Stagger consecutive BLE characteristic writes by 25ms to prevent GATT buffer overflow on the KTM CCU
+        for (index, op) in writesToSend.enumerated() {
+            if index == 0 {
+                op()
+            } else {
+                writeQueue.asyncAfter(deadline: .now() + Double(index) * 0.025) {
+                    op()
+                }
+            }
         }
     }
     
@@ -524,7 +595,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
                 // Revert after 8 seconds
                 self.writeQueue.asyncAfter(deadline: .now() + 8.0) { [weak self] in
                     guard let self = self, self.navState == .idle, self.bleConnectionManager.connectionState.isConnected else { return }
-                    self.writeNavigationState(NavigationState.idle())
+                    self.clearTftDisplay()
                 }
             } else {
                 // Active navigation: temporarily display on extra info

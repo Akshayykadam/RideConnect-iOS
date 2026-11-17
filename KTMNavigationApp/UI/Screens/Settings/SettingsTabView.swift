@@ -7,6 +7,7 @@ struct SettingsTabView: View {
     @AppStorage("voice_guidance_enabled") private var isVoiceEnabled = true
     @AppStorage("map_appearance_dark") private var isMapDark = true
     @AppStorage("enable_nav_simulator") private var isSimulatorEnabled = false
+    @AppStorage("invert_turn_icons") private var invertTurnIcons = false
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
     
@@ -79,6 +80,7 @@ struct SettingsTabView: View {
                             SettingsToggleRow(iconName: "speaker.wave.2.fill", title: KTMString("settings_voice_guidance"), subtitle: isVoiceEnabled ? KTMString("settings_voice_guidance_on") : KTMString("settings_voice_guidance_off"), isOn: $isVoiceEnabled)
                             SettingsToggleRow(iconName: "moon.fill", title: KTMString("settings_map_dark_mode"), subtitle: isMapDark ? KTMString("settings_map_dark_on") : KTMString("settings_map_dark_off"), isOn: $isMapDark)
                             SettingsToggleRow(iconName: "ruler", title: KTMString("settings_metric_units"), subtitle: useMetric ? KTMString("settings_metric_on") : KTMString("settings_metric_off"), isOn: $useMetric)
+                            SettingsToggleRow(iconName: "arrow.left.arrow.right", title: "Invert Turn Directions (TFT 4.1)", subtitle: invertTurnIcons ? "Left/Right inverted for TFT SW 4.1 / Gen 2" : "Standard orientation (V3 / Gen 3)", isOn: $invertTurnIcons)
                         }
                         
                         // ─── Motorcycle Section ───────────────────────────────────
@@ -127,15 +129,9 @@ struct SettingsTabView: View {
                                 .frame(height: 36)
                                 .opacity(0.6)
                             
-                            Text("Developed by Akshay Kadam")
+                            Text("Developed by Akshay Kadam • v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")")
                                 .font(KTMFonts.bodyRegular(size: 12))
                                 .foregroundColor(KTMColors.textTertiary)
-                            Text("Contact: asksoftlabs@gmail.com")
-                                .font(KTMFonts.labelSmall(size: 11))
-                                .foregroundColor(KTMColors.textTertiary.opacity(0.8))
-                            Text("v1.0.0")
-                                .font(KTMFonts.labelSmall(size: 10))
-                                .foregroundColor(KTMColors.textTertiary.opacity(0.6))
                         }
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 16)
@@ -251,6 +247,8 @@ struct SettingsTabView: View {
                                 BikeRadioOption(label: "KTM 390 Adventure", id: "ADVENTURE_390")
                                 BikeRadioOption(label: "KTM Duke 250", id: "DUKE_250")
                                 BikeRadioOption(label: "KTM 250 Adventure", id: "ADVENTURE_250")
+                                BikeRadioOption(label: "KTM 390 Enduro", id: "ENDURO_390")
+                                BikeRadioOption(label: "KTM SMC-R", id: "SMC_R")
                             }
                             
                             KTMButton(text: KTMString("btn_cancel"), outlined: true) {
@@ -295,11 +293,29 @@ struct SettingsTabView: View {
                                     FaqItem(q: KTMString("faq_q2"), a: KTMString("faq_a2"))
                                     
                                     FaqItem(q: KTMString("faq_q3"), a: KTMString("faq_a3"))
+                                    
+                                    Divider()
+                                        .background(KTMColors.surfaceHighlight)
+                                        .padding(.vertical, 4)
+                                    
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(KTMString("faq_still_have_issues"))
+                                            .font(KTMFonts.titleLarge(size: 14))
+                                            .foregroundColor(KTMColors.textPrimary)
+                                        
+                                        Text(KTMString("faq_contact_desc"))
+                                            .font(KTMFonts.bodyRegular(size: 12))
+                                            .foregroundColor(KTMColors.textSecondary)
+                                    }
+                                    
+                                    KTMButton(text: KTMString("faq_contact_btn"), icon: "envelope.fill") {
+                                        self.launchSupportEmail()
+                                    }
                                 }
                              }
-                            .frame(maxHeight: 250)
+                            .frame(maxHeight: 320)
                             
-                            KTMButton(text: KTMString("btn_close")) {
+                            KTMButton(text: KTMString("btn_close"), outlined: true) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showFaqDialog = false
                                 }
@@ -314,6 +330,7 @@ struct SettingsTabView: View {
                         )
                         .padding(.horizontal, 24)
                     }
+                    .id(langManager.currentLanguage)
                     .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
                 }
                 
@@ -439,6 +456,13 @@ struct SettingsTabView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 14)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            KTMHaptics.light()
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.75)) {
+                isOn.wrappedValue.toggle()
+            }
+        }
     }
     
     // Sub-component for Settings Item Row
@@ -528,13 +552,17 @@ struct SettingsTabView: View {
     private func getBikeDetails(for id: String) -> BikeDetails {
         switch id {
         case "ADVENTURE_390":
-            return BikeDetails(displayName: "KTM 390 Adventure", category: "Adventure tourer (390cc)")
+            return BikeDetails(displayName: "KTM 390 Adventure", category: KTMString("bike_desc_adv_390"))
         case "DUKE_250":
-            return BikeDetails(displayName: "KTM Duke 250", category: "Naked streetfighter (250cc)")
+            return BikeDetails(displayName: "KTM Duke 250", category: KTMString("bike_desc_duke_250"))
         case "ADVENTURE_250":
-            return BikeDetails(displayName: "KTM 250 Adventure", category: "Adventure tourer (250cc)")
+            return BikeDetails(displayName: "KTM 250 Adventure", category: KTMString("bike_desc_adv_250"))
+        case "ENDURO_390":
+            return BikeDetails(displayName: "KTM 390 Enduro", category: KTMString("bike_desc_enduro_390"))
+        case "SMC_R":
+            return BikeDetails(displayName: "KTM SMC-R", category: KTMString("bike_desc_smc_r"))
         default:
-            return BikeDetails(displayName: "KTM Duke 390", category: "Naked streetfighter (390cc)")
+            return BikeDetails(displayName: "KTM Duke 390", category: KTMString("bike_desc_duke_390"))
         }
     }
     
@@ -575,4 +603,56 @@ struct SettingsTabView: View {
         rootVC.present(activityVC, animated: true, completion: nil)
         logCollector.add("Triggered system share sheet activity for companion app link")
     }
+    
+    private func launchSupportEmail() {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        let deviceModel = UIDevice.current.model
+        let systemVersion = UIDevice.current.systemVersion
+        let bike = selectedBike
+        
+        let subject = "[RideConnect Support] Troubleshooting & Issue Report - v\(version)"
+        let body = """
+        Hi Akshay,
+
+        I am having an issue while using RideConnect. Here are the details:
+
+        ══════════════════════════════════════════════════
+        • ISSUE DESCRIPTION:
+          [Please describe what happened]
+
+        • STEPS TO REPRODUCE:
+          1. 
+          2. 
+          3. 
+
+        • EXPECTED BEHAVIOR:
+          [What should have happened?]
+
+        • ACTUAL BEHAVIOR / ERROR OBSERVED:
+          [Any error messages, bluetooth disconnects, or TFT issues?]
+
+        • MOTORCYCLE & SETUP:
+          - Motorcycle Model: \(bike)
+          - Helmet Intercom / Headset (if any): 
+        ══════════════════════════════════════════════════
+
+        ── System Diagnostics (Auto-generated) ──
+        App Version: \(version) (\(build))
+        Device: \(deviceModel) (iOS \(systemVersion))
+        """
+        
+        guard let encodedSubject = subject.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let encodedBody = body.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: "mailto:asksoftlabs@gmail.com?subject=\(encodedSubject)&body=\(encodedBody)") else {
+            return
+        }
+        
+        if UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url)
+        } else {
+            UIPasteboard.general.string = "asksoftlabs@gmail.com"
+        }
+    }
 }
+

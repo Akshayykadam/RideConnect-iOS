@@ -60,6 +60,11 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         DeviceSensorProvider.shared.refreshTrackingState()
     }
     
+    func applicationWillTerminate(_ application: UIApplication) {
+        logger.info("Application will terminate — immediately clearing KTM TFT navigation display")
+        NavigationEngine.shared.stopNavigationSync()
+    }
+    
     // Intercept notifications while app is in foreground
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,

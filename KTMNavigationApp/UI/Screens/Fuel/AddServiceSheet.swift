@@ -22,10 +22,6 @@ struct AddServiceSheet: View {
     @State private var billImageData: Data?   = nil
     @State private var billUIImage:   UIImage? = nil
 
-    private let df: DateFormatter = {
-        let f = DateFormatter(); f.dateStyle = .medium; return f
-    }()
-
     private var canSave: Bool {
         !titleText.trimmingCharacters(in: .whitespaces).isEmpty &&
         (Double(amountText) ?? 0) > 0
@@ -99,7 +95,7 @@ struct AddServiceSheet: View {
                             FuelFieldRow(label: KTMString("add_fuel_date")) {
                                 KTMTactileButton(action: { showDatePicker.toggle() }) {
                                     HStack {
-                                        Text(df.string(from: date))
+                                        Text(KTMDateFormatters.mediumDate.string(from: date))
                                             .font(KTMFonts.bodyMedium(size: 13))
                                             .foregroundColor(KTMColors.textPrimary)
                                         Spacer()

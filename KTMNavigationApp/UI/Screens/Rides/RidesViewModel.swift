@@ -2,11 +2,19 @@ import Foundation
 import Combine
 import SwiftData
 
+struct RideOverallStats {
+    var totalRidesCount: Int = 0
+    var totalDistanceKm: Double = 0.0
+    var totalHoursCount: Double = 0.0
+    var maxSpeedKmh: Double = 0.0
+}
+
 @MainActor
 final class RidesViewModel: ObservableObject {
     @Published var rides: [RideModel] = []
     @Published var isRecording: Bool = false
     @Published var currentStats: RideRecorder.RideStats?
+    @Published var overallStats = RideOverallStats()
     
     private let context = PersistenceController.shared.containerContext
     private var cancellables = Set<AnyCancellable>()
@@ -35,11 +43,39 @@ final class RidesViewModel: ObservableObject {
         descriptor.predicate = #Predicate<RideModel> { $0.endTime != nil }
         
         do {
-            rides = try context.fetch(descriptor)
+            let fetched = try context.fetch(descriptor)
+            self.rides = fetched
+            self.computeOverallStats(from: fetched)
         } catch {
             // Log: print("Failed to fetch rides: \(error.localizedDescription)")
         }
     }
+    
+    private func computeOverallStats(from rideList: [RideModel]) {
+        var count = 0
+        var distMeters: Double = 0
+        var totalSecs: Double = 0
+        var maxSpd: Double = 0
+        
+        for r in rideList where !r.isImported {
+            count += 1
+            distMeters += r.totalDistanceMeters
+            if let end = r.endTime {
+                totalSecs += end.timeIntervalSince(r.startTime)
+            }
+            if r.maxSpeedKmh > maxSpd {
+                maxSpd = r.maxSpeedKmh
+            }
+        }
+        
+        self.overallStats = RideOverallStats(
+            totalRidesCount: count,
+            totalDistanceKm: distMeters / 1000.0,
+            totalHoursCount: totalSecs / 3600.0,
+            maxSpeedKmh: maxSpd
+        )
+    }
+
     
     func startRecording() {
         let activeMac = BLEConnectionManager.shared.connectionState.isConnected ? BLEConnectionManager.shared.bikeModel : nil

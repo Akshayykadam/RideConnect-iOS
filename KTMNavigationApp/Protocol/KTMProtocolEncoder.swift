@@ -20,11 +20,14 @@ struct KTMProtocolEncoder {
     
     /// Encodes a turn icon with visibility byte prefix.
     /// Layout: [0x03 (visible), iconCode] or [0x01 (hidden)]
-    static func encodeTurnIcon(_ icon: TurnIcon) -> Data {
-        if icon == .none {
+    /// Inverts left/right icons if `invert_turn_icons` user preference is enabled (for KTM TFT SW 4.1 / Gen 2).
+    static func encodeTurnIcon(_ icon: TurnIcon, inverted: Bool? = nil) -> Data {
+        let shouldInvert = inverted ?? UserDefaults.standard.bool(forKey: "invert_turn_icons")
+        let effectiveIcon = shouldInvert ? icon.inverted : icon
+        if effectiveIcon == .none {
             return Data([0x01]) // Hidden/NONE
         }
-        return Data([0x03, UInt8(icon.rawValue)]) // Visible + icon code
+        return Data([0x03, UInt8(effectiveIcon.rawValue)]) // Visible + icon code
     }
     
     // ─── Turn Distance (0705) ────────────────────────────────────────
@@ -32,6 +35,9 @@ struct KTMProtocolEncoder {
     /// Encodes distance-to-turn as formatted string with visibility byte.
     /// Layout: [0x03 (visible), ASCII "150 m"] or [0x01 (hidden)]
     static func encodeTurnDistance(_ distanceMeters: Int) -> Data {
+        if distanceMeters < 0 {
+            return Data([0x01]) // Hidden/NONE
+        }
         let str = DistanceQuantizer.formatTurnDistanceForTft(distanceMeters)
         return encodeStringWithVisibility(str)
     }
@@ -40,15 +46,23 @@ struct KTMProtocolEncoder {
     
     /// Encodes extra info text with visibility byte, max 16 chars.
     static func encodeTurnExtraInfo(_ text: String) -> Data {
-        let truncated = text.count > 16 ? String(text.prefix(14)) + ".." : text
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return Data([0x01]) // Hidden/NONE
+        }
+        let truncated = trimmed.count > 16 ? String(trimmed.prefix(14)) + ".." : trimmed
         return encodeStringWithVisibility(truncated)
     }
     
-    // ─── Turn Info (0707) ────────────────────────────────────────────
+    // ─── Turn Info (0707) ────────────────────────────────────
     
     /// Encodes turn instruction text with visibility byte, max 30 chars.
     static func encodeTurnInfo(_ text: String) -> Data {
-        let truncated = text.count > 30 ? String(text.prefix(27)) + "..." : text
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            return Data([0x01]) // Hidden/NONE
+        }
+        let truncated = trimmed.count > 30 ? String(trimmed.prefix(27)) + "..." : trimmed
         return encodeStringWithVisibility(truncated)
     }
     
@@ -56,9 +70,12 @@ struct KTMProtocolEncoder {
     
     /// Encodes ETA as formatted string with visibility byte.
     static func encodeEta(_ etaMinutes: Int) -> Data {
+        if etaMinutes < 0 {
+            return Data([0x01]) // Hidden/NONE
+        }
         let str: String
-        if etaMinutes <= 0 {
-            str = "-- min"
+        if etaMinutes == 0 {
+            str = "0 min"
         } else if etaMinutes >= 60 {
             let hours = etaMinutes / 60
             let mins = etaMinutes % 60
@@ -73,6 +90,9 @@ struct KTMProtocolEncoder {
     
     /// Encodes remaining distance as formatted string with visibility byte.
     static func encodeRemainingDistance(_ distanceMeters: Int) -> Data {
+        if distanceMeters < 0 {
+            return Data([0x01]) // Hidden/NONE
+        }
         let str = DistanceQuantizer.formatRemainingDistanceForTft(distanceMeters)
         return encodeStringWithVisibility(str)
     }

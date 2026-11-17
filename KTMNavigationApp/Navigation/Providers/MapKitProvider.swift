@@ -14,6 +14,8 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     
     @Published var routePolylineCoordinates: [CLLocationCoordinate2D] = []
     @Published var remainingPolylineCoordinates: [CLLocationCoordinate2D] = []
+    @Published var availableRoutes: [NavRoute] = []
+    @Published var selectedRouteIndex: Int = 0
     
     private let updateSubject = PassthroughSubject<NavigationUpdate, Never>()
     var navigationUpdates: AnyPublisher<NavigationUpdate, Never> {
@@ -24,8 +26,9 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     var destinationTitle: String?
     var originCoordinate: CLLocationCoordinate2D?
     var originTitle: String?
-    private var activeRoute: MKRoute?
+    private(set) var activeRoute: NavRoute?
     private var currentStepIndex = 0
+    private var activeTargetStepIndex = 0
     private var remainingDistanceMeters = 0
     private var etaMinutes = 0
     private var lastClosestPolylineIndex = 0
@@ -38,9 +41,11 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     private let locationManager = CLLocationManager()
     private var cancellables = Set<AnyCancellable>()
     
-    init(destination: CLLocationCoordinate2D? = nil, origin: CLLocationCoordinate2D? = nil) {
+    init(destination: CLLocationCoordinate2D? = nil, destinationTitle: String? = nil, origin: CLLocationCoordinate2D? = nil, originTitle: String? = nil) {
         self.destinationCoordinate = destination
+        self.destinationTitle = destinationTitle
         self.originCoordinate = origin
+        self.originTitle = originTitle
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
@@ -57,78 +62,500 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     }
     
     @discardableResult
-    func calculateRoute() async -> MKRoute? {
-        guard let dest = destinationCoordinate else { return nil }
+    func calculateRoutes() async -> [NavRoute] {
+        guard let dest = destinationCoordinate else { return [] }
         
         let currentLoc = locationManager.location ?? DeviceSensorProvider.shared.location
+        let startCoord = originCoordinate ?? currentLoc?.coordinate ?? DeviceSensorProvider.shared.location?.coordinate
         
+        guard let start = startCoord else {
+            KTMLogCollector.shared.add("[ROUTING] No start coordinate available")
+            return []
+        }
+        
+        var foundRoutes: [NavRoute] = []
+        
+        // Tier 1: Try Valhalla OpenStreetMap Motorcycle Routing (Ultra-fast, global motorcycle costing)
+        let valhallaRoutes = await calculateValhallaRoutes(start: start, dest: dest)
+        if !valhallaRoutes.isEmpty {
+            foundRoutes = valhallaRoutes
+        }
+        
+        // Tier 2: Try Native Apple Maps MKDirections (with strict 3.0s timeout)
+        if foundRoutes.isEmpty {
+            let mkRoutes = await calculateMKDirectionsRoutes(start: start, dest: dest)
+            if !mkRoutes.isEmpty {
+                foundRoutes = mkRoutes
+            }
+        }
+        
+        // Tier 3: Try Open Source Routing Machine (OSRM) driving API (with strict 3.5s timeout)
+        if foundRoutes.isEmpty {
+            let osrmRoutes = await calculateOSRMRoutes(start: start, dest: dest)
+            if !osrmRoutes.isEmpty {
+                foundRoutes = osrmRoutes
+            }
+        }
+        
+        // Tier 4: Try Offline Cached Route for this destination
+        if foundRoutes.isEmpty,
+           let cached = RouteCacheManager.shared.loadCachedRoute(),
+           cached.matches(destination: dest) {
+            foundRoutes = [NavRoute(cached: cached)]
+        }
+        
+        // Tier 5: Direct Navigational Bearing Route (Safety fallback for zero-connectivity/unsupported areas)
+        if foundRoutes.isEmpty {
+            let title = destinationTitle ?? "Destination"
+            foundRoutes = [NavRoute.createDirectRoute(start: start, dest: dest, title: title)]
+        }
+        
+        await MainActor.run {
+            self.availableRoutes = foundRoutes
+            self.selectedRouteIndex = 0
+        }
+        
+        if let first = foundRoutes.first {
+            await applyCalculatedRoute(first)
+        }
+        
+        return foundRoutes
+    }
+    
+    @discardableResult
+    func calculateRoute() async -> NavRoute? {
+        let routes = await calculateRoutes()
+        return routes.first
+    }
+    
+    func selectRoute(at index: Int) async {
+        guard index >= 0 && index < availableRoutes.count else { return }
+        await MainActor.run {
+            self.selectedRouteIndex = index
+        }
+        let chosen = availableRoutes[index]
+        await applyCalculatedRoute(chosen)
+    }
+    
+    // MARK: - Tier 1: Valhalla Motorcycle Routing Service
+    
+    private func calculateValhallaRoutes(start: CLLocationCoordinate2D, dest: CLLocationCoordinate2D) async -> [NavRoute] {
+        let payload: [String: Any] = [
+            "locations": [
+                ["lat": start.latitude, "lon": start.longitude],
+                ["lat": dest.latitude, "lon": dest.longitude]
+            ],
+            "costing": "motorcycle",
+            "costing_options": [
+                "motorcycle": [
+                    "use_highways": 1.0,
+                    "use_tolls": 1.0,
+                    "use_hills": 0.5,
+                    "use_trails": 0.0
+                ]
+            ],
+            "directions_options": [
+                "units": "km",
+                "language": "en-US"
+            ]
+        ]
+        
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload),
+              let jsonString = String(data: jsonData, encoding: .utf8),
+              let encodedParam = jsonString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+              let url = URL(string: "https://valhalla1.openstreetmap.de/route?json=\(encodedParam)") else {
+            return []
+        }
+        
+        var request = URLRequest(url: url)
+        request.setValue("KTMNavigationApp/1.0", forHTTPHeaderField: "User-Agent")
+        
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 3.5
+        config.timeoutIntervalForResource = 4.0
+        let session = URLSession(configuration: config)
+        
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200,
+                  let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let trip = json["trip"] as? [String: Any],
+                  let summary = trip["summary"] as? [String: Any],
+                  let legs = trip["legs"] as? [[String: Any]],
+                  let firstLeg = legs.first else {
+                return []
+            }
+            
+            let totalDistMeters = (summary["length"] as? Double ?? 0.0) * 1000.0
+            let totalTimeSeconds = summary["time"] as? Double ?? 0.0
+            let shapeEncoded = firstLeg["shape"] as? String ?? ""
+            let fullGeometry = Self.decodePolyline6(shapeEncoded)
+            guard !fullGeometry.isEmpty else { return [] }
+            
+            var steps: [NavRouteStep] = []
+            if let maneuvers = firstLeg["maneuvers"] as? [[String: Any]] {
+                for m in maneuvers {
+                    let instr = m["instruction"] as? String ?? "Follow route"
+                    let lenMeters = (m["length"] as? Double ?? 0.0) * 1000.0
+                    let streetNames = m["street_names"] as? [String]
+                    let road = streetNames?.first ?? ""
+                    let beginIdx = m["begin_shape_index"] as? Int ?? 0
+                    let endIdx = m["end_shape_index"] as? Int ?? (fullGeometry.count - 1)
+                    
+                    let stepCoords: [CLLocationCoordinate2D]
+                    if beginIdx <= endIdx && endIdx < fullGeometry.count {
+                        stepCoords = Array(fullGeometry[beginIdx...endIdx])
+                    } else {
+                        stepCoords = [fullGeometry.last ?? dest]
+                    }
+                    
+                    steps.append(NavRouteStep(
+                        instructions: instr,
+                        distance: lenMeters,
+                        notice: road.isEmpty ? nil : road,
+                        coordinates: stepCoords
+                    ))
+                }
+            }
+            
+            if steps.isEmpty {
+                steps.append(NavRouteStep(
+                    instructions: "Head toward \(destinationTitle ?? "destination")",
+                    distance: totalDistMeters,
+                    notice: destinationTitle ?? "Destination",
+                    coordinates: fullGeometry
+                ))
+            }
+            
+            let routeName = destinationTitle ?? "Motorcycle Route"
+            let route = NavRoute(
+                id: UUID().uuidString,
+                name: routeName,
+                distance: totalDistMeters,
+                expectedTravelTime: totalTimeSeconds,
+                polylineCoordinates: fullGeometry,
+                steps: steps
+            )
+            KTMLogCollector.shared.add("[ROUTING] Valhalla motorcycle route calculated: \(Int(totalDistMeters))m, \(steps.count) steps")
+            return [route]
+        } catch {
+            KTMLogCollector.shared.add("[ROUTING] Valhalla route request failed/timed out: \(error.localizedDescription)")
+            return []
+        }
+    }
+    
+    /// Decodes polyline6 geometry returned by Valhalla routing engine
+    static func decodePolyline6(_ encoded: String) -> [CLLocationCoordinate2D] {
+        var coordinates: [CLLocationCoordinate2D] = []
+        var index = encoded.startIndex
+        var lat: Int64 = 0
+        var lng: Int64 = 0
+        
+        while index < encoded.endIndex {
+            var b: Int64 = 0
+            var shift: Int64 = 0
+            var result: Int64 = 0
+            repeat {
+                guard index < encoded.endIndex else { break }
+                let ascii = Int64(encoded[index].asciiValue ?? 63) - 63
+                index = encoded.index(after: index)
+                result |= (ascii & 0x1F) << shift
+                shift += 5
+                b = ascii
+            } while b >= 0x20
+            
+            let dlat = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1))
+            lat += dlat
+            
+            shift = 0
+            result = 0
+            repeat {
+                guard index < encoded.endIndex else { break }
+                let ascii = Int64(encoded[index].asciiValue ?? 63) - 63
+                index = encoded.index(after: index)
+                result |= (ascii & 0x1F) << shift
+                shift += 5
+                b = ascii
+            } while b >= 0x20
+            
+            let dlng = ((result & 1) != 0 ? ~(result >> 1) : (result >> 1))
+            lng += dlng
+            
+            coordinates.append(CLLocationCoordinate2D(latitude: Double(lat) / 1e6, longitude: Double(lng) / 1e6))
+        }
+        return coordinates
+    }
+    
+    // MARK: - Tier 2: Native Apple Maps MKDirections (with 3.0s strict timeout)
+    
+    private func calculateMKDirectionsRoutes(start: CLLocationCoordinate2D?, dest: CLLocationCoordinate2D) async -> [NavRoute] {
         let request = MKDirections.Request()
-        if let origin = originCoordinate {
-            let sourcePlacemark = MKPlacemark(coordinate: origin)
-            request.source = MKMapItem(placemark: sourcePlacemark)
-        } else if let currentLoc = currentLoc {
-            let sourcePlacemark = MKPlacemark(coordinate: currentLoc.coordinate)
-            request.source = MKMapItem(placemark: sourcePlacemark)
+        if let start = start {
+            request.source = MKMapItem(placemark: MKPlacemark(coordinate: start))
         } else {
             request.source = MKMapItem.forCurrentLocation()
         }
-        
-        let destPlacemark = MKPlacemark(coordinate: dest)
-        request.destination = MKMapItem(placemark: destPlacemark)
+        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: dest))
         request.transportType = .automobile
+        request.requestsAlternateRoutes = true
+        
+        return await withThrowingTaskGroup(of: [NavRoute].self) { group in
+            group.addTask {
+                let directions = MKDirections(request: request)
+                let response = try await directions.calculate()
+                if !response.routes.isEmpty {
+                    return response.routes.enumerated().map { (idx, mkRoute) in
+                        let fallbackName = idx == 0 ? "Fastest Route" : "Alternative \(idx + 1)"
+                        let routeName = mkRoute.name.isEmpty ? fallbackName : mkRoute.name
+                        let baseNav = NavRoute(mkRoute: mkRoute)
+                        return NavRoute(
+                            id: UUID().uuidString,
+                            name: routeName,
+                            distance: baseNav.distance,
+                            expectedTravelTime: baseNav.expectedTravelTime,
+                            polylineCoordinates: baseNav.polylineCoordinates,
+                            steps: baseNav.steps
+                        )
+                    }
+                }
+                return []
+            }
+            
+            group.addTask {
+                try await Task.sleep(nanoseconds: 3_000_000_000) // 3 seconds timeout
+                throw CancellationError()
+            }
+            
+            do {
+                if let first = try await group.next() {
+                    group.cancelAll()
+                    return first
+                }
+            } catch {
+                group.cancelAll()
+            }
+            return []
+        }
+    }
+    
+    // MARK: - Tier 3: OSRM Driving API (with 3.5s strict timeout)
+    
+    private func calculateOSRMRoutes(start: CLLocationCoordinate2D, dest: CLLocationCoordinate2D) async -> [NavRoute] {
+        let urlString = "https://router.project-osrm.org/route/v1/driving/\(start.longitude),\(start.latitude);\(dest.longitude),\(dest.latitude)?overview=full&geometries=geojson&steps=true&alternatives=true"
+        guard let url = URL(string: urlString) else { return [] }
+        
+        var request = URLRequest(url: url)
+        request.setValue("KTMNavigationApp/1.0", forHTTPHeaderField: "User-Agent")
+        
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 3.5
+        config.timeoutIntervalForResource = 4.0
+        let session = URLSession(configuration: config)
         
         do {
-            let directions = MKDirections(request: request)
-            let response = try await directions.calculate()
-            if let route = response.routes.first {
-                self.activeRoute = route
-                self.currentStepIndex = 0
-                self.lastClosestPolylineIndex = 0
-                self.remainingDistanceMeters = Int(route.distance)
-                self.etaMinutes = Int(route.expectedTravelTime / 60)
-                
-                var coords = [CLLocationCoordinate2D](repeating: kCLLocationCoordinate2DInvalid, count: route.polyline.pointCount)
-                route.polyline.getCoordinates(&coords, range: NSRange(location: 0, length: route.polyline.pointCount))
-                
-                var stepIndices: [Int] = []
-                var searchIdx = 0
-                for step in route.steps {
-                    let startCoord = self.stepStartCoordinate(step)
-                    var closest = searchIdx
-                    var minSqDist = Double.greatestFiniteMagnitude
-                    for idx in searchIdx..<coords.count {
-                        let dLat = coords[idx].latitude - startCoord.latitude
-                        let dLon = coords[idx].longitude - startCoord.longitude
-                        let sqDist = dLat * dLat + dLon * dLon
-                        if sqDist < minSqDist {
-                            minSqDist = sqDist
-                            closest = idx
+            let (data, response) = try await session.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+                return []
+            }
+            guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let code = json["code"] as? String, code == "Ok",
+                  let routes = json["routes"] as? [[String: Any]],
+                  !routes.isEmpty else {
+                return []
+            }
+            
+            var parsedRoutes: [NavRoute] = []
+            for (idx, routeDict) in routes.enumerated() {
+                if let parsed = parseOSRMRouteDict(routeDict, index: idx) {
+                    parsedRoutes.append(parsed)
+                }
+            }
+            return parsedRoutes
+        } catch {
+            KTMLogCollector.shared.add("[ROUTING] OSRM route request failed: \(error.localizedDescription)")
+            return []
+        }
+    }
+    
+    private func parseOSRMRouteDict(_ routeDict: [String: Any], index: Int) -> NavRoute? {
+        let totalDistance = routeDict["distance"] as? Double ?? 0.0
+        let totalDuration = routeDict["duration"] as? Double ?? 0.0
+        
+        // Extract polyline coordinates
+        var polylineCoords: [CLLocationCoordinate2D] = []
+        if let geom = routeDict["geometry"] as? [String: Any],
+           let rawCoords = geom["coordinates"] as? [[Double]] {
+            polylineCoords = rawCoords.compactMap { pt in
+                guard pt.count >= 2 else { return nil }
+                return CLLocationCoordinate2D(latitude: pt[1], longitude: pt[0])
+            }
+        }
+        
+        // Extract steps
+        var navSteps: [NavRouteStep] = []
+        var routeSummary = index == 0 ? (destinationTitle ?? "Fastest Route") : "Alternative \(index + 1)"
+        if let legs = routeDict["legs"] as? [[String: Any]], let firstLeg = legs.first {
+            if let legSummary = firstLeg["summary"] as? String, !legSummary.isEmpty {
+                routeSummary = "via \(legSummary)"
+            }
+            if let rawSteps = firstLeg["steps"] as? [[String: Any]] {
+                for rawStep in rawSteps {
+                    let stepDist = rawStep["distance"] as? Double ?? 0.0
+                    let roadName = rawStep["name"] as? String ?? ""
+                    let maneuver = rawStep["maneuver"] as? [String: Any]
+                    let mType = maneuver?["type"] as? String ?? "turn"
+                    let mMod = maneuver?["modifier"] as? String ?? ""
+                    
+                    var stepCoords: [CLLocationCoordinate2D] = []
+                    if let sGeom = rawStep["geometry"] as? [String: Any],
+                       let sRawCoords = sGeom["coordinates"] as? [[Double]] {
+                        stepCoords = sRawCoords.compactMap { pt in
+                            guard pt.count >= 2 else { return nil }
+                            return CLLocationCoordinate2D(latitude: pt[1], longitude: pt[0])
                         }
                     }
-                    stepIndices.append(closest)
-                    searchIdx = closest
+                    if stepCoords.isEmpty, let loc = maneuver?["location"] as? [Double], loc.count >= 2 {
+                        stepCoords = [CLLocationCoordinate2D(latitude: loc[1], longitude: loc[0])]
+                    }
+                    
+                    let instruction = self.buildOSRMInstruction(type: mType, modifier: mMod, roadName: roadName)
+                    navSteps.append(NavRouteStep(
+                        instructions: instruction,
+                        distance: stepDist,
+                        notice: roadName.isEmpty ? nil : roadName,
+                        coordinates: stepCoords
+                    ))
                 }
-                self.stepPolylineIndices = stepIndices
-                
-                if let dest = self.destinationCoordinate {
-                    RouteCacheManager.shared.saveRoute(
-                        polyline: coords,
-                        steps: route.steps,
-                        destination: dest,
-                        name: route.name
-                    )
-                }
-                
-                await MainActor.run {
-                    self.routePolylineCoordinates = coords
-                    self.remainingPolylineCoordinates = coords
-                }
-                return route
             }
-        } catch {
-            // Log: print("Failed to calculate route: \(error.localizedDescription)")
         }
-        return nil
+        
+        if navSteps.isEmpty && !polylineCoords.isEmpty {
+            navSteps.append(NavRouteStep(
+                instructions: "Head toward \(destinationTitle ?? "destination")",
+                distance: totalDistance,
+                notice: routeSummary,
+                coordinates: polylineCoords
+            ))
+            navSteps.append(NavRouteStep(
+                instructions: "Arrive at destination",
+                distance: 0.0,
+                notice: "Destination Reached",
+                coordinates: [polylineCoords.last!]
+            ))
+        }
+        
+        KTMLogCollector.shared.add("[ROUTING] OSRM route #\(index + 1) calculated: \(Int(totalDistance))m, \(navSteps.count) steps")
+        return NavRoute(
+            id: UUID().uuidString,
+            name: routeSummary,
+            distance: totalDistance,
+            expectedTravelTime: totalDuration,
+            polylineCoordinates: polylineCoords,
+            steps: navSteps
+        )
+    }
+    
+    private func buildOSRMInstruction(type: String, modifier: String, roadName: String) -> String {
+        let cleanRoad = roadName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasRoad = !cleanRoad.isEmpty
+        let mod = modifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        switch type {
+        case "depart":
+            if mod.isEmpty {
+                return hasRoad ? "Head on \(cleanRoad)" : "Head forward on route"
+            } else {
+                return hasRoad ? "Head \(mod) on \(cleanRoad)" : "Head \(mod)"
+            }
+            
+        case "arrive":
+            return hasRoad ? "Arrive at \(cleanRoad)" : "Arrive at destination"
+            
+        case "roundabout", "rotary", "roundabout turn":
+            return hasRoad ? "Enter roundabout onto \(cleanRoad)" : "Enter roundabout"
+            
+        case "fork":
+            let dir = mod.isEmpty ? "ahead" : mod
+            return hasRoad ? "Keep \(dir) at fork onto \(cleanRoad)" : "Keep \(dir) at fork"
+            
+        case "on ramp":
+            let dir = mod.isEmpty ? "" : " \(mod)"
+            return hasRoad ? "Take ramp\(dir) onto \(cleanRoad)" : "Take ramp\(dir)"
+            
+        case "off ramp":
+            let dir = mod.isEmpty ? "right" : mod
+            return hasRoad ? "Take exit \(dir) onto \(cleanRoad)" : "Take exit \(dir)"
+            
+        case "merge":
+            let dir = mod.isEmpty ? "" : " \(mod)"
+            return hasRoad ? "Merge\(dir) onto \(cleanRoad)" : "Merge onto route"
+            
+        case "end of road":
+            let dir = mod.isEmpty ? "ahead" : mod
+            return hasRoad ? "Turn \(dir) at end of road onto \(cleanRoad)" : "Turn \(dir) at end of road"
+            
+        case "new name", "continue":
+            return hasRoad ? "Continue onto \(cleanRoad)" : "Continue straight"
+            
+        case "turn":
+            let dir = mod.isEmpty ? "straight" : mod
+            return hasRoad ? "Turn \(dir) onto \(cleanRoad)" : "Turn \(dir)"
+            
+        default:
+            if !mod.isEmpty {
+                return hasRoad ? "Turn \(mod) onto \(cleanRoad)" : "Turn \(mod)"
+            }
+            return hasRoad ? "Continue onto \(cleanRoad)" : "Continue on route"
+        }
+    }
+    
+    private func applyCalculatedRoute(_ route: NavRoute) async {
+        self.activeRoute = route
+        self.currentStepIndex = 0
+        self.activeTargetStepIndex = 0
+        self.lastClosestPolylineIndex = 0
+        self.lastTrackedStepIdx = -1
+        self.minObservedTurnDist = Double.greatestFiniteMagnitude
+        self.remainingDistanceMeters = Int(route.distance)
+        self.etaMinutes = Int(route.expectedTravelTime / 60)
+        
+        let coords = route.polylineCoordinates
+        
+        var stepIndices: [Int] = []
+        var searchIdx = 0
+        for step in route.steps {
+            let startCoord = self.stepStartCoordinate(step)
+            var closest = searchIdx
+            var minSqDist = Double.greatestFiniteMagnitude
+            if !coords.isEmpty {
+                for idx in searchIdx..<coords.count {
+                    let dLat = coords[idx].latitude - startCoord.latitude
+                    let dLon = coords[idx].longitude - startCoord.longitude
+                    let sqDist = dLat * dLat + dLon * dLon
+                    if sqDist < minSqDist {
+                        minSqDist = sqDist
+                        closest = idx
+                    }
+                }
+            }
+            stepIndices.append(closest)
+            searchIdx = closest
+        }
+        self.stepPolylineIndices = stepIndices
+        
+        if let dest = self.destinationCoordinate {
+            RouteCacheManager.shared.saveRoute(
+                polyline: coords,
+                steps: route.steps,
+                destination: dest,
+                name: route.name
+            )
+        }
+        
+        await MainActor.run {
+            self.routePolylineCoordinates = coords
+            self.remainingPolylineCoordinates = coords
+        }
     }
     
     func start() async {
@@ -141,7 +568,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         locationManager.requestWhenInUseAuthorization()
         
         // Use existing activeRoute if pre-calculated, or calculate immediately
-        let route: MKRoute?
+        let route: NavRoute?
         if let existing = activeRoute {
             route = existing
         } else {
@@ -169,17 +596,32 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 }
             }
             
-            // Send initial update immediately so navigation cards display on Map & Dashboard
-            let firstMeaningfulStep = route.steps.first(where: { !$0.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) ?? route.steps.first
-            let firstInstruction = (firstMeaningfulStep?.instructions.isEmpty == false) ? firstMeaningfulStep!.instructions : "Follow motorcycle route"
-            let firstDist = firstMeaningfulStep.map { Int($0.distance) } ?? Int(route.distance)
-            let initialTurnIcon = firstMeaningfulStep.map { self.parseTurnDirection($0.instructions) } ?? TurnIcon.goStraight
+            // Determine initial upcoming maneuver step
+            let initialTargetIdx: Int
+            if let first = route.steps.first, isActionManeuver(first.instructions) {
+                initialTargetIdx = 0
+            } else if route.steps.count > 1 {
+                initialTargetIdx = 1
+            } else {
+                initialTargetIdx = 0
+            }
+            self.activeTargetStepIndex = initialTargetIdx
+            self.currentStepIndex = max(0, initialTargetIdx - 1)
+            self.lastTrackedStepIdx = initialTargetIdx
+            
+            let targetStep = route.steps[initialTargetIdx]
+            let instruction = targetStep.instructions.isEmpty ? "Follow motorcycle route" : targetStep.instructions
+            let initialTurnIcon = self.parseTurnDirection(instruction)
+            
+            let targetPolyIdx = (initialTargetIdx < stepPolylineIndices.count) ? stepPolylineIndices[initialTargetIdx] : 0
+            let distToManeuver = distanceAlongPolyline(from: 0, to: targetPolyIdx)
+            let firstDist = (initialTargetIdx > 0 && distToManeuver > 0) ? Int(distToManeuver) : (Int(targetStep.distance) > 0 ? Int(targetStep.distance) : Int(route.distance))
             
             let initialUpdate = NavigationUpdate(
                 turnIcon: initialTurnIcon,
-                distanceToTurnMeters: firstDist > 0 ? firstDist : Int(route.distance),
-                turnInstruction: firstInstruction,
-                turnExtraInfo: route.name,
+                distanceToTurnMeters: max(firstDist, 10),
+                turnInstruction: cleanInstruction(instruction),
+                turnExtraInfo: extractRoadName(from: targetStep.instructions) ?? route.name,
                 etaMinutes: self.etaMinutes,
                 remainingDistanceMeters: self.remainingDistanceMeters,
                 isActive: true,
@@ -198,6 +640,8 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             self.locationManager.allowsBackgroundLocationUpdates = false
             NavigationSimulatorManager.shared.stopSimulation()
             self.activeRoute = nil
+            self.activeTargetStepIndex = 0
+            self.currentStepIndex = 0
             self.lastTrackedStepIdx = -1
             self.minObservedTurnDist = Double.greatestFiniteMagnitude
         }
@@ -212,13 +656,62 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         Task { @MainActor in
             self.remainingPolylineCoordinates = remainingCoords
         }
+        syncActiveStepIndex(forPolylineIndex: validIdx)
     }
     
-    private func stepStartCoordinate(_ step: MKRoute.Step) -> CLLocationCoordinate2D {
-        if step.polyline.pointCount > 0 {
-            return step.polyline.points()[0].coordinate
+    /// Checks whether an instruction string represents an actionable maneuver (turn, exit, roundabout, fork, etc.)
+    private func isActionManeuver(_ instruction: String) -> Bool {
+        let lower = instruction.lowercased()
+        return lower.contains("turn") || lower.contains("exit") || lower.contains("fork") ||
+               lower.contains("keep") || lower.contains("sharp") || lower.contains("bear") ||
+               lower.contains("slight") || lower.contains("u-turn") || lower.contains("uturn") ||
+               lower.contains("roundabout") || lower.contains("rotary")
+    }
+    
+    /// Re-syncs the active maneuver target step index when scrubbing to a new polyline position
+    private func syncActiveStepIndex(forPolylineIndex polyIdx: Int) {
+        guard let route = activeRoute, !stepPolylineIndices.isEmpty else { return }
+        for i in 0..<stepPolylineIndices.count {
+            let stepStart = stepPolylineIndices[i]
+            if polyIdx <= stepStart {
+                activeTargetStepIndex = i
+                currentStepIndex = max(0, i - 1)
+                lastTrackedStepIdx = i
+                minObservedTurnDist = Double.greatestFiniteMagnitude
+                return
+            } else {
+                let pastDist = distanceAlongPolyline(from: stepStart, to: min(polyIdx, routePolylineCoordinates.count - 1))
+                if pastDist < 25.0 {
+                    activeTargetStepIndex = i
+                    currentStepIndex = max(0, i - 1)
+                    lastTrackedStepIdx = i
+                    minObservedTurnDist = Double.greatestFiniteMagnitude
+                    return
+                }
+            }
         }
-        return step.polyline.coordinate
+        activeTargetStepIndex = max(0, route.steps.count - 1)
+        currentStepIndex = max(0, activeTargetStepIndex - 1)
+        lastTrackedStepIdx = activeTargetStepIndex
+        minObservedTurnDist = Double.greatestFiniteMagnitude
+    }
+    
+    /// Computes physical route distance in meters between two indices along the polyline path
+    private func distanceAlongPolyline(from startIdx: Int, to endIdx: Int) -> Double {
+        guard startIdx < endIdx, endIdx < routePolylineCoordinates.count else { return 0.0 }
+        var total = 0.0
+        for i in startIdx..<endIdx {
+            let c1 = routePolylineCoordinates[i]
+            let c2 = routePolylineCoordinates[i + 1]
+            let l1 = CLLocation(latitude: c1.latitude, longitude: c1.longitude)
+            let l2 = CLLocation(latitude: c2.latitude, longitude: c2.longitude)
+            total += l1.distance(from: l2)
+        }
+        return total
+    }
+    
+    private func stepStartCoordinate(_ step: NavRouteStep) -> CLLocationCoordinate2D {
+        step.startCoordinate
     }
     
     func updateNavigation(with location: CLLocation) {
@@ -305,13 +798,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             remainingMeters += location.distance(from: closestLoc)
             
             if closestIdx < totalCount - 1 {
-                for i in closestIdx..<(totalCount - 1) {
-                    let c1 = routePolylineCoordinates[i]
-                    let c2 = routePolylineCoordinates[i + 1]
-                    let l1 = CLLocation(latitude: c1.latitude, longitude: c1.longitude)
-                    let l2 = CLLocation(latitude: c2.latitude, longitude: c2.longitude)
-                    remainingMeters += l1.distance(from: l2)
-                }
+                remainingMeters += distanceAlongPolyline(from: closestIdx, to: totalCount - 1)
             }
         } else {
             remainingMeters = route.distance
@@ -320,47 +807,49 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         let remainingInt = Int(remainingMeters)
         self.remainingDistanceMeters = remainingInt
         
-        // 2. Map current user polyline index (closestIdx) to currentStepIndex
-        var detectedStepIdx = 0
-        if !stepPolylineIndices.isEmpty {
-            for i in 0..<stepPolylineIndices.count {
-                if closestIdx >= stepPolylineIndices[i] {
-                    detectedStepIdx = i
+        // 2. Advance activeTargetStepIndex when rider has passed the maneuver point and progressed 25m into the new street
+        while activeTargetStepIndex + 1 < route.steps.count {
+            let maneuverPolyIdx = (activeTargetStepIndex < stepPolylineIndices.count) ? stepPolylineIndices[activeTargetStepIndex] : (totalCount - 1)
+            if closestIdx > maneuverPolyIdx {
+                let distPast = distanceAlongPolyline(from: maneuverPolyIdx, to: closestIdx)
+                if distPast >= 25.0 {
+                    activeTargetStepIndex += 1
+                    minObservedTurnDist = Double.greatestFiniteMagnitude
                 } else {
                     break
                 }
+            } else {
+                break
             }
         }
-        currentStepIndex = detectedStepIdx
-        let currentStep = route.steps[currentStepIndex]
         
-        // 3. Target upcoming maneuver step & calculate distance to turn
-        let targetStep: MKRoute.Step
+        currentStepIndex = max(0, activeTargetStepIndex - 1)
+        let currentStep = route.steps[currentStepIndex]
+        let targetStep = route.steps[activeTargetStepIndex]
+        
+        // 3. Target upcoming maneuver step & calculate distance to turn along route polyline
+        let maneuverPolyIdx = (activeTargetStepIndex < stepPolylineIndices.count) ? stepPolylineIndices[activeTargetStepIndex] : (totalCount - 1)
         var distanceToTurnMeters = 0.0
         
-        if currentStepIndex + 1 < route.steps.count {
-            targetStep = route.steps[currentStepIndex + 1]
-            let nextStartCoord = stepStartCoordinate(targetStep)
-            let nextStepLoc = CLLocation(latitude: nextStartCoord.latitude, longitude: nextStartCoord.longitude)
-            distanceToTurnMeters = location.distance(from: nextStepLoc)
+        if closestIdx <= maneuverPolyIdx {
+            let closestCoord = routePolylineCoordinates[closestIdx]
+            let distToClosest = location.distance(from: CLLocation(latitude: closestCoord.latitude, longitude: closestCoord.longitude))
+            let distAlong = distanceAlongPolyline(from: closestIdx, to: maneuverPolyIdx)
+            distanceToTurnMeters = distToClosest + distAlong
         } else {
-            targetStep = currentStep
-            if let dest = destinationCoordinate {
-                let destLoc = CLLocation(latitude: dest.latitude, longitude: dest.longitude)
-                distanceToTurnMeters = location.distance(from: destLoc)
-            } else {
-                distanceToTurnMeters = remainingMeters
-            }
+            // Within the 0-25m execution zone at the intersection: lock to 0m (or <= 10m)
+            let distPast = distanceAlongPolyline(from: maneuverPolyIdx, to: closestIdx)
+            distanceToTurnMeters = max(0.0, 10.0 - distPast)
         }
         
         // Anti-jitter filtering: prevents small GPS micro-drift from bouncing distance backwards
-        if currentStepIndex != lastTrackedStepIdx {
-            lastTrackedStepIdx = currentStepIndex
+        if activeTargetStepIndex != lastTrackedStepIdx {
+            lastTrackedStepIdx = activeTargetStepIndex
             minObservedTurnDist = distanceToTurnMeters
         } else {
             if distanceToTurnMeters < minObservedTurnDist {
                 minObservedTurnDist = distanceToTurnMeters
-            } else if distanceToTurnMeters > minObservedTurnDist + 20.0 {
+            } else if distanceToTurnMeters > minObservedTurnDist + 25.0 {
                 // Legitimate move away or missed turn
                 minObservedTurnDist = distanceToTurnMeters
             } else {
@@ -378,7 +867,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         self.etaMinutes = eta
         
         // 5. Direct geographic distance check for destination arrival
-        let destCoord = destinationCoordinate ?? (routePolylineCoordinates.last ?? stepStartCoordinate(route.steps.last!))
+        let destCoord = destinationCoordinate ?? (routePolylineCoordinates.last ?? (route.steps.last.map { stepStartCoordinate($0) } ?? kCLLocationCoordinate2DInvalid))
         let destLoc = CLLocation(latitude: destCoord.latitude, longitude: destCoord.longitude)
         let distToDest = location.distance(from: destLoc)
         
@@ -452,19 +941,18 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         return (radians * 180.0 / .pi + 360.0).truncatingRemainder(dividingBy: 360.0)
     }
     
-    private func stepDirectionBearing(_ step: MKRoute.Step, isTarget: Bool) -> Double? {
-        let count = step.polyline.pointCount
+    private func stepDirectionBearing(_ step: NavRouteStep, isTarget: Bool) -> Double? {
+        let count = step.coordinates.count
         guard count >= 2 else { return nil }
-        let points = step.polyline.points()
         if isTarget {
             let endIdx = min(count - 1, 3)
-            let start = points[0].coordinate
-            let end = points[endIdx].coordinate
+            let start = step.coordinates[0]
+            let end = step.coordinates[endIdx]
             return calculateBearing(from: start, to: end)
         } else {
             let startIdx = max(0, count - 4)
-            let start = points[startIdx].coordinate
-            let end = points[count - 1].coordinate
+            let start = step.coordinates[startIdx]
+            let end = step.coordinates[count - 1]
             return calculateBearing(from: start, to: end)
         }
     }
@@ -478,7 +966,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         return clean
     }
 
-    private func sendUpdate(targetStep: MKRoute.Step, currentStep: MKRoute.Step, distance: Int, remaining: Int? = nil, eta: Int? = nil) {
+    private func sendUpdate(targetStep: NavRouteStep, currentStep: NavRouteStep, distance: Int, remaining: Int? = nil, eta: Int? = nil) {
         var instruction = cleanInstruction(targetStep.instructions)
         if instruction.isEmpty {
             let fallback = cleanInstruction(currentStep.instructions)
@@ -494,7 +982,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                              turnIcon == .keepLeft || turnIcon == .keepRight || isRoundabout || isArrival
         
         // Polyline Geometry Verification: Disambiguate when maneuver icon is generic (.goStraight, .headTo, .none)
-        let targetStepIdx = currentStepIndex + 1
+        let targetStepIdx = activeTargetStepIndex
         if !isExplicitTurn && targetStepIdx < stepPolylineIndices.count {
             let mIdx = stepPolylineIndices[targetStepIdx]
             if mIdx > 0 && mIdx < routePolylineCoordinates.count {

@@ -539,17 +539,25 @@ struct OnboardingView: View {
                                     KTMHaptics.medium()
                                     selectedBike = "DUKE_390"
                                 }
-                                BikeSelectionCard(id: "ADV_390", title: "390 ADVENTURE", subtitle: KTMString("bike_desc_adv_390"), image: "img_ktm_adv", isSelected: selectedBike == "ADV_390") {
+                                BikeSelectionCard(id: "ADVENTURE_390", title: "390 ADVENTURE", subtitle: KTMString("bike_desc_adv_390"), image: "img_ktm_adventure", isSelected: selectedBike == "ADVENTURE_390" || selectedBike == "ADV_390") {
                                     KTMHaptics.medium()
-                                    selectedBike = "ADV_390"
+                                    selectedBike = "ADVENTURE_390"
                                 }
-                                BikeSelectionCard(id: "DUKE_250", title: "DUKE 250", subtitle: KTMString("bike_desc_duke_250"), image: "img_ktm_duke", isSelected: selectedBike == "DUKE_250") {
+                                BikeSelectionCard(id: "DUKE_250", title: "DUKE 250", subtitle: KTMString("bike_desc_duke_250"), image: "img_ktm_duke_250", isSelected: selectedBike == "DUKE_250") {
                                     KTMHaptics.medium()
                                     selectedBike = "DUKE_250"
                                 }
-                                BikeSelectionCard(id: "ADV_250", title: "250 ADVENTURE", subtitle: KTMString("bike_desc_adv_250"), image: "img_ktm_adv", isSelected: selectedBike == "ADV_250") {
+                                BikeSelectionCard(id: "ADVENTURE_250", title: "250 ADVENTURE", subtitle: KTMString("bike_desc_adv_250"), image: "img_ktm_adventure_250", isSelected: selectedBike == "ADVENTURE_250" || selectedBike == "ADV_250") {
                                     KTMHaptics.medium()
-                                    selectedBike = "ADV_250"
+                                    selectedBike = "ADVENTURE_250"
+                                }
+                                BikeSelectionCard(id: "ENDURO_390", title: "390 ENDURO R", subtitle: KTMString("bike_desc_enduro_390"), image: "img_ktm_enduro_390", isSelected: selectedBike == "ENDURO_390") {
+                                    KTMHaptics.medium()
+                                    selectedBike = "ENDURO_390"
+                                }
+                                BikeSelectionCard(id: "SMC_R", title: "390 SMC R", subtitle: KTMString("bike_desc_smc_r"), image: "img_ktm_smc_r", isSelected: selectedBike == "SMC_R") {
+                                    KTMHaptics.medium()
+                                    selectedBike = "SMC_R"
                                 }
                             }
                             .padding(.horizontal, 24)

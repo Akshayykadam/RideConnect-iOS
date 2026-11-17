@@ -65,35 +65,41 @@ struct SetupGuideView: View {
             
             Divider().background(KTMColors.surfaceHighlight)
             
-            // ─── Step Content Area ───────────────────────────────────────
-            ScrollView {
-                VStack(spacing: 24) {
-                    switch currentStep {
-                    case 0:
-                        // Step 1: Welcome
-                        WelcomeStepView()
-                    case 1:
-                        // Step 2: Permissions
-                        PermissionsStepView(
-                            locationGranted: $locationPermissionGranted,
-                            notificationGranted: $notificationPermissionGranted,
-                            onRequestPermissions: requestPermissions
-                        )
-                    case 2:
-                        // Step 3: Connect to KTM TFT
-                        ConnectTftStepView(viewModel: connectionViewModel)
-                    case 3:
-                        // Step 4: Ready to Ride
-                        ReadyToRideStepView(onStart: {
-                            KTMHaptics.success()
-                            onDismiss()
-                        })
-                    default:
-                        EmptyView()
-                    }
+            // ─── Step Content Area (Smooth Paging TabView) ───────────────
+            TabView(selection: $currentStep) {
+                ScrollView(showsIndicators: false) {
+                    WelcomeStepView()
+                        .padding(.all, 20)
                 }
-                .padding(.all, 20)
+                .tag(0)
+                
+                ScrollView(showsIndicators: false) {
+                    PermissionsStepView(
+                        locationGranted: $locationPermissionGranted,
+                        notificationGranted: $notificationPermissionGranted,
+                        onRequestPermissions: requestPermissions
+                    )
+                    .padding(.all, 20)
+                }
+                .tag(1)
+                
+                ScrollView(showsIndicators: false) {
+                    ConnectTftStepView(viewModel: connectionViewModel)
+                        .padding(.all, 20)
+                }
+                .tag(2)
+                
+                ScrollView(showsIndicators: false) {
+                    ReadyToRideStepView(onStart: {
+                        KTMHaptics.success()
+                        onDismiss()
+                    })
+                    .padding(.all, 20)
+                }
+                .tag(3)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .animation(.easeInOut(duration: 0.25), value: currentStep)
             
             Divider().background(KTMColors.surfaceHighlight)
             
@@ -102,7 +108,7 @@ struct SetupGuideView: View {
                 if currentStep > 0 && currentStep < 3 {
                     KTMTactileButton(action: {
                         KTMHaptics.light()
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                        withAnimation(.easeInOut(duration: 0.25)) {
                             currentStep -= 1
                         }
                     }) {
@@ -119,7 +125,7 @@ struct SetupGuideView: View {
                 KTMTactileButton(action: {
                     KTMHaptics.medium()
                     if currentStep < 3 {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                        withAnimation(.easeInOut(duration: 0.25)) {
                             currentStep += 1
                         }
                     } else {
@@ -454,6 +460,7 @@ struct ReadyToRideStepView: View {
 struct SetupGuideDialog: View {
     var initialSectionIndex: Int = 0
     let onDismiss: () -> Void
+    @ObservedObject private var langManager = LanguageManager.shared
     
     var body: some View {
         ZStack {
@@ -470,6 +477,7 @@ struct SetupGuideDialog: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 36)
         }
+        .id(langManager.currentLanguage)
         .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
     }
 }

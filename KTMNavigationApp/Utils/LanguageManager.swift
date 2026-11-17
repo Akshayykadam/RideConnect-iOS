@@ -29,15 +29,11 @@ public class LanguageManager: ObservableObject {
     }
     
     private init() {
-        if let saved = UserDefaults.standard.string(forKey: userDefaultsKey) {
+        if let saved = UserDefaults.standard.string(forKey: userDefaultsKey),
+           LanguageManager.supportedLanguages.contains(where: { $0.code == saved }) {
             self.currentLanguage = saved
         } else {
-            let preferred = Locale.current.language.languageCode?.identifier.lowercased() ?? "en"
-            if LanguageManager.supportedLanguages.contains(where: { $0.code == preferred }) {
-                self.currentLanguage = preferred
-            } else {
-                self.currentLanguage = "en"
-            }
+            self.currentLanguage = "en"
         }
     }
     
@@ -46,6 +42,8 @@ public class LanguageManager: ObservableObject {
     }
     
     public func setLanguage(_ code: String) {
+        guard LanguageManager.supportedLanguages.contains(where: { $0.code == code }) else { return }
+        UserDefaults.standard.set(code, forKey: userDefaultsKey)
         withAnimation(.easeInOut(duration: 0.25)) {
             self.currentLanguage = code
         }
@@ -164,6 +162,9 @@ public class LanguageManager: ObservableObject {
         "faq_a2": ["en": "Ensure destination navigation is started on the Navigation screen and KTM companion app is connected.", "de": "Stellen Sie sicher, dass die Zielführung im Navigations-Tab gestartet wurde und die KTM-App aktiv verbunden ist.", "fr": "Vérifiez que la navigation est bien lancée dans l'application et que la connexion avec la moto est active.", "it": "Verifica che la navigazione verso una destinazione sia stata avviata e che l'app KTM sia connessa.", "es": "Asegúrate de que la navegación hacia un destino haya comenzado en la app y la moto esté conectada."],
         "faq_q3": ["en": "Compass values are wrong?", "de": "Kompasswerte ungenau?", "fr": "Valeurs de boussole incorrectes ?", "it": "Valori della bussola errati?", "es": "¿Los valores de la brújula son incorrectos?"],
         "faq_a3": ["en": "Calibrate your phone compass sensor by rotating your device in a figure-8 shape.", "de": "Kalibrieren Sie den Kompass-Sensor Ihres Telefons, indem Sie das Gerät in Form einer liegenden Acht (∞) bewegen.", "fr": "Calibrez la boussole de votre téléphone en effectuant un mouvement en forme de 8.", "it": "Calibra il sensore della bussola del telefono ruotando il dispositivo disegnando un 8 nell'aria.", "es": "Calibra la brújula de tu teléfono moviendo el dispositivo dibujando un ocho (8) en el aire."],
+        "faq_still_have_issues": ["en": "Still have issues?", "de": "Haben Sie noch Probleme?", "fr": "Vous rencontrez encore des problèmes ?", "it": "Hai ancora problemi?", "es": "¿Aún tienes problemas?"],
+        "faq_contact_desc": ["en": "Can't resolve your problem? Contact support directly.", "de": "Problem nicht gelöst? Kontaktieren Sie unseren Support direkt.", "fr": "Problème non résolu ? Contactez notre support directement.", "it": "Problema non risolto? Contatta il supporto direttamente.", "es": "¿No encuentras solución? Contacta a soporte directamente."],
+        "faq_contact_btn": ["en": "CONTACT SUPPORT", "de": "SUPPORT KONTAKTIEREN", "fr": "CONTACTER LE SUPPORT", "it": "CONTATTA IL SUPPORTO", "es": "CONTACTAR SOPORTE"],
 
         // ─── BLE Connectivity & Pairing Screen ───
         "ble_title": ["en": "BLE CONNECTIVITY", "de": "BLE KONNEKTIVITÄT", "fr": "CONNECTIVITÉ BLE", "it": "CONNETTIVITÀ BLE", "es": "CONECTIVIDAD BLE"],
@@ -206,6 +207,7 @@ public class LanguageManager: ObservableObject {
         "nav_pinned_start": ["en": "Pinned Start Point", "de": "Gewählter Startpunkt", "fr": "Point de départ fixé", "it": "Punto di partenza fissato", "es": "Punto de salida marcado"],
         "nav_pinned_dest": ["en": "Pinned Destination", "de": "Gewählter Zielort", "fr": "Destination fixée", "it": "Destinazione fissata", "es": "Destino marcado"],
         "nav_calc_route": ["en": "CALCULATING MOTORCYCLE ROUTE...", "de": "MOTORRADROUTE WIRD BERECHNET...", "fr": "CALCUL DE L'ITINÉRAIRE MOTO...", "it": "CALCOLO PERCORSO MOTO...", "es": "CALCULANDO RUTA DE MOTO..."],
+        "nav_route_calc_failed": ["en": "Unable to calculate route. Please check your internet connection.", "de": "Route konnte nicht berechnet werden. Bitte Internetverbindung prüfen.", "fr": "Impossible de calculer l'itinéraire. Vérifiez votre connexion Internet.", "it": "Impossibile calcolare il percorso. Controlla la connessione Internet.", "es": "No se pudo calcular la ruta. Comprueba tu conexión a Internet."],
         "nav_target_dest": ["en": "Target Destination", "de": "Zielort", "fr": "Destination cible", "it": "Destinazione", "es": "Destino objetivo"],
         "nav_start_navigation": ["en": "START NAVIGATION", "de": "NAVIGATION STARTEN", "fr": "DÉMARRER LA NAVIGATION", "it": "AVVIA NAVIGAZIONE", "es": "INICIAR NAVEGACIÓN"],
         "nav_navigate_dest": ["en": "NAVIGATE TO DESTINATION", "de": "ZUM ZIEL NAVIGIEREN", "fr": "NAVIGUER VERS LA DESTINATION", "it": "NAVIGA VERSO DESTINAZIONE", "es": "NAVEGAR AL DESTINO"],
@@ -509,11 +511,35 @@ public class LanguageManager: ObservableObject {
         "bike_desc_adv_390": ["en": "Adventure touring & dual-sport", "de": "Adventure-Touring & Dual-Sport", "fr": "Tourisme aventure et double usage", "it": "Adventure touring e dual-sport", "es": "Aventura touring y doble propósito"],
         "bike_desc_duke_250": ["en": "Lightweight corner rocket", "de": "Leichtes Kurven-Rakete", "fr": "Fusée de virage légère", "it": "Razzo leggero da curve", "es": "Cohete ligero para curvas"],
         "bike_desc_adv_250": ["en": "Accessible lightweight travel", "de": "Leichte Reiseenduro", "fr": "Voyage léger et accessible", "it": "Viaggio leggero e accessibile", "es": "Viaje ligero y accesible"],
+        "bike_desc_enduro_390": ["en": "Off-road enduro & adventure", "de": "Offroad-Enduro & Abenteuer", "fr": "Enduro tout-terrain et aventure", "it": "Enduro fuoristrada e avventura", "es": "Enduro todoterreno y aventura"],
+        "bike_desc_smc_r": ["en": "Supermoto corner carver", "de": "Supermoto Kurvenkünstler", "fr": "Supermoto tailleur de virages", "it": "Supermoto per curve precise", "es": "Supermoto escultor de curvas"],
         "badge_selected": ["en": "SELECTED", "de": "AUSGEWÄHLT", "fr": "SÉLECTIONNÉ", "it": "SELEZIONATO", "es": "SELECCIONADO"],
         "chart_value_label": ["en": "VALUE", "de": "WERT", "fr": "VALEUR", "it": "VALORE", "es": "VALOR"],
         "chart_time_label": ["en": "TIME", "de": "ZEIT", "fr": "TEMPS", "it": "TEMPO", "es": "TIEMPO"],
         "chart_max_label": ["en": "MAX", "de": "MAX", "fr": "MAX", "it": "MAX", "es": "MÁX"],
-        "splash_loading_text": ["en": "LOADING YOUR JOURNEY", "de": "IHRE FAHRT WIRD GELADEN", "fr": "CHARGEMENT DE VOTRE TRAJET", "it": "CARICAMENTO DEL TUO VIAGGIO", "es": "CARGANDO TU VIAJE"]
+        "splash_loading_text": ["en": "LOADING YOUR JOURNEY", "de": "IHRE FAHRT WIRD GELADEN", "fr": "CHARGEMENT DE VOTRE TRAJET", "it": "CARICAMENTO DEL TUO VIAGGIO", "es": "CARGANDO TU VIAJE"],
+        "btn_ok": ["en": "OK", "de": "OK", "fr": "OK", "it": "OK", "es": "OK"],
+        "btn_start": ["en": "START", "de": "START", "fr": "DÉMARRER", "it": "AVVIA", "es": "INICIAR"],
+        "nav_dest_title": ["en": "DESTINATION", "de": "ZIEL", "fr": "DESTINATION", "it": "DESTINAZIONE", "es": "DESTINO"],
+        "nav_alternate_routes": ["en": "ROUTES", "de": "ROUTEN", "fr": "ITINÉRAIRES", "it": "PERCORSI", "es": "RUTAS"],
+        "nav_fastest": ["en": "Fastest", "de": "Schnellste", "fr": "Plus rapide", "it": "Più veloce", "es": "Más rápida"],
+        "nav_route_option": ["en": "Route", "de": "Route", "fr": "Itinéraire", "it": "Percorso", "es": "Ruta"],
+        "rides_elevation_profile": ["en": "ELEVATION PROFILE", "de": "HÖHENPROFIL", "fr": "PROFIL D'ALTITUDE", "it": "PROFILO ALTIMETRICO", "es": "PERFIL DE ELEVACIÓN"],
+        "rides_matched_segments": ["en": "MATCHED SEGMENTS", "de": "ABGESTIMMTE SEGMENTE", "fr": "SEGMENTS CORRESPONDANTS", "it": "SEGMENTI CORRISPONDENTI", "es": "SEGMENTOS COINCIDENTES"],
+        "rides_navigate_end": ["en": "NAVIGATE TO END", "de": "ZUM ENDE NAVIGIEREN", "fr": "NAVIGUER VERS LA FIN", "it": "NAVIGA AL PUNTO FINALE", "es": "NAVEGAR AL FINAL"],
+        "rides_route_metrics": ["en": "ROUTE METRICS", "de": "ROUTENMETRIKEN", "fr": "MÉTRIQUES DE ROUTE", "it": "METRICHE PERCORSO", "es": "MÉTRICAS DE RUTA"],
+        "rides_share_gpx": ["en": "SHARE GPX", "de": "GPX TEILEN", "fr": "PARTAGER GPX", "it": "CONDIVIDI GPX", "es": "COMPARTIR GPX"],
+        "rides_speed_profile": ["en": "SPEED PROFILE", "de": "GESCHWINDIGKEITSPROFIL", "fr": "PROFIL DE VITESSE", "it": "PROFILO VELOCITÀ", "es": "PERFIL DE VELOCIDAD"],
+        "rides_stat_moving_time": ["en": "MOVING TIME", "de": "FAHRZEIT", "fr": "TEMPS EN MOUVEMENT", "it": "TEMPO IN MOVIMENTO", "es": "TIEMPO EN MOVIMIENTO"],
+        "rides_stat_top_speed": ["en": "TOP SPEED", "de": "HÖCHSTGESCHWINDIGKEIT", "fr": "VITESSE MAX", "it": "VELOCITÀ MASSIMA", "es": "VELOCIDAD MÁXIMA"],
+        "rides_stat_total_time": ["en": "TOTAL TIME", "de": "GESAMTZEIT", "fr": "TEMPS TOTAL", "it": "TEMPO TOTALE", "es": "TIEMPO TOTAL"],
+        "rides_view_leaderboard": ["en": "LEADERBOARD", "de": "BESTENLISTE", "fr": "CLASSEMENT", "it": "CLASSIFICA", "es": "TABLA DE CLASIFICACIÓN"],
+        "rides_view_map": ["en": "VIEW MAP", "de": "KARTE ANZEIGEN", "fr": "VOIR LA CARTE", "it": "VEDI MAPPA", "es": "VER MAPA"],
+        "stat_max": ["en": "Max", "de": "Max", "fr": "Max", "it": "Max", "es": "Máx"],
+        "stat_avg": ["en": "Avg", "de": "Durchschn.", "fr": "Moy", "it": "Media", "es": "Prom"],
+        "tx_label": ["en": "Tx", "de": "Tx", "fr": "Tx", "it": "Tx", "es": "Tx"],
+        "rx_label": ["en": "Rx", "de": "Rx", "fr": "Rx", "it": "Rx", "es": "Rx"],
+        "bytes_unit": ["en": "bytes", "de": "Bytes", "fr": "octets", "it": "byte", "es": "bytes"]
     ]
     
     public func tr(_ key: String) -> String {

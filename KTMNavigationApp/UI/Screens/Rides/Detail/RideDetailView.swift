@@ -143,9 +143,9 @@ struct RideDetailView: View {
                         
                         let durationSec = (ride.endTime ?? ride.startTime).timeIntervalSince(ride.startTime)
                         let durationMin = max(1, Int(durationSec / 60.0))
-                        let movingMin = max(0, Int(movingTimeSec / 60.0))
+                        let movingMin = max(1, Int(movingTimeSec / 60.0))
                         
-                        // ─── Stats Grid (Route Metrics) ──────────────────────────────
+                        // ─── Route Metrics Cards ──────────────────────────────────
                         VStack(alignment: .leading, spacing: 12) {
                             Text(KTMString("rides_route_metrics"))
                                 .font(KTMFonts.labelSmall(size: 11))
@@ -264,7 +264,6 @@ struct RideDetailView: View {
                             }
                         }
                         
-
                         // ─── Segment Efforts ─────────────────────────────────────────
                         if !ride.segmentEfforts.isEmpty {
                             VStack(alignment: .leading, spacing: 12) {

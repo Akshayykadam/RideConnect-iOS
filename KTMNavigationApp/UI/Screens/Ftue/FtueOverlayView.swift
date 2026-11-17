@@ -9,88 +9,77 @@ struct FtueOverlayView: View {
         if ftueManager.isActive, let step = ftueManager.currentStep {
             GeometryReader { screenGeo in
                 let target = ftueManager.targetBounds[step.key]
-                let targetBounds = target?.bounds ?? .zero
-                let hasTarget = target != nil && targetBounds.width > 0 && targetBounds.height > 0
+                let targetBounds = target?.bounds ?? CGRect(x: screenGeo.size.width * 0.1, y: screenGeo.size.height * 0.3, width: screenGeo.size.width * 0.8, height: 100)
+                let paddedRect = targetBounds.insetBy(dx: -6, dy: -6)
+                let cornerRadius: CGFloat = target?.shapeType == .circle ? paddedRect.width / 2 : 12
 
                 ZStack {
-                    // ─── 1. Dimmed Backdrop with Spotlight Cutout ─────────────
-                    Canvas { context, size in
-                        // Fill whole screen with dark overlay
-                        context.fill(
-                            Path(CGRect(origin: .zero, size: size)),
-                            with: .color(Color.black.opacity(0.85))
-                        )
-
-                        if hasTarget {
-                            let paddedRect = targetBounds.insetBy(dx: -6, dy: -6)
-                            let cutoutPath: Path = {
-                                switch target?.shapeType ?? .roundedRect {
-                                case .circle:
-                                    return Path(ellipseIn: paddedRect)
-                                case .cutCorner, .roundedRect:
-                                    return Path(roundedRect: paddedRect, cornerRadius: 10)
-                                }
-                            }()
-
-                            // Cut out target using clear blend mode
-                            context.blendMode = .clear
-                            context.fill(cutoutPath, with: .color(.clear))
-                        }
-                    }
-                    .compositingGroup()
-                    .edgesIgnoringSafeArea(.all)
-                    .contentShape(Rectangle())
-                    .onTapGesture {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    }
-
-                    // ─── 2. Pulsing KTM Orange Spotlight Outline ─────────────
-                    if hasTarget {
-                        let paddedRect = targetBounds.insetBy(dx: -6, dy: -6)
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(
-                                KTMColors.orange.opacity(isPulsing ? 1.0 : 0.4),
-                                lineWidth: isPulsing ? 2.5 : 1.5
-                            )
-                            .frame(width: paddedRect.width, height: paddedRect.height)
-                            .position(x: paddedRect.midX, y: paddedRect.midY)
-                            .shadow(color: KTMColors.orange.opacity(0.5), radius: isPulsing ? 8 : 2)
-                            .allowsHitTesting(true)
-                            .onTapGesture {
-                                ftueManager.onTargetInteracted(key: step.key)
+                    // ─── 1. Dimmed Backdrop with Animatable Mask Spotlight ────────
+                    Color.black.opacity(0.85)
+                        .mask(
+                            ZStack {
+                                Rectangle().fill(Color.white)
+                                RoundedRectangle(cornerRadius: cornerRadius)
+                                    .frame(width: max(paddedRect.width, 20), height: max(paddedRect.height, 20))
+                                    .position(x: paddedRect.midX, y: paddedRect.midY)
+                                    .blendMode(.destinationOut)
                             }
-                    }
-
-                    // ─── 3. Smart Positioned Tooltip Card ─────────────────────
-                    let isTopHalf = hasTarget && (targetBounds.midY < screenGeo.size.height * 0.45)
-                    VStack {
-                        if isTopHalf {
-                            Spacer()
-                                .frame(height: max(targetBounds.maxY + 16, 60))
-                        } else {
-                            Spacer()
-                        }
-
-                        FtueTooltipCard(
-                            step: step,
-                            currentIndex: ftueManager.currentStepIndex,
-                            totalSteps: ftueManager.totalSteps,
-                            onNext: { ftueManager.nextStep() },
-                            onPrev: { ftueManager.previousStep() },
-                            onSkip: { ftueManager.skipTour() }
+                            .compositingGroup()
                         )
-                        .padding(.horizontal, 16)
-
-                        if !isTopHalf {
-                            Spacer()
-                                .frame(height: max(screenGeo.size.height - targetBounds.minY + 16, 40))
-                        } else {
-                            Spacer()
+                        .edgesIgnoringSafeArea(.all)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
                         }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: step.key)
+
+                    // ─── 2. Pulsing KTM Orange Spotlight Outline ─────────────────
+                    RoundedRectangle(cornerRadius: cornerRadius)
+                        .stroke(
+                            KTMColors.orange.opacity(isPulsing ? 1.0 : 0.45),
+                            lineWidth: isPulsing ? 2.5 : 1.5
+                        )
+                        .frame(width: max(paddedRect.width, 20), height: max(paddedRect.height, 20))
+                        .position(x: paddedRect.midX, y: paddedRect.midY)
+                        .shadow(color: KTMColors.orange.opacity(0.55), radius: isPulsing ? 8 : 2)
+                        .allowsHitTesting(true)
+                        .onTapGesture {
+                            ftueManager.onTargetInteracted(key: step.key)
+                        }
+                        .animation(.spring(response: 0.38, dampingFraction: 0.82), value: step.key)
+
+                    // ─── 3. Smooth Gliding Tooltip Card ──────────────────────────
+                    let isTopHalf = targetBounds.midY < (screenGeo.size.height * 0.48)
+                    let cardTargetY: CGFloat = isTopHalf
+                        ? min(paddedRect.maxY + 20 + 130, screenGeo.size.height - 180)
+                        : max(paddedRect.minY - 20 - 130, 160)
+
+                    FtueTooltipCard(
+                        step: step,
+                        currentIndex: ftueManager.currentStepIndex,
+                        totalSteps: ftueManager.totalSteps,
+                        onNext: {
+                            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                                ftueManager.nextStep()
+                            }
+                        },
+                        onPrev: {
+                            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                                ftueManager.previousStep()
+                            }
+                        },
+                        onSkip: {
+                            withAnimation(.easeInOut(duration: 0.25)) {
+                                ftueManager.skipTour()
+                            }
+                        }
+                    )
+                    .padding(.horizontal, 16)
+                    .position(x: screenGeo.size.width / 2, y: cardTargetY)
+                    .animation(.spring(response: 0.38, dampingFraction: 0.82), value: step.key)
                 }
             }
+            .transition(.opacity.animation(.easeInOut(duration: 0.28)))
             .onAppear {
                 withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
                     isPulsing = true
