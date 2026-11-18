@@ -136,4 +136,4 @@ rm -rf build/ipa_staging
 ---
 
 ## License
-This project is open-source and intended for the motorcycle community. Refer to repository license terms for details.
+This project is open-source and available under the terms of the [MIT License](file:///Users/akshaykadam/Documents/Apps/KTM%20Navigation%20App%20Ios/LICENSE).
