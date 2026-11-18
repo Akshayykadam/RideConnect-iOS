@@ -470,20 +470,20 @@ struct NavigationTabView: View {
             HStack {
                 Spacer()
                 VStack(spacing: 10) {
-                    // 1. Squad Beacon Quick-Access Button
+                    // 1. Squad Beacon Quick-Access Button (Hidden for now per user request)
+                    /*
                     PremiumMapButton(
                         icon: "person.3.fill",
                         isActive: squadManager.isInSquad
                     ) {
                         KTMHaptics.medium()
-                        FtueManager.shared.onTargetInteracted(key: .squadButton)
                         showSquadSheet = true
                     }
-                    .ftueTarget(.squadButton, shape: .cutCorner)
+                    */
                     
                     // 2. Parked Bike Location Button
                     PremiumMapButton(
-                        icon: "motorcycle",
+                        icon: "parkingsign.circle",
                         isActive: parkedManager.parkedLocation != nil
                     ) {
                         KTMHaptics.medium()
@@ -537,12 +537,10 @@ struct NavigationTabView: View {
                         isActive: viewModel.isRoutePlannerExpanded
                     ) {
                         KTMHaptics.medium()
-                        FtueManager.shared.onTargetInteracted(key: .mapModeButton)
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                             viewModel.isRoutePlannerExpanded.toggle()
                         }
                     }
-                    .ftueTarget(.mapModeButton, shape: .cutCorner)
                     
                     // 6. Recenter to Current Location
                     PremiumMapButton(icon: "location.fill", isActive: false) {
@@ -1162,12 +1160,6 @@ struct DualRoutePlannerHeader: View {
                 )
                 .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 6)
                 .padding(.horizontal, 16)
-                .ftueTarget(.searchBar, shape: .cutCorner)
-                .onChange(of: isDestFocused) { focused in
-                    if focused {
-                        FtueManager.shared.onTargetInteracted(key: .searchBar)
-                    }
-                }
             }
         }
     }

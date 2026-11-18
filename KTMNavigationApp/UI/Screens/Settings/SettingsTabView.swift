@@ -102,10 +102,6 @@ struct SettingsTabView: View {
                         
                         // ─── About Section ────────────────────────────────────────
                         SettingsSection(title: KTMString("settings_section_about")) {
-                            SettingsItemRow(iconName: "safari.fill", title: KTMString("settings_guided_tour"), subtitle: KTMString("settings_guided_tour_sub")) {
-                                FtueManager.shared.resetTour()
-                            }
-                            
                             SettingsItemRow(iconName: "info.circle", title: KTMString("settings_setup_guide_title"), subtitle: KTMString("settings_setup_guide_sub")) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     showSetupGuide = true

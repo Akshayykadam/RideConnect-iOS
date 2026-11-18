@@ -14,6 +14,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     ) -> Bool {
         // Force navigation simulation to false for all users and clear legacy simulator preference
         UserDefaults.standard.set(false, forKey: "enable_nav_simulator")
+        UserDefaults.standard.set(true, forKey: "ftue_shown")
+        UserDefaults.standard.set(true, forKey: "hasCompletedFtueTour_v2")
+        UserDefaults.standard.set(true, forKey: "hasSkippedFtueTour_v2")
         Task { @MainActor in
             NavigationSimulatorManager.shared.stopSimulation()
         }

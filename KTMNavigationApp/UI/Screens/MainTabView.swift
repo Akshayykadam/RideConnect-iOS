@@ -52,7 +52,6 @@ class MainTabViewModel: ObservableObject {
 struct MainTabView: View {
     @State private var selectedTab: Tab = .dashboard
     @StateObject private var viewModel = MainTabViewModel()
-    @ObservedObject private var ftueManager = FtueManager.shared
     @ObservedObject private var langManager = LanguageManager.shared
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
     
@@ -133,17 +132,15 @@ struct MainTabView: View {
                     .frame(height: 1)
                 
                 HStack(spacing: 4) {
-                    TabButton(type: .dashboard, label: KTMString("tab_dash"), systemImage: "square.grid.2x2.fill", showBadge: viewModel.isBluetoothConnected, badgeColor: KTMColors.success)
-                        .ftueTarget(.dashboardTab, shape: .roundedRect)
+                    TabButton(type: .dashboard, label: KTMString("tab_dash"), systemImage: "square.grid.2x2.fill")
                     
-                    TabButton(type: .navigation, label: KTMString("tab_nav"), systemImage: "location.fill", showBadge: viewModel.isNavigating, badgeColor: KTMColors.orange)
+                    TabButton(type: .navigation, label: KTMString("tab_nav"), systemImage: "location.fill")
                     
-                    TabButton(type: .rides, label: KTMString("tab_rides"), systemImage: "clock.arrow.circlepath", showBadge: viewModel.isRecording, badgeColor: KTMColors.error)
-                        .ftueTarget(.ridesTab, shape: .roundedRect)
+                    TabButton(type: .rides, label: KTMString("tab_rides"), systemImage: "clock.arrow.circlepath")
 
-                    TabButton(type: .fuel, label: KTMString("tab_fuel"), systemImage: "fuelpump.fill", showBadge: false, badgeColor: .clear)
+                    TabButton(type: .fuel, label: KTMString("tab_fuel"), systemImage: "fuelpump.fill")
 
-                    TabButton(type: .settings, label: KTMString("tab_settings"), systemImage: "gearshape.fill", showBadge: false, badgeColor: .clear)
+                    TabButton(type: .settings, label: KTMString("tab_settings"), systemImage: "gearshape.fill")
                 }
                 .padding(.horizontal, 8)
                 .padding(.top, 8)
@@ -152,27 +149,6 @@ struct MainTabView: View {
                     Color(red: 0.08, green: 0.08, blue: 0.10).opacity(0.96)
                         .edgesIgnoringSafeArea(.bottom)
                 )
-            }
-
-            // Fullscreen Interactive FTUE Guided Tour Overlay
-            FtueOverlayView()
-        }
-        .coordinateSpace(name: "FtueCoordinateSpace")
-        .onPreferenceChange(FtueTargetPreferenceKey.self) { targets in
-            ftueManager.updateTargets(targets)
-        }
-        .onAppear {
-            ftueManager.checkAutoStart()
-        }
-        .onChange(of: ftueManager.currentStepIndex) { _ in
-            if ftueManager.isActive, let step = ftueManager.currentStep {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    if step.targetTab == "navigation" && selectedTab != .navigation {
-                        selectedTab = .navigation
-                    } else if step.targetTab == "dashboard" && selectedTab != .dashboard {
-                        selectedTab = .dashboard
-                    }
-                }
             }
         }
         .edgesIgnoringSafeArea(.bottom)
@@ -199,7 +175,7 @@ struct MainTabView: View {
     
     // Tab Button Subview
     @ViewBuilder
-    private func TabButton(type: Tab, label: String, systemImage: String, showBadge: Bool, badgeColor: Color) -> some View {
+    private func TabButton(type: Tab, label: String, systemImage: String) -> some View {
         let isSelected = selectedTab == type
         let activeColor = isSelected ? KTMColors.orange : KTMColors.textTertiary
         
@@ -210,11 +186,6 @@ struct MainTabView: View {
                     selectedTab = type
                 }
             }
-            if type == .rides {
-                ftueManager.onTargetInteracted(key: .ridesTab)
-            } else if type == .dashboard {
-                ftueManager.onTargetInteracted(key: .dashboardTab)
-            }
         }) {
             VStack(spacing: 3) {
                 // Active State Indicator Pill at the top
@@ -224,17 +195,10 @@ struct MainTabView: View {
                     .padding(.bottom, 2)
                     .animation(.easeInOut(duration: 0.18), value: isSelected)
                 
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: systemImage)
-                        .font(.system(size: 19))
-                        .foregroundColor(activeColor)
-                        .frame(width: 28, height: 24)
-                    
-                    if showBadge {
-                        PulsingBadge(color: badgeColor)
-                            .offset(x: 4, y: -4)
-                    }
-                }
+                Image(systemName: systemImage)
+                    .font(.system(size: 19))
+                    .foregroundColor(activeColor)
+                    .frame(width: 28, height: 24)
                 
                 Text(label)
                     .font(.system(size: 8.5, weight: isSelected ? .black : .bold))

@@ -680,7 +680,7 @@ struct MapKitMapView: UIViewRepresentable {
                     pinView?.annotation = annotation
                 }
                 pinView?.markerTintColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0)
-                pinView?.glyphImage = UIImage(systemName: "motorcycle")
+                pinView?.glyphImage = UIImage(systemName: "parkingsign.circle")
                 return pinView
             }
             

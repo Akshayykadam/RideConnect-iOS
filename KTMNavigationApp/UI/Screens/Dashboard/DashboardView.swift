@@ -201,7 +201,6 @@ struct DashboardView: View {
     @State private var showSetupGuide = false
     @State private var activePopup: PopupType = .none
     
-    @AppStorage("ftue_shown") private var ftueShown = false
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
     @AppStorage("use_metric") private var useMetric = true
     
@@ -652,72 +651,6 @@ struct DashboardView: View {
                 }
             }
             
-            // ─── FTUE First Run Dialog Overlay ───────────────────────────────
-            if !ftueShown {
-                ZStack {
-                    Color.black.opacity(0.85)
-                        .edgesIgnoringSafeArea(.all)
-                    
-                    VStack(spacing: 20) {
-                        ZStack {
-                            Circle()
-                                .fill(KTMColors.orange.opacity(0.15))
-                                .frame(width: 56, height: 56)
-                            
-                            Image(systemName: "helmet.fill")
-                                .foregroundColor(KTMColors.orange)
-                                .font(.system(size: 28))
-                        }
-                        
-                        Text(KTMString("dash_ready_to_race"))
-                            .font(.system(size: 24, weight: .black)).italic()
-                            .foregroundColor(KTMColors.orange)
-                            .tracking(1.5)
-                        
-                        Text(KTMString("dash_ftue_sub"))
-                            .font(KTMFonts.bodyRegular(size: 14))
-                            .foregroundColor(KTMColors.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 8)
-                        
-                        VStack(spacing: 12) {
-                            FtueStepRow(number: "1", title: KTMString("dash_ftue_step1_title"), desc: KTMString("dash_ftue_step1_desc"))
-                            
-                            FtueStepRow(number: "2", title: KTMString("dash_ftue_step2_title"), desc: KTMString("dash_ftue_step2_desc"))
-                        }
-                        
-                        VStack(spacing: 10) {
-                            KTMButton(text: KTMString("dash_view_setup_guide"), icon: "info.circle") {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    ftueShown = true
-                                    showSetupGuide = true
-                                }
-                            }
-                            
-                            KTMButton(text: KTMString("dash_start_ride_btn"), outlined: true) {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    ftueShown = true
-                                }
-                            }
-                        }
-                        .padding(.top, 12)
-                    }
-                    .padding(.vertical, 24)
-                    .padding(.horizontal, 20)
-                    .background(KTMColors.darkGray)
-                    .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                    .overlay(
-                        KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                            .stroke(
-                                LinearGradient(colors: [KTMColors.orangeLight, KTMColors.orange], startPoint: .leading, endPoint: .trailing),
-                                lineWidth: 2
-                            )
-                    )
-                    .padding(.horizontal, 24)
-                }
-                .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
-            }
-            
             // ─── Setup Guide Dialog popup ─────────────────────────────────────
             if showSetupGuide {
                 SetupGuideDialog(initialSectionIndex: 0) {
@@ -951,38 +884,6 @@ struct BoxEmptyState: View {
             KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
                 .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
         )
-    }
-}
-
-struct FtueStepRow: View {
-    let number: String
-    let title: String
-    let desc: String
-    
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(KTMColors.orange)
-                    .frame(width: 24, height: 24)
-                
-                Text(number)
-                    .font(KTMFonts.labelSmall(size: 12))
-                    .foregroundColor(KTMColors.black)
-            }
-            
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(KTMFonts.bodyBold(size: 14))
-                    .foregroundColor(KTMColors.textPrimary)
-                
-                Text(desc)
-                    .font(KTMFonts.bodyRegular(size: 12))
-                    .foregroundColor(KTMColors.textSecondary)
-                    .lineSpacing(2)
-            }
-            Spacer()
-        }
     }
 }
 
