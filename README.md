@@ -16,7 +16,15 @@ An advanced companion and navigation application designed specifically for KTM m
 
 <p align="center">
   <img
-    src="https://github.com/user-attachments/assets/96003578-d6ff-44fc-bebb-261f57df1f42"
+    src="https://github.com/user-attachments/assets/7e7dc78a-1e52-4232-946f-61c367a42cad"
+    alt="RideConnect for KTM"
+    width="800"
+  />
+</p>
+
+<p align="center">
+  <img
+    src="https://github.com/user-attachments/assets/c70269be-d144-470b-920a-b9c3db83f0fc"
     alt="RideConnect for KTM"
     width="800"
   />
