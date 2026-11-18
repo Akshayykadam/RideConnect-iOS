@@ -22,6 +22,28 @@ struct RouteLeg: Codable, Identifiable, Equatable {
     let endAddress: String
 }
 
+/// An intermediate stop/waypoint along a multi-stop navigation route.
+struct WaypointItem: Identifiable, Equatable, Hashable {
+    var id: UUID = UUID()
+    var coordinate: CLLocationCoordinate2D?
+    var title: String = ""
+    var subtitle: String = ""
+    
+    static func == (lhs: WaypointItem, rhs: WaypointItem) -> Bool {
+        lhs.id == rhs.id &&
+        lhs.coordinate?.latitude == rhs.coordinate?.latitude &&
+        lhs.coordinate?.longitude == rhs.coordinate?.longitude &&
+        lhs.title == rhs.title
+    }
+    
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(coordinate?.latitude)
+        hasher.combine(coordinate?.longitude)
+        hasher.combine(title)
+    }
+}
+
 /// Complete route result from a navigation provider.
 struct RouteResult: Codable, Identifiable, Equatable {
     var id: UUID = UUID()

@@ -290,7 +290,7 @@ struct DashboardView: View {
                 ScrollView {
                     VStack(spacing: 20) {
                         // ─── Stats Widgets Row ────────────────────────────────────────
-                        HStack(spacing: 10) {
+                        HStack(spacing: 8) {
                             HeaderStatCard(iconName: "sun.max.fill", value: "\(viewModel.currentTemp ?? 24)°C", label: KTMString("dash_stat_temp"), isPrimary: true, isHighlighted: false) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .temperature
@@ -298,7 +298,7 @@ struct DashboardView: View {
                             }
                             
                             let direction = compassDirection(for: viewModel.heading)
-                            HeaderStatCard(iconName: "safari.fill", value: "\(viewModel.heading)°", label: "\(KTMString("dash_stat_heading")) \(direction)", isPrimary: true, isHighlighted: true) {
+                            HeaderStatCard(iconName: "safari.fill", value: "\(viewModel.heading)°", label: "\(KTMString("dash_stat_heading")) \(direction)", isPrimary: true, isHighlighted: false) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .compass
                                 }
@@ -310,7 +310,7 @@ struct DashboardView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, 16)
                         .padding(.top, 16)
                         
                         // ─── Selected Bike Specs Card ─────────────────────────────────

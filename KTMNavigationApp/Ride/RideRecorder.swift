@@ -17,6 +17,9 @@ final class RideRecorder: ObservableObject {
         let elevationGainMeters: Double
         let pointCount: Int
         let isRecording: Bool
+        var maxLeanLeft: Double = 0.0
+        var maxLeanRight: Double = 0.0
+        var currentLeanAngle: Double = 0.0
     }
     
     @Published var isRecording = false
@@ -27,6 +30,8 @@ final class RideRecorder: ObservableObject {
     private var totalDistance = 0.0
     private var maxSpeed = 0.0
     private var speedSum = 0.0
+    private var maxLeanLeft: Double = 0.0
+    private var maxLeanRight: Double = 0.0
     private var pointCount = 0
     private var lastLat: Double?
     private var lastLng: Double?
@@ -56,6 +61,8 @@ final class RideRecorder: ObservableObject {
         totalDistance = 0.0
         maxSpeed = 0.0
         speedSum = 0.0
+        maxLeanLeft = 0.0
+        maxLeanRight = 0.0
         pointCount = 0
         unsavedPointCount = 0
         lastLat = nil
@@ -63,6 +70,8 @@ final class RideRecorder: ObservableObject {
         lastAltitude = nil
         elevationGain = 0.0
         isRecording = true
+        
+        DeviceSensorProvider.shared.resetPeaks()
         
         // Start duration timer
         timer?.invalidate()
@@ -78,7 +87,7 @@ final class RideRecorder: ObservableObject {
         return ride.id
     }
     
-    func recordPoint(latitude: Double, longitude: Double, altitude: Double = 0.0, speed: Float = 0.0, heading: Float = 0.0) {
+    func recordPoint(latitude: Double, longitude: Double, altitude: Double = 0.0, speed: Float = 0.0, heading: Float = 0.0, leanAngle: Float = 0.0) {
         guard let ride = activeRideModel else { return }
         
         let point = GPSPointModel(
@@ -87,11 +96,23 @@ final class RideRecorder: ObservableObject {
             altitude: altitude,
             speed: speed,
             heading: heading,
+            leanAngle: leanAngle,
             timestamp: Date()
         )
         point.ride = ride
         ride.gpsPoints.append(point)
         context.insert(point)
+        
+        // Track peak lean angles if moving (> 2.5 m/s = ~9 km/h)
+        if speed > 2.5 {
+            if leanAngle < -2.0 {
+                let absLeft = Double(abs(leanAngle))
+                if absLeft > maxLeanLeft { maxLeanLeft = absLeft }
+            } else if leanAngle > 2.0 {
+                let absRight = Double(leanAngle)
+                if absRight > maxLeanRight { maxLeanRight = absRight }
+            }
+        }
         
         // Update stats
         pointCount += 1
@@ -157,6 +178,8 @@ final class RideRecorder: ObservableObject {
         ride.maxSpeedKmh = maxSpeed
         ride.avgSpeedKmh = pointCount > 0 ? speedSum / Double(pointCount) : 0.0
         ride.elevationGainMeters = elevationGain
+        ride.maxLeanLeft = maxLeanLeft
+        ride.maxLeanRight = maxLeanRight
         
         activeRideModel = nil
         unsavedPointCount = 0
@@ -220,7 +243,10 @@ final class RideRecorder: ObservableObject {
             avgSpeedKmh: pointCount > 0 ? speedSum / Double(pointCount) : 0.0,
             elevationGainMeters: elevationGain,
             pointCount: pointCount,
-            isRecording: true
+            isRecording: true,
+            maxLeanLeft: maxLeanLeft,
+            maxLeanRight: maxLeanRight,
+            currentLeanAngle: DeviceSensorProvider.shared.currentLeanAngle
         )
     }
     

@@ -15,6 +15,12 @@ final class DashboardViewModel: ObservableObject {
     @Published var heading = 0
     @Published var altitude = 0
     
+    // Lean Angle Telemetry
+    @Published var currentLeanAngle: Double = 0.0
+    @Published var maxLeanLeft: Double = 0.0
+    @Published var maxLeanRight: Double = 0.0
+    @Published var isMotionAvailable: Bool = false
+    
     @Published var isNavigating = false
     @Published var currentUpdate: NavigationUpdate?
     
@@ -58,6 +64,23 @@ final class DashboardViewModel: ObservableObject {
         DeviceSensorProvider.shared.$altitude
             .receive(on: RunLoop.main)
             .assign(to: &$altitude)
+            
+        // Monitor real-time lean angle telemetry
+        DeviceSensorProvider.shared.$currentLeanAngle
+            .receive(on: RunLoop.main)
+            .assign(to: &$currentLeanAngle)
+            
+        DeviceSensorProvider.shared.$maxLeanLeft
+            .receive(on: RunLoop.main)
+            .assign(to: &$maxLeanLeft)
+            
+        DeviceSensorProvider.shared.$maxLeanRight
+            .receive(on: RunLoop.main)
+            .assign(to: &$maxLeanRight)
+            
+        DeviceSensorProvider.shared.$isMotionAvailable
+            .receive(on: RunLoop.main)
+            .assign(to: &$isMotionAvailable)
             
         // Monitor active navigation
         navigationEngine.$navState
@@ -107,6 +130,14 @@ final class DashboardViewModel: ObservableObject {
     
     func triggerConnect() {
         bleConnectionManager.startScan()
+    }
+    
+    func calibrateLeanZero() {
+        DeviceSensorProvider.shared.calibrateZero()
+    }
+    
+    func resetLeanPeaks() {
+        DeviceSensorProvider.shared.resetPeaks()
     }
     
     func fetchRidesAndStats() {

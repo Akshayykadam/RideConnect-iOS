@@ -11,10 +11,11 @@ struct NavigationTabView: View {
     @AppStorage("preferred_nav_provider") private var preferredProvider = "AUTO_DETECT"
     @AppStorage("voice_guidance_enabled") private var isVoiceEnabled = true
     @AppStorage("map_appearance_dark") private var isMapDark = true
-    @AppStorage("enable_nav_simulator") private var isSimulatorEnabled = false
     
     @ObservedObject private var parkedManager = ParkedLocationManager.shared
     @ObservedObject private var sensorProvider = DeviceSensorProvider.shared
+    
+    @AppStorage("nav_shows_traffic") private var showsTraffic = true
     
     @State private var recenterTrigger = 0
     @State private var focusParkedTrigger = 0
@@ -27,6 +28,7 @@ struct NavigationTabView: View {
     
     @FocusState private var isOriginFocused: Bool
     @FocusState private var isDestFocused: Bool
+    @FocusState private var focusedWaypointId: UUID?
     
     var body: some View {
         ZStack(alignment: .top) {
@@ -34,6 +36,7 @@ struct NavigationTabView: View {
             MapKitMapView(
                 originCoordinate: viewModel.selectedOrigin,
                 originTitle: viewModel.selectedOriginTitle,
+                waypoints: viewModel.waypoints,
                 destinationCoordinate: viewModel.selectedDestination,
                 destinationTitle: viewModel.selectedDestinationTitle,
                 routePolylineCoordinates: viewModel.remainingRouteCoordinates,
@@ -62,7 +65,7 @@ struct NavigationTabView: View {
                 isPickingDestination: viewModel.isPickingDestinationOnMap,
                 isPickingOrigin: viewModel.isPickingOriginOnMap,
                 isSatellite: false,
-                showsTraffic: true,
+                showsTraffic: showsTraffic,
                 recenterTrigger: recenterTrigger,
                 isMapDark: isMapDark,
                 focusParkedTrigger: focusParkedTrigger,
@@ -83,7 +86,9 @@ struct NavigationTabView: View {
                         confirmPinPlacement()
                     }
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 .edgesIgnoringSafeArea(.all)
+                .transition(.opacity)
             }
             
             // ─── 3. Top Floating Navigation & Route Header ───────────────
@@ -123,12 +128,6 @@ struct NavigationTabView: View {
                 }
                 
                 if viewModel.navState != .idle {
-                    if isSimulatorEnabled {
-                        SimulatorControlHudView()
-                            .padding(.horizontal, 16)
-                            .padding(.top, 8)
-                    }
-                    
                     if let update = viewModel.currentUpdate {
                         // Active Navigation Turn HUD (2-Cut Corner)
                         ActiveNavigationHudBanner(update: update) {
@@ -136,7 +135,7 @@ struct NavigationTabView: View {
                             viewModel.stopNavigation()
                         }
                         .padding(.horizontal, 16)
-                        .padding(.top, isSimulatorEnabled ? 4 : 8)
+                        .padding(.top, 8)
                         .transition(.move(edge: .top).combined(with: .opacity))
                     } else {
                         // Calculating Route Progress Banner
@@ -176,32 +175,38 @@ struct NavigationTabView: View {
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                     }
-                } else {
+                } else if !viewModel.isPickingDestinationOnMap && !viewModel.isPickingOriginOnMap {
                     Group {
                         // ─── Dual Origin-Destination Route Planner (Uber-style 2-Cut) ──
                         DualRoutePlannerHeader(
-                        viewModel: viewModel,
-                        isOriginFocused: $isOriginFocused,
-                        isDestFocused: $isDestFocused,
-                        onPaste: {
-                            KTMHaptics.medium()
-                            dismissKeyboard()
-                            viewModel.pasteFromClipboard()
-                        },
-                        onPickStartOnMap: {
-                            KTMHaptics.medium()
-                            dismissKeyboard()
-                            viewModel.isPickingDestinationOnMap = false
-                            viewModel.isPickingOriginOnMap.toggle()
-                        },
-                        onPickDestOnMap: {
-                            KTMHaptics.medium()
-                            dismissKeyboard()
-                            viewModel.isPickingOriginOnMap = false
-                            viewModel.isPickingDestinationOnMap.toggle()
-                        }
-                    )
-                    .padding(.top, 8)
+                            viewModel: viewModel,
+                            isOriginFocused: $isOriginFocused,
+                            isDestFocused: $isDestFocused,
+                            focusedWaypointId: $focusedWaypointId,
+                            onPaste: {
+                                KTMHaptics.medium()
+                                dismissKeyboard()
+                                viewModel.pasteFromClipboard()
+                            },
+                            onPickStartOnMap: {
+                                KTMHaptics.medium()
+                                dismissKeyboard()
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                                    viewModel.isPickingDestinationOnMap = false
+                                    viewModel.isPickingOriginOnMap.toggle()
+                                }
+                            },
+                            onPickDestOnMap: {
+                                KTMHaptics.medium()
+                                dismissKeyboard()
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                                    viewModel.isPickingOriginOnMap = false
+                                    viewModel.isPickingDestinationOnMap.toggle()
+                                }
+                            }
+                        )
+                        .padding(.top, 8)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                     
                     // Search Suggestions Dropdown (2-Cut Corner)
                     if !viewModel.searchResults.isEmpty {
@@ -234,7 +239,7 @@ struct NavigationTabView: View {
                         .padding(.top, 2)
                         .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 8)
                         .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
-                    } else if (isOriginFocused || isDestFocused) && !viewModel.searchHistory.isEmpty {
+                    } else if (isOriginFocused || isDestFocused || focusedWaypointId != nil) && !viewModel.searchHistory.isEmpty {
                         // Recent Search History Dropdown (max 3 items)
                         VStack(spacing: 0) {
                             HStack {
@@ -265,10 +270,13 @@ struct NavigationTabView: View {
                                     onSelect: {
                                         KTMHaptics.medium()
                                         dismissKeyboard()
-                                        if viewModel.activeSearchTarget == .origin {
+                                        switch viewModel.activeSearchTarget {
+                                        case .origin:
                                             viewModel.selectOriginCoordinate(item.coordinate, title: item.title)
-                                        } else {
+                                        case .destination:
                                             viewModel.selectDestinationCoordinate(item.coordinate, title: item.title)
+                                        case .waypoint(let id):
+                                            viewModel.updateWaypoint(id: id, coordinate: item.coordinate, title: item.title)
                                         }
                                     },
                                     onRemove: {
@@ -294,7 +302,7 @@ struct NavigationTabView: View {
                     }
                     }
                     .animation(.spring(response: 0.24, dampingFraction: 0.8), value: viewModel.searchResults.isEmpty)
-                    .animation(.spring(response: 0.24, dampingFraction: 0.8), value: isOriginFocused || isDestFocused)
+                    .animation(.spring(response: 0.24, dampingFraction: 0.8), value: isOriginFocused || isDestFocused || focusedWaypointId != nil)
                 }
                 
                 // Live Squad Connected Floating Pill
@@ -512,7 +520,18 @@ struct NavigationTabView: View {
                         }
                     }
                     
-                    // 5. Toggle Route Planner Expansion / Camera Mode
+                    // 5. Live Traffic Overlay Toggle
+                    PremiumMapButton(
+                        icon: showsTraffic ? "car.2.fill" : "car.2",
+                        isActive: showsTraffic
+                    ) {
+                        KTMHaptics.light()
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                            showsTraffic.toggle()
+                        }
+                    }
+                    
+                    // 6. Toggle Route Planner Expansion / Camera Mode
                     PremiumMapButton(
                         icon: "arrow.triangle.swap",
                         isActive: viewModel.isRoutePlannerExpanded
@@ -533,10 +552,10 @@ struct NavigationTabView: View {
                     }
                 }
                 .padding(.trailing, 16)
-                .padding(.top, viewModel.navState != .idle ? 80 : (viewModel.isRoutePlannerExpanded ? (squadManager.isInSquad ? 260 : 210) : (squadManager.isInSquad ? 135 : 80)))
+                .padding(.top, (viewModel.isPickingDestinationOnMap || viewModel.isPickingOriginOnMap || viewModel.navState != .idle) ? 80 : (viewModel.isRoutePlannerExpanded ? (squadManager.isInSquad ? 260 : 210) : (squadManager.isInSquad ? 135 : 80)))
                 .animation(.spring(response: 0.35, dampingFraction: 0.75), value: viewModel.isRoutePlannerExpanded)
                 .animation(.spring(response: 0.35, dampingFraction: 0.75), value: squadManager.isInSquad)
-                .opacity((isOriginFocused || isDestFocused || !viewModel.searchResults.isEmpty) ? 0 : 1)
+                .opacity((isOriginFocused || isDestFocused || focusedWaypointId != nil || !viewModel.searchResults.isEmpty) ? 0 : 1)
             }
             
             // ─── 5. Bottom Floating Action Sheets ─────────────────────────
@@ -552,8 +571,10 @@ struct NavigationTabView: View {
                         },
                         onCancel: {
                             KTMHaptics.light()
-                            viewModel.isPickingOriginOnMap = false
-                            viewModel.isPickingDestinationOnMap = false
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                                viewModel.isPickingOriginOnMap = false
+                                viewModel.isPickingDestinationOnMap = false
+                            }
                         }
                     )
                 }
@@ -624,18 +645,51 @@ struct NavigationTabView: View {
                 coord = userLoc
             }
         }
-        if viewModel.isPickingOriginOnMap {
-            viewModel.isPickingOriginOnMap = false
-            viewModel.selectOriginCoordinate(coord, title: KTMString("nav_pinned_start"))
-        } else {
-            viewModel.isPickingDestinationOnMap = false
-            viewModel.selectDestinationCoordinate(coord, title: KTMString("nav_pinned_dest"))
+        let isOrigin = viewModel.isPickingOriginOnMap
+        let target = viewModel.activeSearchTarget
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+            if isOrigin {
+                viewModel.isPickingOriginOnMap = false
+                viewModel.selectOriginCoordinate(coord, title: KTMString("nav_pinned_start"))
+            } else if case .waypoint(let id) = target {
+                viewModel.isPickingDestinationOnMap = false
+                viewModel.updateWaypoint(id: id, coordinate: coord, title: "Stop")
+            } else {
+                viewModel.isPickingDestinationOnMap = false
+                viewModel.selectDestinationCoordinate(coord, title: KTMString("nav_pinned_dest"))
+            }
+        }
+        Task {
+            let geocoder = CLGeocoder()
+            let loc = CLLocation(latitude: coord.latitude, longitude: coord.longitude)
+            if let placemarks = try? await geocoder.reverseGeocodeLocation(loc),
+               let pm = placemarks.first {
+                let name = pm.name ?? pm.thoroughfare ?? pm.locality ?? (isOrigin ? KTMString("nav_pinned_start") : KTMString("nav_pinned_dest"))
+                await MainActor.run {
+                    if isOrigin {
+                        if self.viewModel.selectedOrigin != nil {
+                            self.viewModel.selectedOriginTitle = name
+                            self.viewModel.originSearchText = name
+                        }
+                    } else if case .waypoint(let id) = target {
+                        if let idx = self.viewModel.waypoints.firstIndex(where: { $0.id == id }) {
+                            self.viewModel.waypoints[idx].title = name
+                        }
+                    } else {
+                        if self.viewModel.selectedDestination != nil {
+                            self.viewModel.selectedDestinationTitle = name
+                            self.viewModel.destSearchText = name
+                        }
+                    }
+                }
+            }
         }
     }
     
     private func dismissKeyboard() {
         isOriginFocused = false
         isDestFocused = false
+        focusedWaypointId = nil
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 }
@@ -646,46 +700,43 @@ struct CenterFixedPinCrosshairView: View {
     let isOrigin: Bool
     var onConfirm: (() -> Void)? = nil
     
+    private var pinColor: Color {
+        isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange
+    }
+    
     var body: some View {
-        ZStack {
-            // Center Pin Marker with Ground Target
-            VStack(spacing: 0) {
-                // Floating Tooltip Badge
-                Text(KTMString("nav_drag_pin_hint"))
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(.black)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
-                    .clipShape(KTMCutCornerShape(cutSize: 4))
-                    .shadow(color: Color.black.opacity(0.4), radius: 6, x: 0, y: 3)
-                    .padding(.bottom, 6)
+        ZStack(alignment: .center) {
+            Color.clear
+            
+            ZStack {
+                // Subtle ground shadow right where the needle meets the ground
+                Ellipse()
+                    .fill(Color.black.opacity(0.35))
+                    .frame(width: 14, height: 6)
+                    .offset(y: 1)
                 
-                // Pin Head & Needle
-                ZStack(alignment: .bottom) {
-                    Image(systemName: isOrigin ? "location.north.circle.fill" : "mappin.circle.fill")
-                        .font(.system(size: 38, weight: .bold))
-                        .foregroundColor(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
-                        .shadow(color: (isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange).opacity(0.5), radius: 8, x: 0, y: 4)
+                // Classic Basic Pin
+                VStack(spacing: 0) {
+                    ZStack {
+                        Image(systemName: isOrigin ? "location.north.circle.fill" : "mappin")
+                            .font(.system(size: 40, weight: .bold))
+                            .foregroundColor(pinColor)
+                        
+                        if !isOrigin {
+                            // Solid eye inside the pin head
+                            Circle()
+                                .fill(Color.white)
+                                .frame(width: 8, height: 8)
+                                .offset(y: -8)
+                        }
+                    }
+                    .shadow(color: Color.black.opacity(0.35), radius: 4, x: 0, y: 2)
                 }
-                
-                // Ground Target / Crosshair Dot
-                ZStack {
-                    Circle()
-                        .stroke(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange, lineWidth: 2)
-                        .frame(width: 14, height: 14)
-                    Circle()
-                        .fill(isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange)
-                        .frame(width: 4, height: 4)
-                }
-                .padding(.top, 2)
-            }
-            .offset(y: -24) // Offset so the crosshair dot aligns precisely with the map center
-            .contentShape(Rectangle())
-            .onTapGesture {
-                onConfirm?()
+                .offset(y: -20)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        .allowsHitTesting(false)
     }
 }
 
@@ -772,6 +823,7 @@ struct DualRoutePlannerHeader: View {
     @ObservedObject var viewModel: NavigationViewModel
     @FocusState.Binding var isOriginFocused: Bool
     @FocusState.Binding var isDestFocused: Bool
+    @FocusState.Binding var focusedWaypointId: UUID?
     let onPaste: () -> Void
     let onPickStartOnMap: () -> Void
     let onPickDestOnMap: () -> Void
@@ -871,7 +923,7 @@ struct DualRoutePlannerHeader: View {
                             .stroke(isOriginFocused ? Color(red: 0.0, green: 0.82, blue: 0.95).opacity(0.6) : Color.clear, lineWidth: 1)
                     )
                     
-                    // 2. Connector & Swap Button
+                    // 2. Connector, Add Stop & Swap Buttons
                     HStack {
                         VStack(spacing: 2) {
                             Circle().fill(Color.white.opacity(0.3)).frame(width: 3, height: 3)
@@ -880,6 +932,32 @@ struct DualRoutePlannerHeader: View {
                         .padding(.leading, 20)
                         
                         Spacer()
+                        
+                        // Add Stop Button (+)
+                        if viewModel.waypoints.count < 5 {
+                            Button(action: {
+                                KTMHaptics.medium()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    if let newId = viewModel.addWaypoint() {
+                                        isOriginFocused = false
+                                        isDestFocused = false
+                                        focusedWaypointId = newId
+                                    }
+                                }
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.system(size: 11, weight: .bold))
+                                    Text("+ ADD STOP")
+                                        .font(.system(size: 10, weight: .bold))
+                                }
+                                .foregroundColor(Color(red: 0.0, green: 0.82, blue: 0.95))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color(red: 0.0, green: 0.82, blue: 0.95).opacity(0.16))
+                                .clipShape(KTMCutCornerShape(cutSize: 4))
+                            }
+                        }
                         
                         // Swap Button (⇅)
                         Button(action: {
@@ -900,6 +978,65 @@ struct DualRoutePlannerHeader: View {
                             .background(KTMColors.orange.opacity(0.16))
                             .clipShape(KTMCutCornerShape(cutSize: 4))
                         }
+                    }
+                    
+                    // Waypoints List (Intermediate Stops)
+                    ForEach(Array(viewModel.waypoints.enumerated()), id: \.element.id) { index, waypoint in
+                        HStack(spacing: 10) {
+                            ZStack {
+                                Circle()
+                                    .fill(KTMColors.orange)
+                                    .frame(width: 20, height: 20)
+                                Text("\(index + 1)")
+                                    .font(KTMFonts.labelSmall(size: 10))
+                                    .foregroundColor(KTMColors.black)
+                                    .bold()
+                            }
+                            
+                            TextField("Search Stop \(index + 1)...", text: Binding(
+                                get: { waypoint.title },
+                                set: { viewModel.updateWaypointSearchQuery(id: waypoint.id, query: $0) }
+                            ))
+                            .foregroundColor(.white)
+                            .font(.system(size: 13, weight: .regular))
+                            .autocapitalization(.none)
+                            .disableAutocorrection(true)
+                            .focused($focusedWaypointId, equals: waypoint.id)
+                            .onSubmit {
+                                viewModel.handleSearchSubmit()
+                            }
+                            
+                            if !waypoint.title.isEmpty || waypoint.coordinate != nil {
+                                Button(action: {
+                                    KTMHaptics.light()
+                                    viewModel.clearWaypointCoordinate(id: waypoint.id)
+                                }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundColor(Color.white.opacity(0.4))
+                                        .font(.system(size: 15))
+                                }
+                            }
+                            
+                            // Remove Stop button
+                            Button(action: {
+                                KTMHaptics.light()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    viewModel.removeWaypoint(id: waypoint.id)
+                                }
+                            }) {
+                                Image(systemName: "trash")
+                                    .foregroundColor(Color.red.opacity(0.7))
+                                    .font(.system(size: 14))
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Color.white.opacity(0.06))
+                        .clipShape(KTMCutCornerShape(cutSize: 6))
+                        .overlay(
+                            KTMCutCornerShape(cutSize: 6)
+                                .stroke(focusedWaypointId == waypoint.id ? KTMColors.orange.opacity(0.6) : Color.clear, lineWidth: 1)
+                        )
                     }
                     
                     // 3. Destination Row — Editable Input
@@ -1216,10 +1353,10 @@ struct RoutePreviewBottomCard: View {
     }
     
     private func routeBadgeTitle(route: NavRoute, index: Int) -> String {
-        if !route.name.isEmpty && !route.name.contains("Apple Maps") && !route.name.contains("Motorcycle Route") {
+        if !route.name.isEmpty && !route.name.contains("Apple Maps") && !route.name.contains("Fastest Route") {
             return route.name
         }
-        return index == 0 ? KTMString("nav_fastest") : "\(KTMString("nav_route_option")) \(index + 1)"
+        return index == 0 ? "KTM Motorcycle Route" : "Motorcycle Alt \(index + 1)"
     }
 }
 
@@ -1250,17 +1387,36 @@ struct ActiveNavigationHudBanner: View {
                     Text("•")
                         .foregroundColor(Color.white.opacity(0.3))
                     
-                    Text(update.turnInstruction.uppercased())
+                    Text(cleanInstruction(update.turnInstruction).uppercased())
                         .font(.system(size: 13, weight: .bold))
                         .foregroundColor(.white)
                         .lineLimit(1)
                 }
                 
-                if !update.turnExtraInfo.isEmpty {
-                    Text(update.turnExtraInfo)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(Color.white.opacity(0.6))
-                        .lineLimit(1)
+                HStack(spacing: 6) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "motorcycle")
+                            .font(.system(size: 9, weight: .bold))
+                        Text("KTM MOTORCYCLE ROUTE")
+                            .font(.system(size: 9, weight: .black))
+                            .tracking(0.5)
+                    }
+                    .foregroundColor(KTMColors.orange)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(KTMColors.orange.opacity(0.18))
+                    .clipShape(KTMCutCornerShape(cutSize: 3))
+                    
+                    if !update.turnExtraInfo.isEmpty && update.turnExtraInfo != "KTM Motorcycle Route" && update.turnExtraInfo != "KTM Navigation" {
+                        Text("•")
+                            .foregroundColor(Color.white.opacity(0.3))
+                            .font(.system(size: 9))
+                        
+                        Text(update.turnExtraInfo)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(Color.white.opacity(0.7))
+                            .lineLimit(1)
+                    }
                 }
             }
             
@@ -1289,6 +1445,19 @@ struct ActiveNavigationHudBanner: View {
         )
         .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 6)
     }
+    
+    private func cleanInstruction(_ text: String) -> String {
+        var result = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^(?:(?:\b(?:in\s+)?\d+(?:[.,]\d+)?\s*(?:m|km|mi|ft|miles|feet)\b)\s*[\s•·\-\–\—\|:]\s*)+"#
+        if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
+            let range = NSRange(result.startIndex..., in: result)
+            result = regex.stringByReplacingMatches(in: result, options: [], range: range, withTemplate: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        result = result.trimmingCharacters(in: CharacterSet(charactersIn: " •·-–—|:"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.isEmpty ? text : result
+    }
 }
 
 // ─── Active Navigation Metrics Card ──────────────────────────────────
@@ -1296,6 +1465,7 @@ struct ActiveNavigationHudBanner: View {
 struct ActiveNavigationMetricsCard: View {
     let update: NavigationUpdate
     let speedKmh: Int
+    @ObservedObject private var sensorProvider = DeviceSensorProvider.shared
     
     var body: some View {
         VStack(spacing: 12) {

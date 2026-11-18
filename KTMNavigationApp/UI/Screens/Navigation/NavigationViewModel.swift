@@ -10,10 +10,11 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var currentUpdate: NavigationUpdate?
     @Published var isBluetoothConnected = false
     
-    // Address Search & Dual Origin-Destination Route Planner (Uber-style)
-    enum SearchTarget {
+    // Address Search & Multi-Stop Waypoint Route Planner
+    enum SearchTarget: Equatable {
         case origin
         case destination
+        case waypoint(UUID)
     }
     
     @Published var searchQuery = ""
@@ -29,6 +30,10 @@ final class NavigationViewModel: NSObject, ObservableObject {
     // Destination
     @Published var selectedDestination: CLLocationCoordinate2D?
     @Published var selectedDestinationTitle: String?
+    
+    // Multi-Stop Waypoints
+    @Published var waypoints: [WaypointItem] = []
+    @Published var activeWaypointId: UUID? = nil
     
     @Published var activeSearchTarget: SearchTarget = .destination
     @Published var isPickingDestinationOnMap = false
@@ -295,7 +300,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         if title != "Pinned Location" {
             self.addSearchHistory(title: title, subtitle: "", coordinate: coordinate)
         }
-        let provider = MapKitProvider(destination: coordinate, destinationTitle: title, origin: selectedOrigin, originTitle: selectedOriginTitle)
+        let provider = MapKitProvider(destination: coordinate, destinationTitle: title, origin: selectedOrigin, originTitle: selectedOriginTitle, waypoints: waypoints)
         self.activeProvider = provider
         
         provider.$remainingPolylineCoordinates
@@ -335,6 +340,75 @@ final class NavigationViewModel: NSObject, ObservableObject {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
     
+    // ─── Multi-Stop Waypoints Management ─────────────────────────────────
+    
+    @discardableResult
+    func addWaypoint() -> UUID? {
+        guard waypoints.count < 5 else { return nil }
+        let newWaypoint = WaypointItem()
+        waypoints.append(newWaypoint)
+        activeSearchTarget = .waypoint(newWaypoint.id)
+        activeWaypointId = newWaypoint.id
+        isRoutePlannerExpanded = true
+        return newWaypoint.id
+    }
+    
+    func updateWaypointSearchQuery(id: UUID, query: String) {
+        if let idx = waypoints.firstIndex(where: { $0.id == id }) {
+            waypoints[idx].title = query
+        }
+        searchQuery = query
+        activeSearchTarget = .waypoint(id)
+        activeWaypointId = id
+        searchCompleter.queryFragment = query
+    }
+    
+    func clearWaypointCoordinate(id: UUID) {
+        if let idx = waypoints.firstIndex(where: { $0.id == id }) {
+            waypoints[idx].coordinate = nil
+            waypoints[idx].title = ""
+        }
+        searchQuery = ""
+        searchResults = []
+        recalculateRoutePreview()
+    }
+    
+    func removeWaypoint(id: UUID) {
+        waypoints.removeAll { $0.id == id }
+        if activeWaypointId == id {
+            activeSearchTarget = .destination
+            activeWaypointId = nil
+            searchQuery = ""
+            searchResults = []
+        }
+        recalculateRoutePreview()
+    }
+    
+    func updateWaypoint(id: UUID, coordinate: CLLocationCoordinate2D, title: String) {
+        dismissKeyboard()
+        if let idx = waypoints.firstIndex(where: { $0.id == id }) {
+            waypoints[idx].coordinate = coordinate
+            waypoints[idx].title = title
+            addSearchHistory(title: title, subtitle: "Stop \(idx + 1)", coordinate: coordinate)
+        }
+        activeSearchTarget = .destination
+        activeWaypointId = nil
+        searchQuery = ""
+        searchResults = []
+        recalculateRoutePreview()
+    }
+    
+    func moveWaypoint(from source: IndexSet, to destination: Int) {
+        waypoints.move(fromOffsets: source, toOffset: destination)
+        recalculateRoutePreview()
+    }
+    
+    func clearWaypoints() {
+        waypoints = []
+        activeWaypointId = nil
+        recalculateRoutePreview()
+    }
+    
     func selectSearchResult(_ completion: MKLocalSearchCompletion) {
         dismissKeyboard()
         searchQuery = ""
@@ -354,10 +428,13 @@ final class NavigationViewModel: NSObject, ObservableObject {
             
             self.addSearchHistory(title: title, subtitle: subtitle, coordinate: coordinate)
             
-            if self.activeSearchTarget == .origin {
+            switch self.activeSearchTarget {
+            case .origin:
                 self.selectOriginCoordinate(coordinate, title: title)
-            } else {
+            case .destination:
                 self.selectDestinationCoordinate(coordinate, title: title)
+            case .waypoint(let id):
+                self.updateWaypoint(id: id, coordinate: coordinate, title: title)
             }
         }
     }
@@ -429,7 +506,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
             return
         }
         
-        let provider = MapKitProvider(destination: dest, destinationTitle: selectedDestinationTitle, origin: selectedOrigin, originTitle: selectedOriginTitle)
+        let provider = MapKitProvider(destination: dest, destinationTitle: selectedDestinationTitle, origin: selectedOrigin, originTitle: selectedOriginTitle, waypoints: waypoints)
         self.activeProvider = provider
         
         provider.$remainingPolylineCoordinates
@@ -470,6 +547,8 @@ final class NavigationViewModel: NSObject, ObservableObject {
         if isPickingOriginOnMap {
             isPickingOriginOnMap = false
             selectOriginCoordinate(coordinate, title: title)
+        } else if case .waypoint(let id) = activeSearchTarget {
+            updateWaypoint(id: id, coordinate: coordinate, title: title)
         } else {
             isPickingDestinationOnMap = false
             selectDestinationCoordinate(coordinate, title: title)
@@ -523,7 +602,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         self.routingErrorMessage = nil
         guard let dest = selectedDestination else { return }
         if activeProvider == nil {
-            activeProvider = MapKitProvider(destination: dest, destinationTitle: selectedDestinationTitle, origin: selectedOrigin, originTitle: selectedOriginTitle)
+            activeProvider = MapKitProvider(destination: dest, destinationTitle: selectedDestinationTitle, origin: selectedOrigin, originTitle: selectedOriginTitle, waypoints: waypoints)
         }
         if let provider = activeProvider {
             navigationEngine.startNavigation(provider: provider)
@@ -546,6 +625,8 @@ final class NavigationViewModel: NSObject, ObservableObject {
         selectedDestination = nil
         selectedDestinationTitle = nil
         destSearchText = ""
+        waypoints = []
+        activeWaypointId = nil
         routePreviewDistanceMeters = 0
         routePreviewDurationSeconds = 0
         navigationEngine.stopNavigation()

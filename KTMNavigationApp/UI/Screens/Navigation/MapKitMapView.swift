@@ -5,6 +5,7 @@ import Combine
 struct MapKitMapView: UIViewRepresentable {
     var originCoordinate: CLLocationCoordinate2D? = nil
     var originTitle: String? = nil
+    var waypoints: [WaypointItem] = []
     let destinationCoordinate: CLLocationCoordinate2D?
     let destinationTitle: String?
     let routePolylineCoordinates: [CLLocationCoordinate2D]
@@ -38,6 +39,7 @@ struct MapKitMapView: UIViewRepresentable {
         mapView.showsBuildings = false // Disable 3D building triangulation log spam
         mapView.isPitchEnabled = false // Strictly 2D mode for motorcycle navigation
         mapView.overrideUserInterfaceStyle = isMapDark ? .dark : .light
+        applyMapConfiguration(on: mapView)
         
         // Immediate center on current user location if already known from DeviceSensorProvider
         if let initialLoc = DeviceSensorProvider.shared.location, initialLoc.coordinate.latitude != 0, initialLoc.coordinate.longitude != 0 {
@@ -75,6 +77,39 @@ struct MapKitMapView: UIViewRepresentable {
         }
     }
     
+    private func applyMapConfiguration(on mapView: MKMapView) {
+        if #available(iOS 16.0, *) {
+            if isSatellite {
+                if let hybridConfig = mapView.preferredConfiguration as? MKHybridMapConfiguration {
+                    if hybridConfig.showsTraffic != showsTraffic {
+                        hybridConfig.showsTraffic = showsTraffic
+                    }
+                } else {
+                    let config = MKHybridMapConfiguration(elevationStyle: .flat)
+                    config.showsTraffic = showsTraffic
+                    mapView.preferredConfiguration = config
+                }
+            } else {
+                if let standardConfig = mapView.preferredConfiguration as? MKStandardMapConfiguration {
+                    if standardConfig.showsTraffic != showsTraffic {
+                        standardConfig.showsTraffic = showsTraffic
+                    }
+                } else {
+                    let config = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .default)
+                    config.showsTraffic = showsTraffic
+                    mapView.preferredConfiguration = config
+                }
+            }
+        } else {
+            if mapView.mapType != (isSatellite ? .hybrid : .standard) {
+                mapView.mapType = isSatellite ? .hybrid : .standard
+            }
+        }
+        if mapView.showsTraffic != showsTraffic {
+            mapView.showsTraffic = showsTraffic
+        }
+    }
+    
     func updateUIView(_ mapView: MKMapView, context: Context) {
         guard mapView.bounds.width > 0 && mapView.bounds.height > 0 else { return }
         
@@ -87,13 +122,8 @@ struct MapKitMapView: UIViewRepresentable {
             mapView.overrideUserInterfaceStyle = style
         }
         
-        // 1. Update Map Type & Traffic Overlays
-        if mapView.mapType != (isSatellite ? .hybrid : .standard) {
-            mapView.mapType = isSatellite ? .hybrid : .standard
-        }
-        if mapView.showsTraffic != showsTraffic {
-            mapView.showsTraffic = showsTraffic
-        }
+        // 1. Update Map Type & Live Traffic Overlays
+        applyMapConfiguration(on: mapView)
         
         // 2. Handle Recenter Trigger
         if context.coordinator.lastRecenterTrigger != recenterTrigger {
@@ -128,22 +158,18 @@ struct MapKitMapView: UIViewRepresentable {
             mapView.setRegion(region, animated: true)
         }
         
-        // 3. Update Origin, Destination and Parked Bike Annotations
+        // 3. Update Origin, Destination, Waypoints and Parked Bike Annotations
         context.coordinator.updateStaticAnnotations(
             on: mapView,
             origin: originCoordinate,
             originTitle: originTitle,
             destination: destinationCoordinate,
             destinationTitle: destinationTitle,
-            parked: parkedLocation
+            parked: parkedLocation,
+            waypoints: waypoints
         )
         
-        // 3a. Update KTM User Location Direction Pointer Heading
-        if let userLocView = mapView.view(for: mapView.userLocation) as? KTMUserLocationAnnotationView {
-            userLocView.updateHeading(Double(currentHeading))
-        }
-        
-        // 3b. Update Squad Member Annotations
+        // 3. Update Squad Member Annotations
         context.coordinator.updateSquadAnnotations(on: mapView, members: squadMembers)
         
         // 4. Update Route Polyline — Diffing check
@@ -228,6 +254,7 @@ struct MapKitMapView: UIViewRepresentable {
         var lastOriginTitle: String?
         var lastParkedCoord: CLLocationCoordinate2D?
         var lastFocusedDestination: CLLocationCoordinate2D?
+        var lastWaypoints: [WaypointItem] = []
         
         var hasCenteredOnUserLocation: Bool = false
         var squadAnnotationsMap: [String: SquadRiderAnnotation] = [:]
@@ -237,16 +264,6 @@ struct MapKitMapView: UIViewRepresentable {
             self.parent = parent
             super.init()
             NotificationCenter.default.addObserver(self, selector: #selector(handleForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
-            
-            DeviceSensorProvider.shared.$heading
-                .receive(on: RunLoop.main)
-                .sink { [weak self] heading in
-                    guard let self = self, let mv = self.mapView else { return }
-                    if let userLocView = mv.view(for: mv.userLocation) as? KTMUserLocationAnnotationView {
-                        userLocView.updateHeading(Double(heading))
-                    }
-                }
-                .store(in: &cancellables)
         }
         
         deinit {
@@ -300,19 +317,22 @@ struct MapKitMapView: UIViewRepresentable {
             originTitle: String?,
             destination: CLLocationCoordinate2D?,
             destinationTitle: String?,
-            parked: ParkedLocation?
+            parked: ParkedLocation?,
+            waypoints: [WaypointItem] = []
         ) {
             let origChanged = (lastOriginCoord?.latitude != origin?.latitude || lastOriginCoord?.longitude != origin?.longitude || lastOriginTitle != originTitle)
             let destChanged = (lastAnnotationCoord?.latitude != destination?.latitude || lastAnnotationCoord?.longitude != destination?.longitude || lastAnnotationTitle != destinationTitle)
             let parkedChanged = (lastParkedCoord?.latitude != parked?.latitude || lastParkedCoord?.longitude != parked?.longitude)
+            let waypointsChanged = (lastWaypoints != waypoints)
             
-            guard origChanged || destChanged || parkedChanged else { return }
+            guard origChanged || destChanged || parkedChanged || waypointsChanged else { return }
             
             lastOriginCoord = origin
             lastOriginTitle = originTitle
             lastAnnotationCoord = destination
             lastAnnotationTitle = destinationTitle
             lastParkedCoord = parked?.coordinate
+            lastWaypoints = waypoints
             
             let staticAnnotations = mapView.annotations.filter {
                 !($0 is MKUserLocation) && !($0 is SquadRiderAnnotation)
@@ -324,6 +344,16 @@ struct MapKitMapView: UIViewRepresentable {
                 annotation.coordinate = orig
                 annotation.title = originTitle ?? "Start Location"
                 mapView.addAnnotation(annotation)
+            }
+            
+            for (index, wp) in waypoints.enumerated() {
+                if let coord = wp.coordinate {
+                    let annotation = WaypointAnnotation()
+                    annotation.coordinate = coord
+                    annotation.title = wp.title.isEmpty ? "Stop \(index + 1)" : wp.title
+                    annotation.stopIndex = index + 1
+                    mapView.addAnnotation(annotation)
+                }
             }
             
             if let dest = destination {
@@ -581,17 +611,9 @@ struct MapKitMapView: UIViewRepresentable {
         }
         
         func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
-            // High-visibility KTM Motorcycle Location Pointer & Puck
+            // Native MapKit Orange Dot User Location (Single crisp orange dot)
             if annotation is MKUserLocation {
-                let reuseId = "KTMUserLocationAnnotationView"
-                var pinView = mapView.dequeueReusableAnnotationView(withIdentifier: reuseId) as? KTMUserLocationAnnotationView
-                if pinView == nil {
-                    pinView = KTMUserLocationAnnotationView(annotation: annotation, reuseIdentifier: reuseId)
-                } else {
-                    pinView?.annotation = annotation
-                }
-                pinView?.updateHeading(Double(parent.currentHeading))
-                return pinView
+                return nil
             }
             
             if let squadAnnotation = annotation as? SquadRiderAnnotation {
@@ -620,6 +642,20 @@ struct MapKitMapView: UIViewRepresentable {
                 return pinView
             }
             
+            if let wp = annotation as? WaypointAnnotation {
+                let reuseId = "WaypointPin"
+                var pinView = mapView.dequeueReusableAnnotationView(withIdentifier: reuseId) as? MKMarkerAnnotationView
+                if pinView == nil {
+                    pinView = MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: reuseId)
+                    pinView?.canShowCallout = true
+                } else {
+                    pinView?.annotation = annotation
+                }
+                pinView?.markerTintColor = UIColor(red: 0.0, green: 0.82, blue: 0.95, alpha: 1.0)
+                pinView?.glyphText = "\(wp.stopIndex)"
+                return pinView
+            }
+            
             if annotation is DestinationPointAnnotation || (annotation is MKPointAnnotation && !(annotation is ParkedBikeAnnotation)) {
                 let reuseId = "DestinationPin"
                 var pinView = mapView.dequeueReusableAnnotationView(withIdentifier: reuseId) as? MKMarkerAnnotationView
@@ -630,7 +666,7 @@ struct MapKitMapView: UIViewRepresentable {
                     pinView?.annotation = annotation
                 }
                 pinView?.markerTintColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0)
-                pinView?.glyphImage = UIImage(systemName: "flag.fill")
+                pinView?.glyphImage = UIImage(systemName: "mappin")
                 return pinView
             }
             
@@ -656,97 +692,11 @@ struct MapKitMapView: UIViewRepresentable {
 // MARK: - Specific Annotation Classes
 
 final class StartPointAnnotation: MKPointAnnotation {}
+final class WaypointAnnotation: MKPointAnnotation {
+    var stopIndex: Int = 1
+}
 final class DestinationPointAnnotation: MKPointAnnotation {}
 final class ParkedBikeAnnotation: MKPointAnnotation {}
-
-// MARK: - KTM Directional Motorcycle Pointer & Navigation Puck
-
-final class KTMUserLocationAnnotationView: MKAnnotationView {
-    private let containerView = UIView()
-    private let pulseRing = UIView()
-    private let puckView = UIView()
-    private let chevronView = UIImageView()
-    
-    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
-        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
-        setupViews()
-    }
-    
-    required init?(coder aDecoder: NSCoder) {
-        super.init(coder: aDecoder)
-        setupViews()
-    }
-    
-    private func setupViews() {
-        self.frame = CGRect(x: 0, y: 0, width: 44, height: 44)
-        self.centerOffset = CGPoint(x: 0, y: 0)
-        self.canShowCallout = false
-        self.backgroundColor = .clear
-        
-        containerView.frame = self.bounds
-        containerView.backgroundColor = .clear
-        addSubview(containerView)
-        
-        // 1. Radar Pulse Ring (36x36)
-        pulseRing.frame = CGRect(x: 4, y: 4, width: 36, height: 36)
-        pulseRing.layer.cornerRadius = 18
-        pulseRing.backgroundColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 0.22)
-        pulseRing.layer.borderColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 0.5).cgColor
-        pulseRing.layer.borderWidth = 1.0
-        containerView.addSubview(pulseRing)
-        
-        // 2. Center Puck (18x18 white circle with KTM orange border & center)
-        puckView.frame = CGRect(x: 13, y: 13, width: 18, height: 18)
-        puckView.layer.cornerRadius = 9
-        puckView.backgroundColor = .white
-        puckView.layer.borderColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0).cgColor
-        puckView.layer.borderWidth = 3.5
-        puckView.layer.shadowColor = UIColor.black.cgColor
-        puckView.layer.shadowOpacity = 0.45
-        puckView.layer.shadowOffset = CGSize(width: 0, height: 2)
-        puckView.layer.shadowRadius = 3
-        containerView.addSubview(puckView)
-        
-        // 3. Directional Pointer Chevron
-        let chevronSize: CGFloat = 34
-        chevronView.frame = CGRect(x: (44 - chevronSize) / 2, y: (44 - chevronSize) / 2, width: chevronSize, height: chevronSize)
-        chevronView.contentMode = .scaleAspectFit
-        chevronView.image = createChevronImage(size: CGSize(width: chevronSize, height: chevronSize))
-        containerView.addSubview(chevronView)
-        
-        containerView.bringSubviewToFront(chevronView)
-    }
-    
-    private func createChevronImage(size: CGSize) -> UIImage {
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.image { ctx in
-            let path = UIBezierPath()
-            let midX = size.width / 2.0
-            // Arrow tip pointing UP
-            path.move(to: CGPoint(x: midX, y: 1)) // Sharp apex
-            path.addLine(to: CGPoint(x: midX + 9, y: 16)) // Right wing
-            path.addLine(to: CGPoint(x: midX, y: 12)) // Inner notch
-            path.addLine(to: CGPoint(x: midX - 9, y: 16)) // Left wing
-            path.close()
-            
-            // Stroke in white for crisp high contrast on dark maps
-            UIColor.white.setStroke()
-            path.lineWidth = 2.0
-            path.stroke()
-            
-            // Fill with vibrant KTM Orange (#FF6600)
-            UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0).setFill()
-            path.fill()
-        }
-    }
-    
-    func updateHeading(_ degrees: Double) {
-        let radians = CGFloat(degrees * .pi / 180.0)
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
-            self.chevronView.transform = CGAffineTransform(rotationAngle: radians)
-        }
-    }
-}
 
 // MARK: - Squad Rider Annotation & Find-My Style View
 

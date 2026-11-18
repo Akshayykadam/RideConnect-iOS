@@ -28,6 +28,10 @@ final class NavigationSimulatorManager: ObservableObject {
     /// Starts simulation along a calculated NavRoute synchronously on MainActor
     func startSimulation(route: NavRoute, mapKitProvider: MapKitProvider, polylineCoords: [CLLocationCoordinate2D], stepIndices: [Int]) {
         stopSimulation()
+        guard UserDefaults.standard.bool(forKey: "enable_nav_simulator") else {
+            logger.info("[SIMULATOR] Simulation is disabled — aborting simulation")
+            return
+        }
         
         self.mapKitProvider = mapKitProvider
         let coords = polylineCoords.isEmpty ? route.polylineCoordinates : polylineCoords

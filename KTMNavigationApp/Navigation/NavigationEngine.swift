@@ -282,13 +282,45 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
     
     /// Entry point for external or automatic updates (like notification parsers)
     func onNotificationUpdate(_ update: NavigationUpdate) {
+        // If an in-app navigation session is active (e.g. MapKitProvider),
+        // do not let external notification updates override the rich in-app turn-by-turn routing!
+        if activeProvider != nil {
+            logger.info("[NAV-ENGINE] Ignored external notification update because an in-app navigation session is active.")
+            return
+        }
         enqueueNavigationUpdate(update)
+    }
+    
+    /// Sanitizes turn instructions by removing any repeated distance tokens or bullets
+    private func cleanInstructionText(_ text: String) -> String {
+        var result = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^(?:(?:\b(?:in\s+)?\d+(?:[.,]\d+)?\s*(?:m|km|mi|ft|miles|feet)\b)\s*[\s•·\-\–\—\|:]\s*)+"#
+        if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
+            let range = NSRange(result.startIndex..., in: result)
+            result = regex.stringByReplacingMatches(in: result, options: [], range: range, withTemplate: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        result = result.trimmingCharacters(in: CharacterSet(charactersIn: " •·-–—|:"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return result.isEmpty ? text : result
     }
     
     /// Unified navigation update gateway enforcing BLE transmission rate-limiting and UI freshness
     func enqueueNavigationUpdate(_ update: NavigationUpdate) {
         writeQueue.async { [weak self] in
             guard let self = self else { return }
+            
+            let sanitizedInstruction = self.cleanInstructionText(update.turnInstruction)
+            let sanitizedUpdate = NavigationUpdate(
+                turnIcon: update.turnIcon,
+                distanceToTurnMeters: update.distanceToTurnMeters,
+                turnInstruction: sanitizedInstruction,
+                turnExtraInfo: update.turnExtraInfo,
+                etaMinutes: update.etaMinutes,
+                remainingDistanceMeters: update.remainingDistanceMeters,
+                isActive: update.isActive,
+                providerName: update.providerName
+            )
             
             if self.navState == .idle {
                 self.logger.info("[NAV-ENGINE] Auto-starting navigation from update")
@@ -304,12 +336,12 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
             
             // Immediate update for phone UI responsiveness
             DispatchQueue.main.async {
-                self.currentUpdate = update
-                NavigationNotificationManager.shared.showOrUpdate(update: update)
+                self.currentUpdate = sanitizedUpdate
+                NavigationNotificationManager.shared.showOrUpdate(update: sanitizedUpdate)
             }
             
             if !self.bleConnectionManager.connectionState.canWrite {
-                self.pendingUpdateOnReconnect = update
+                self.pendingUpdateOnReconnect = sanitizedUpdate
                 return
             }
             
@@ -324,7 +356,7 @@ final class NavigationEngine: ObservableObject, @unchecked Sendable {
             
             if elapsed >= Self.minUpdateIntervalMs {
                 self.lastWriteTimeMs = now
-                self.processUpdate(update)
+                self.processUpdate(sanitizedUpdate)
             } else {
                 let remaining = Double(Self.minUpdateIntervalMs - Int(elapsed)) / 1000.0
                 DispatchQueue.main.async {

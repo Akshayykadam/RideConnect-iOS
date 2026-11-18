@@ -12,6 +12,12 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        // Force navigation simulation to false for all users and clear legacy simulator preference
+        UserDefaults.standard.set(false, forKey: "enable_nav_simulator")
+        Task { @MainActor in
+            NavigationSimulatorManager.shared.stopSimulation()
+        }
+        
         // Initialize BLE manager early for background restoration
         _ = BLEConnectionManager.shared
         
@@ -19,6 +25,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         NavigationNotificationManager.shared.registerCategories()
+        _ = NavigationLiveActivityManager.shared
         
         center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
             if granted {
@@ -72,8 +79,8 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         if notification.request.identifier == NavigationNotificationManager.notificationId {
-            // Allow banner update in notification shade without loud chime
-            completionHandler([.banner, .list])
+            // Suppress banner for our own internal navigation notification in foreground
+            completionHandler([])
             return
         }
         processNavigationNotification(notification.request.content)
@@ -94,6 +101,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             completionHandler()
             return
         }
+        
+        // Never process our own internal navigation notifications as external nav inputs
+        if response.notification.request.identifier == NavigationNotificationManager.notificationId {
+            completionHandler()
+            return
+        }
+        
         processNavigationNotification(response.notification.request.content)
         completionHandler()
     }

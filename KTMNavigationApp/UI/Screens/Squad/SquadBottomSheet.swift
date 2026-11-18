@@ -825,24 +825,6 @@ public struct SquadBottomSheet: View {
                 }
                 
                 Spacer()
-                
-                Button(action: {
-                    KTMHaptics.light()
-                    SquadSoundManager.shared.play(.connected, announcement: "Squad audio active")
-                }) {
-                    Text(KTMString("btn_test"))
-                        .font(KTMFonts.labelSmall(size: 10))
-                        .foregroundColor(viewModel.isSoundEnabled ? KTMColors.orange : KTMColors.textSecondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(viewModel.isSoundEnabled ? KTMColors.orange.opacity(0.12) : KTMColors.surfaceElevated)
-                        .clipShape(KTMCutCornerShape(cutSize: 6))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 6)
-                                .stroke(viewModel.isSoundEnabled ? KTMColors.orange.opacity(0.6) : KTMColors.surfaceHighlight, lineWidth: 1)
-                        )
-                }
-                .accessibilityLabel("Test squad audio chime")
             }
             
             Divider().background(KTMColors.surfaceHighlight.opacity(0.6))

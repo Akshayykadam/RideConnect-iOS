@@ -147,74 +147,109 @@ struct NotificationNavigationParser {
     
     private static func isTripSummaryLine(_ lower: String) -> Bool {
         let hasTime = lower.contains("min") || lower.contains("hr") || lower.contains("hour") || lower.contains("eta") || lower.contains("arriv")
-        let hasSeparator = lower.contains("·") || lower.contains("•") || lower.contains("-")
-        return hasTime && (hasSeparator || lower.contains("km") || lower.contains("mi") || lower.contains("m"))
+        let hasDist = lower.range(of: #"\b\d+(?:[.,]\d+)?\s*(?:km|mi|m)\b"#, options: .regularExpression) != nil
+        return hasTime || hasDist || lower.contains("remaining") || lower.contains("total")
     }
     
     // MARK: - Trip Remaining Distance & ETA Parsing
     
     private static func parseRemainingDistanceAndEta(texts: [String], turnDistance: Int) -> (remainingMeters: Int, etaMinutes: Int) {
-        guard let summaryLine = texts.first(where: { isTripSummaryLine($0.lowercased()) }) else {
-            return (turnDistance, max(1, Int(ceil(Double(turnDistance) / 500.0))))
-        }
+        let allJoined = texts.joined(separator: " • ").lowercased()
         
-        let lower = summaryLine.lowercased()
-        
-        // ETA Minutes extraction (e.g. "7 min", "1 hr 15 min", "ETA 12 min")
+        // 1. ETA Minutes extraction from ANY text line
         var etaMin = 0
         let hrPattern = #"(\d+)\s*(?:hr|hour)"#
         if let regex = try? NSRegularExpression(pattern: hrPattern, options: .caseInsensitive),
-           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
-           let r = Range(match.range(at: 1), in: lower),
-           let hrs = Int(lower[r]) {
+           let match = regex.firstMatch(in: allJoined, options: [], range: NSRange(allJoined.startIndex..., in: allJoined)),
+           let r = Range(match.range(at: 1), in: allJoined),
+           let hrs = Int(allJoined[r]) {
             etaMin += hrs * 60
         }
         let minPattern = #"(\d+)\s*min"#
         if let regex = try? NSRegularExpression(pattern: minPattern, options: .caseInsensitive),
-           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
-           let r = Range(match.range(at: 1), in: lower),
-           let mins = Int(lower[r]) {
+           let match = regex.firstMatch(in: allJoined, options: [], range: NSRange(allJoined.startIndex..., in: allJoined)),
+           let r = Range(match.range(at: 1), in: allJoined),
+           let mins = Int(allJoined[r]) {
             etaMin += mins
         }
         
-        // Remaining Distance extraction from summary line (e.g. "522 m · 7 min", "2.1 km · 9 min")
-        var remDist = turnDistance
+        // 2. Remaining Distance: Search across all lines
+        var remDist: Int? = nil
         
-        let kmPattern = #"(\d+(?:[.,]\d+)?)\s*km\b"#
-        if let regex = try? NSRegularExpression(pattern: kmPattern, options: .caseInsensitive),
-           let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
-           let r = Range(match.range(at: 1), in: lower) {
-            let numStr = String(lower[r]).replacingOccurrences(of: ",", with: ".")
-            if let val = Double(numStr) {
-                remDist = Int(val * 1000.0)
+        // Priority A: Explicit remaining/total distance keywords (e.g. "Remaining: 4.2 km" or "4.2 km remaining")
+        let explicitRemPattern = #"(?:remaining|total|left|dest(?:ination)?)\s*[:•·\-]?\s*(\d+(?:[.,]\d+)?)\s*(km|mi|m)\b|(\d+(?:[.,]\d+)?)\s*(km|mi|m)\s*(?:remaining|left|total)"#
+        if let regex = try? NSRegularExpression(pattern: explicitRemPattern, options: .caseInsensitive),
+           let match = regex.firstMatch(in: allJoined, options: [], range: NSRange(allJoined.startIndex..., in: allJoined)) {
+            var numStr: String?
+            var unit: String?
+            if let r1 = Range(match.range(at: 1), in: allJoined), !allJoined[r1].isEmpty,
+               let r2 = Range(match.range(at: 2), in: allJoined), !allJoined[r2].isEmpty {
+                numStr = String(allJoined[r1])
+                unit = String(allJoined[r2]).lowercased()
+            } else if let r3 = Range(match.range(at: 3), in: allJoined), !allJoined[r3].isEmpty,
+                      let r4 = Range(match.range(at: 4), in: allJoined), !allJoined[r4].isEmpty {
+                numStr = String(allJoined[r3])
+                unit = String(allJoined[r4]).lowercased()
             }
-        } else {
-            let miPattern = #"(\d+(?:[.,]\d+)?)\s*mi(?:le|les)?\b"#
-            if let regex = try? NSRegularExpression(pattern: miPattern, options: .caseInsensitive),
-               let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
-               let r = Range(match.range(at: 1), in: lower) {
-                let numStr = String(lower[r]).replacingOccurrences(of: ",", with: ".")
-                if let val = Double(numStr) {
-                    remDist = Int(val * 1609.34)
-                }
-            } else {
-                let mPattern = #"(?:·|-|•|\()\s*(\d+)\s*m\b|(\d+)\s*m\b"#
-                if let regex = try? NSRegularExpression(pattern: mPattern, options: .caseInsensitive),
-                   let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)) {
-                    var mVal: String?
-                    if let r1 = Range(match.range(at: 1), in: lower), !lower[r1].isEmpty {
-                        mVal = String(lower[r1])
-                    } else if let r2 = Range(match.range(at: 2), in: lower), !lower[r2].isEmpty {
-                        mVal = String(lower[r2])
+            if let n = numStr?.replacingOccurrences(of: ",", with: "."), let val = Double(n) {
+                if unit == "km" { remDist = Int(val * 1000.0) }
+                else if unit == "mi" { remDist = Int(val * 1609.34) }
+                else { remDist = Int(val) }
+            }
+        }
+        
+        // Priority B: Scan each line for km or mi values (total route is almost always in km/mi)
+        if remDist == nil {
+            for text in texts {
+                let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                let kmPattern = #"(\d+(?:[.,]\d+)?)\s*km\b"#
+                if let regex = try? NSRegularExpression(pattern: kmPattern, options: .caseInsensitive),
+                   let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+                   let r = Range(match.range(at: 1), in: lower) {
+                    let numStr = String(lower[r]).replacingOccurrences(of: ",", with: ".")
+                    if let val = Double(numStr) {
+                        remDist = Int(val * 1000.0)
+                        break
                     }
-                    if let meters = mVal.flatMap(Int.init) {
-                        remDist = meters
+                }
+                
+                let miPattern = #"(\d+(?:[.,]\d+)?)\s*mi(?:le|les)?\b"#
+                if let regex = try? NSRegularExpression(pattern: miPattern, options: .caseInsensitive),
+                   let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)),
+                   let r = Range(match.range(at: 1), in: lower) {
+                    let numStr = String(lower[r]).replacingOccurrences(of: ",", with: ".")
+                    if let val = Double(numStr) {
+                        remDist = Int(val * 1609.34)
+                        break
                     }
                 }
             }
         }
         
-        return (remDist, etaMin)
+        // Priority C: Check summary lines for meters (must be in a summary context, not a turn maneuver)
+        if remDist == nil {
+            for text in texts {
+                let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                if (lower.contains("min") || lower.contains("eta") || lower.contains("·") || lower.contains("•")) &&
+                   !lower.contains("turn") && !lower.contains("onto") && !lower.contains("take") {
+                    let mPattern = #"(?:·|-|•|\()\s*(\d+)\s*m\b|(\d+)\s*m\s*(?:·|-|•|\))"#
+                    if let regex = try? NSRegularExpression(pattern: mPattern, options: .caseInsensitive),
+                       let match = regex.firstMatch(in: lower, options: [], range: NSRange(lower.startIndex..., in: lower)) {
+                        for i in 1...2 {
+                            if let r = Range(match.range(at: i), in: lower), !lower[r].isEmpty, let m = Int(lower[r]) {
+                                remDist = m
+                                break
+                            }
+                        }
+                    }
+                }
+                if remDist != nil { break }
+            }
+        }
+        
+        let finalRemaining = remDist ?? turnDistance
+        let finalEta = etaMin > 0 ? etaMin : max(1, Int(ceil(Double(finalRemaining) / 500.0)))
+        return (finalRemaining, finalEta)
     }
     
     // MARK: - Turn Direction Extraction
@@ -360,6 +395,18 @@ struct NotificationNavigationParser {
         return .goStraight
     }
     
+    private static func cleanInstructionText(_ text: String) -> String {
+        var result = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Strip repeated leading distance tokens e.g. "420 m • 420 m • Turn left..." or "In 200m • Turn left..."
+        let pattern = #"^(?:(?:\b(?:in\s+)?\d+(?:[.,]\d+)?\s*(?:m|km|mi|ft|miles|feet)\b)\s*[•·\-\|:]\s*)+"#
+        if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
+            let range = NSRange(result.startIndex..., in: result)
+            result = regex.stringByReplacingMatches(in: result, options: [], range: range, withTemplate: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return result.isEmpty ? text : result
+    }
+
     private static func extractInstruction(texts: [String], fullText: String) -> String {
         // Priority 1: Text containing explicit direction words
         for text in texts {
@@ -371,7 +418,7 @@ struct NotificationNavigationParser {
                lower.contains("keep") || lower.contains("head") || lower.contains("continue") ||
                lower.contains("merge") || lower.contains("destination") || lower.contains("arriving") ||
                lower.contains("arrived") || lower.contains("onto") || lower.contains("toward") {
-                return text
+                return cleanInstructionText(text)
             }
         }
         
@@ -384,7 +431,7 @@ struct NotificationNavigationParser {
                lower.contains("highway") || lower.contains("hwy") || lower.contains("dr") ||
                lower.contains("way") || lower.contains("blvd") || lower.contains("lane") ||
                lower.contains("rd") || lower.contains("marg") || lower.contains("path") {
-                return text
+                return cleanInstructionText(text)
             }
         }
         
@@ -392,11 +439,11 @@ struct NotificationNavigationParser {
         for text in texts {
             let lower = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
             if !isTripSummaryLine(lower) && !isTimingOrDistanceOnly(lower) {
-                return text
+                return cleanInstructionText(text)
             }
         }
         
-        return texts.first ?? "Follow motorcycle route"
+        return texts.first.map(cleanInstructionText) ?? "Follow motorcycle route"
     }
     
     private static func extractRoadName(texts: [String], fullText: String) -> String {

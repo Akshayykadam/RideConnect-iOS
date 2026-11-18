@@ -37,11 +37,13 @@ final class RideModel {
     var isExported: Bool
     var isImported: Bool
     var name: String?
+    var maxLeanLeft: Double = 0.0
+    var maxLeanRight: Double = 0.0
     
     @Relationship(deleteRule: .cascade) var gpsPoints: [GPSPointModel] = []
     @Relationship(deleteRule: .cascade) var segmentEfforts: [SegmentEffortModel] = []
     
-    init(startTime: Date = Date(), endTime: Date? = nil, totalDistanceMeters: Double = 0.0, maxSpeedKmh: Double = 0.0, avgSpeedKmh: Double = 0.0, elevationGainMeters: Double = 0.0, deviceMacAddress: String? = nil, isExported: Bool = false, isImported: Bool = false, name: String? = nil) {
+    init(startTime: Date = Date(), endTime: Date? = nil, totalDistanceMeters: Double = 0.0, maxSpeedKmh: Double = 0.0, avgSpeedKmh: Double = 0.0, elevationGainMeters: Double = 0.0, deviceMacAddress: String? = nil, isExported: Bool = false, isImported: Bool = false, name: String? = nil, maxLeanLeft: Double = 0.0, maxLeanRight: Double = 0.0) {
         self.startTime = startTime
         self.endTime = endTime
         self.totalDistanceMeters = totalDistanceMeters
@@ -52,6 +54,8 @@ final class RideModel {
         self.isExported = isExported
         self.isImported = isImported
         self.name = name
+        self.maxLeanLeft = maxLeanLeft
+        self.maxLeanRight = maxLeanRight
     }
 }
 
@@ -63,16 +67,18 @@ final class GPSPointModel {
     var altitude: Double
     var speed: Float
     var heading: Float
+    var leanAngle: Float = 0.0
     var timestamp: Date
     
     var ride: RideModel?
     
-    init(latitude: Double, longitude: Double, altitude: Double = 0.0, speed: Float = 0.0, heading: Float = 0.0, timestamp: Date = Date()) {
+    init(latitude: Double, longitude: Double, altitude: Double = 0.0, speed: Float = 0.0, heading: Float = 0.0, leanAngle: Float = 0.0, timestamp: Date = Date()) {
         self.latitude = latitude
         self.longitude = longitude
         self.altitude = altitude
         self.speed = speed
         self.heading = heading
+        self.leanAngle = leanAngle
         self.timestamp = timestamp
     }
 }

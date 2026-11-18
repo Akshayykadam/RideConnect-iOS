@@ -1,5 +1,6 @@
 import Foundation
 import UserNotifications
+import ActivityKit
 import os.log
 
 /// Manages persistent lock screen and notification shade navigation alerts with an interactive 'Exit Navigation' action.
@@ -46,6 +47,12 @@ final class NavigationNotificationManager: @unchecked Sendable {
             return
         }
         
+        // If Live Activities are enabled, do NOT post standard UNNotifications to avoid duplicate lock-screen alerts
+        if ActivityAuthorizationInfo().areActivitiesEnabled {
+            dismiss()
+            return
+        }
+        
         // Throttling to prevent spamming notification updates if instruction and distance are identical
         if lastInstruction == update.turnInstruction && abs(lastDistanceMeters - update.distanceToTurnMeters) < 10 {
             return
@@ -67,8 +74,9 @@ final class NavigationNotificationManager: @unchecked Sendable {
             remDistStr = "\(update.remainingDistanceMeters) m"
         }
         
+        let cleanInstruction = cleanInstructionText(update.turnInstruction)
         let content = UNMutableNotificationContent()
-        content.title = "\(distToTurnStr) • \(update.turnInstruction)"
+        content.title = "\(distToTurnStr) • \(cleanInstruction)"
         content.subtitle = "\(update.turnExtraInfo) • ETA \(update.etaMinutes) min"
         content.body = "Remaining: \(remDistStr) • KTM Connected"
         content.categoryIdentifier = Self.categoryId
@@ -88,6 +96,17 @@ final class NavigationNotificationManager: @unchecked Sendable {
                 self?.logger.error("Failed to post navigation notification: \(error.localizedDescription)")
             }
         }
+    }
+    
+    private func cleanInstructionText(_ text: String) -> String {
+        var result = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^(?:(?:\b(?:in\s+)?\d+(?:[.,]\d+)?\s*(?:m|km|mi|ft|miles|feet)\b)\s*[•·\-\|:]\s*)+"#
+        if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
+            let range = NSRange(result.startIndex..., in: result)
+            result = regex.stringByReplacingMatches(in: result, options: [], range: range, withTemplate: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return result.isEmpty ? text : result
     }
     
     /// Removes active navigation notification from Notification Shade

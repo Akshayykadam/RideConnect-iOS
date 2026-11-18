@@ -6,7 +6,7 @@ struct SettingsTabView: View {
     @AppStorage("use_metric") private var useMetric = true
     @AppStorage("voice_guidance_enabled") private var isVoiceEnabled = true
     @AppStorage("map_appearance_dark") private var isMapDark = true
-    @AppStorage("enable_nav_simulator") private var isSimulatorEnabled = false
+    @AppStorage("nav_shows_traffic") private var showsTraffic = true
     @AppStorage("invert_turn_icons") private var invertTurnIcons = false
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
@@ -78,6 +78,7 @@ struct SettingsTabView: View {
                         // ─── Navigation Section ───────────────────────────────────
                         SettingsSection(title: KTMString("settings_section_navigation")) {
                             SettingsToggleRow(iconName: "speaker.wave.2.fill", title: KTMString("settings_voice_guidance"), subtitle: isVoiceEnabled ? KTMString("settings_voice_guidance_on") : KTMString("settings_voice_guidance_off"), isOn: $isVoiceEnabled)
+                            SettingsToggleRow(iconName: "car.2.fill", title: KTMString("settings_live_traffic"), subtitle: showsTraffic ? KTMString("settings_live_traffic_on") : KTMString("settings_live_traffic_off"), isOn: $showsTraffic)
                             SettingsToggleRow(iconName: "moon.fill", title: KTMString("settings_map_dark_mode"), subtitle: isMapDark ? KTMString("settings_map_dark_on") : KTMString("settings_map_dark_off"), isOn: $isMapDark)
                             SettingsToggleRow(iconName: "ruler", title: KTMString("settings_metric_units"), subtitle: useMetric ? KTMString("settings_metric_on") : KTMString("settings_metric_off"), isOn: $useMetric)
                             SettingsToggleRow(iconName: "arrow.left.arrow.right", title: "Invert Turn Directions (TFT 4.1)", subtitle: invertTurnIcons ? "Left/Right inverted for TFT SW 4.1 / Gen 2" : "Standard orientation (V3 / Gen 3)", isOn: $invertTurnIcons)
@@ -116,11 +117,6 @@ struct SettingsTabView: View {
                                     showFaqDialog = true
                                 }
                             }
-                        }
-                        
-                        // ─── Developer Mode Section ───────────────────────────────
-                        SettingsSection(title: KTMString("settings_section_dev")) {
-                            SettingsToggleRow(iconName: "play.circle.fill", title: KTMString("settings_nav_sim_title"), subtitle: isSimulatorEnabled ? KTMString("settings_nav_sim_on") : KTMString("settings_nav_sim_off"), isOn: $isSimulatorEnabled)
                         }
                         
                         // Footer

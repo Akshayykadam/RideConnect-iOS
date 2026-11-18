@@ -7,6 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		W0A000062A2EAE2F00000006 /* KTMWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = W0A000012A2EAE2F00000001 /* KTMWidgetBundle.swift */; };
+		W0A000072A2EAE2F00000007 /* KTMNavigationLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = W0A000022A2EAE2F00000002 /* KTMNavigationLiveActivityWidget.swift */; };
+		W0A000082A2EAE2F00000008 /* KTMBikeStatusWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = W0A000032A2EAE2F00000003 /* KTMBikeStatusWidget.swift */; };
+		W0A000092A2EAE2F00000009 /* KTMNavigationActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F001E12A2EAE2F00000001 /* KTMNavigationActivityAttributes.swift */; };
+		W0A0000A2A2EAE2F0000000A /* KTMWidgetExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = W0A000052A2EAE2F00000005 /* KTMWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+
+		D1F001E12A2EAE2F00000001 /* KTMNavigationActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F001E12A2EAE2F00000001 /* KTMNavigationActivityAttributes.swift */; };
+		D1F001E22A2EAE2F00000002 /* NavigationLiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F001E22A2EAE2F00000002 /* NavigationLiveActivityManager.swift */; };
+		D1F001E32A2EAE2F00000003 /* CarPlaySceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F001E32A2EAE2F00000003 /* CarPlaySceneDelegate.swift */; };
+
 		E2A000042A2EAE2F00000004 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2A000012A2EAE2F00000001 /* ShareViewController.swift */; };
 		E2A000052A2EAE2F00000005 /* RideConnectShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = E2A000032A2EAE2F00000003 /* RideConnectShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 
@@ -110,6 +120,16 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		W0A000012A2EAE2F00000001 /* KTMWidgetBundle.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMWidgetBundle.swift; sourceTree = "<group>"; };
+		W0A000022A2EAE2F00000002 /* KTMNavigationLiveActivityWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMNavigationLiveActivityWidget.swift; sourceTree = "<group>"; };
+		W0A000032A2EAE2F00000003 /* KTMBikeStatusWidget.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMBikeStatusWidget.swift; sourceTree = "<group>"; };
+		W0A000042A2EAE2F00000004 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		W0A000052A2EAE2F00000005 /* KTMWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KTMWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+
+		C1F001E12A2EAE2F00000001 /* KTMNavigationActivityAttributes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KTMNavigationActivityAttributes.swift; sourceTree = "<group>"; };
+		C1F001E22A2EAE2F00000002 /* NavigationLiveActivityManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NavigationLiveActivityManager.swift; sourceTree = "<group>"; };
+		C1F001E32A2EAE2F00000003 /* CarPlaySceneDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CarPlaySceneDelegate.swift; sourceTree = "<group>"; };
+
 		E2A000012A2EAE2F00000001 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "KTMNavigationApp/ShareExtension/ShareViewController.swift"; sourceTree = SOURCE_ROOT; };
 		E2A000022A2EAE2F00000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "KTMNavigationApp/ShareExtension/Info.plist"; sourceTree = SOURCE_ROOT; };
 		E2A000032A2EAE2F00000003 /* RideConnectShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RideConnectShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -216,6 +236,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		W0A0000C2A2EAE2F0000000C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
 		E2A000072A2EAE2F00000007 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -234,6 +262,27 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		W0A0000E2A2EAE2F0000000E /* WidgetExtension */ = {
+			isa = PBXGroup;
+			children = (
+				W0A000012A2EAE2F00000001 /* KTMWidgetBundle.swift */,
+				W0A000022A2EAE2F00000002 /* KTMNavigationLiveActivityWidget.swift */,
+				W0A000032A2EAE2F00000003 /* KTMBikeStatusWidget.swift */,
+				W0A000042A2EAE2F00000004 /* Info.plist */,
+			);
+			path = WidgetExtension;
+			sourceTree = "<group>";
+		};
+
+		C1F001E02A2EAE2F00000000 /* CarPlay */ = {
+			isa = PBXGroup;
+			children = (
+				C1F001E32A2EAE2F00000003 /* CarPlaySceneDelegate.swift */,
+			);
+			path = CarPlay;
+			sourceTree = "<group>";
+		};
+
 		E2A0000D2A2EAE2F0000000D /* ShareExtension */ = {
 			isa = PBXGroup;
 			children = (
@@ -297,6 +346,8 @@
 			isa = PBXGroup;
 			children = (
 				F1F001E32A2EAE2F0000000F /* NavigationModels.swift */,
+				C1F001E12A2EAE2F00000001 /* KTMNavigationActivityAttributes.swift */,
+				C1F001E22A2EAE2F00000002 /* NavigationLiveActivityManager.swift */,
 				F1F001E52A2EAE2F00000010 /* NavigationEngine.swift */,
 				F1F001E52A2EAE2F000000A1 /* VoiceGuidanceManager.swift */,
 				F1F001E52A2EAE2F000000A2 /* RouteCacheManager.swift */,
@@ -320,6 +371,8 @@
 			isa = PBXGroup;
 			children = (
 				F1F001C62A2EAE2F00000000 /* App */,
+				C1F001E02A2EAE2F00000000 /* CarPlay */,
+				W0A0000E2A2EAE2F0000000E /* WidgetExtension */,
 				F1F001C52A2EAE2F00000000 /* BLE */,
 				F1F001C42A2EAE2F00000000 /* Protocol */,
 				F1F001112A2EAE2F00000000 /* Navigation */,
@@ -409,6 +462,7 @@
 			children = (
 				F1F001C22A2EAE2F00000000 /* KTMNavigationApp.app */,
 				E2A000032A2EAE2F00000003 /* RideConnectShareExtension.appex */,
+				W0A000052A2EAE2F00000005 /* KTMWidgetExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -649,6 +703,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		W0A0000F2A2EAE2F0000000F /* KTMWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = W0A000142A2EAE2F00000014 /* Build configuration list for PBXNativeTarget "KTMWidgetExtension" */;
+			buildPhases = (
+				W0A0000B2A2EAE2F0000000B /* Sources */,
+				W0A0000C2A2EAE2F0000000C /* Frameworks */,
+				W0A0000D2A2EAE2F0000000D /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KTMWidgetExtension;
+			productName = KTMWidgetExtension;
+			productReference = W0A000052A2EAE2F00000005 /* KTMWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+
 		E2A0000A2A2EAE2F0000000A /* RideConnectShareExtension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = E2A000102A2EAE2F00000010 /* Build configuration list for PBXNativeTarget "RideConnectShareExtension" */;
@@ -680,6 +752,7 @@
 			);
 			dependencies = (
 				E2A0000C2A2EAE2F0000000C /* PBXTargetDependency */,
+				W0A000112A2EAE2F00000011 /* PBXTargetDependency */,
 			);
 			name = KTMNavigationApp;
 			productName = KTMNavigationApp;
@@ -699,6 +772,18 @@
 			isa = PBXTargetDependency;
 			target = E2A0000A2A2EAE2F0000000A /* RideConnectShareExtension */;
 			targetProxy = E2A0000B2A2EAE2F0000000B /* PBXContainerItemProxy */;
+		};
+		W0A000102A2EAE2F00000010 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F1F001B62A2EAE2F00000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = W0A0000F2A2EAE2F0000000F;
+			remoteInfo = KTMWidgetExtension;
+		};
+		W0A000112A2EAE2F00000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = W0A0000F2A2EAE2F0000000F /* KTMWidgetExtension */;
+			targetProxy = W0A000102A2EAE2F00000010 /* PBXContainerItemProxy */;
 		};
 /* Begin PBXProject section */
 		F1F001B62A2EAE2F00000000 /* Project object */ = {
@@ -729,11 +814,20 @@
 			targets = (
 				F1F001C12A2EAE2F00000000 /* KTMNavigationApp */,
 				E2A0000A2A2EAE2F0000000A /* RideConnectShareExtension */,
+				W0A0000F2A2EAE2F0000000F /* KTMWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		W0A0000D2A2EAE2F0000000D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
 		E2A000082A2EAE2F00000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -748,6 +842,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				E2A000052A2EAE2F00000005 /* RideConnectShareExtension.appex in Embed App Extensions */,
+				W0A0000A2A2EAE2F0000000A /* KTMWidgetExtension.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -775,6 +870,18 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		W0A0000B2A2EAE2F0000000B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				W0A000062A2EAE2F00000006 /* KTMWidgetBundle.swift in Sources */,
+				W0A000072A2EAE2F00000007 /* KTMNavigationLiveActivityWidget.swift in Sources */,
+				W0A000082A2EAE2F00000008 /* KTMBikeStatusWidget.swift in Sources */,
+				W0A000092A2EAE2F00000009 /* KTMNavigationActivityAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
 		E2A000062A2EAE2F00000006 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -804,6 +911,9 @@
 				B1F001E22A2EAE2F0000000E /* AESChallengeAuth.swift in Sources */,
 				B1F001E42A2EAE2F0000000F /* NavigationModels.swift in Sources */,
 				B1F001E62A2EAE2F00000010 /* NavigationEngine.swift in Sources */,
+				D1F001E12A2EAE2F00000001 /* KTMNavigationActivityAttributes.swift in Sources */,
+				D1F001E22A2EAE2F00000002 /* NavigationLiveActivityManager.swift in Sources */,
+				D1F001E32A2EAE2F00000003 /* CarPlaySceneDelegate.swift in Sources */,
 				B1F001E62A2EAE2F000000A1 /* VoiceGuidanceManager.swift in Sources */,
 				B1F001E62A2EAE2F000000A2 /* RouteCacheManager.swift in Sources */,
 				B1F001E62A2EAE2F000000A3 /* NavigationTestSuite.swift in Sources */,
@@ -879,6 +989,64 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		W0A000122A2EAE2F00000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 23;
+				DEVELOPMENT_TEAM = A3XSATPZS9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KTMNavigationApp/WidgetExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.akshayysk.rideconnect.KTMWidgetExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		W0A000132A2EAE2F00000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 23;
+				DEVELOPMENT_TEAM = A3XSATPZS9;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KTMNavigationApp/WidgetExtension/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.akshayysk.rideconnect.KTMWidgetExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		W0A000142A2EAE2F00000014 /* Build configuration list for PBXNativeTarget "KTMWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				W0A000122A2EAE2F00000012 /* Debug */,
+				W0A000132A2EAE2F00000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+
 		E2A0000E2A2EAE2F0000000E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {

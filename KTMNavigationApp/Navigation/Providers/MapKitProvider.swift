@@ -26,6 +26,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     var destinationTitle: String?
     var originCoordinate: CLLocationCoordinate2D?
     var originTitle: String?
+    var waypoints: [WaypointItem] = []
     private(set) var activeRoute: NavRoute?
     private var currentStepIndex = 0
     private var activeTargetStepIndex = 0
@@ -41,11 +42,12 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     private let locationManager = CLLocationManager()
     private var cancellables = Set<AnyCancellable>()
     
-    init(destination: CLLocationCoordinate2D? = nil, destinationTitle: String? = nil, origin: CLLocationCoordinate2D? = nil, originTitle: String? = nil) {
+    init(destination: CLLocationCoordinate2D? = nil, destinationTitle: String? = nil, origin: CLLocationCoordinate2D? = nil, originTitle: String? = nil, waypoints: [WaypointItem] = []) {
         self.destinationCoordinate = destination
         self.destinationTitle = destinationTitle
         self.originCoordinate = origin
         self.originTitle = originTitle
+        self.waypoints = waypoints
         super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
@@ -61,6 +63,10 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         self.originCoordinate = coordinate
     }
     
+    func setWaypoints(_ waypoints: [WaypointItem]) {
+        self.waypoints = waypoints
+    }
+    
     @discardableResult
     func calculateRoutes() async -> [NavRoute] {
         guard let dest = destinationCoordinate else { return [] }
@@ -74,16 +80,17 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         }
         
         var foundRoutes: [NavRoute] = []
+        let waypointCoords = waypoints.compactMap { $0.coordinate }
         
         // Tier 1: Try Valhalla OpenStreetMap Motorcycle Routing (Ultra-fast, global motorcycle costing)
-        let valhallaRoutes = await calculateValhallaRoutes(start: start, dest: dest)
+        let valhallaRoutes = await calculateValhallaRoutes(start: start, dest: dest, waypoints: waypointCoords)
         if !valhallaRoutes.isEmpty {
             foundRoutes = valhallaRoutes
         }
         
         // Tier 2: Try Native Apple Maps MKDirections (with strict 3.0s timeout)
         if foundRoutes.isEmpty {
-            let mkRoutes = await calculateMKDirectionsRoutes(start: start, dest: dest)
+            let mkRoutes = await calculateMKDirectionsRoutes(start: start, dest: dest, waypoints: waypointCoords)
             if !mkRoutes.isEmpty {
                 foundRoutes = mkRoutes
             }
@@ -139,12 +146,17 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     
     // MARK: - Tier 1: Valhalla Motorcycle Routing Service
     
-    private func calculateValhallaRoutes(start: CLLocationCoordinate2D, dest: CLLocationCoordinate2D) async -> [NavRoute] {
+    private func calculateValhallaRoutes(start: CLLocationCoordinate2D, dest: CLLocationCoordinate2D, waypoints: [CLLocationCoordinate2D] = []) async -> [NavRoute] {
+        var locations: [[String: Any]] = [
+            ["lat": start.latitude, "lon": start.longitude]
+        ]
+        for wp in waypoints {
+            locations.append(["lat": wp.latitude, "lon": wp.longitude])
+        }
+        locations.append(["lat": dest.latitude, "lon": dest.longitude])
+        
         let payload: [String: Any] = [
-            "locations": [
-                ["lat": start.latitude, "lon": start.longitude],
-                ["lat": dest.latitude, "lon": dest.longitude]
-            ],
+            "locations": locations,
             "costing": "motorcycle",
             "costing_options": [
                 "motorcycle": [
@@ -182,41 +194,51 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                   let trip = json["trip"] as? [String: Any],
                   let summary = trip["summary"] as? [String: Any],
                   let legs = trip["legs"] as? [[String: Any]],
-                  let firstLeg = legs.first else {
+                  !legs.isEmpty else {
                 return []
             }
             
             let totalDistMeters = (summary["length"] as? Double ?? 0.0) * 1000.0
             let totalTimeSeconds = summary["time"] as? Double ?? 0.0
-            let shapeEncoded = firstLeg["shape"] as? String ?? ""
-            let fullGeometry = Self.decodePolyline6(shapeEncoded)
-            guard !fullGeometry.isEmpty else { return [] }
             
+            var fullGeometry: [CLLocationCoordinate2D] = []
             var steps: [NavRouteStep] = []
-            if let maneuvers = firstLeg["maneuvers"] as? [[String: Any]] {
-                for m in maneuvers {
-                    let instr = m["instruction"] as? String ?? "Follow route"
-                    let lenMeters = (m["length"] as? Double ?? 0.0) * 1000.0
-                    let streetNames = m["street_names"] as? [String]
-                    let road = streetNames?.first ?? ""
-                    let beginIdx = m["begin_shape_index"] as? Int ?? 0
-                    let endIdx = m["end_shape_index"] as? Int ?? (fullGeometry.count - 1)
-                    
-                    let stepCoords: [CLLocationCoordinate2D]
-                    if beginIdx <= endIdx && endIdx < fullGeometry.count {
-                        stepCoords = Array(fullGeometry[beginIdx...endIdx])
-                    } else {
-                        stepCoords = [fullGeometry.last ?? dest]
+            
+            for leg in legs {
+                let shapeEncoded = leg["shape"] as? String ?? ""
+                let legGeometry = Self.decodePolyline6(shapeEncoded)
+                guard !legGeometry.isEmpty else { continue }
+                
+                let baseOffset = fullGeometry.count
+                fullGeometry.append(contentsOf: legGeometry)
+                
+                if let maneuvers = leg["maneuvers"] as? [[String: Any]] {
+                    for m in maneuvers {
+                        let instr = m["instruction"] as? String ?? "Follow route"
+                        let lenMeters = (m["length"] as? Double ?? 0.0) * 1000.0
+                        let streetNames = m["street_names"] as? [String]
+                        let road = streetNames?.first ?? ""
+                        let beginIdx = (m["begin_shape_index"] as? Int ?? 0) + baseOffset
+                        let endIdx = (m["end_shape_index"] as? Int ?? (legGeometry.count - 1)) + baseOffset
+                        
+                        let stepCoords: [CLLocationCoordinate2D]
+                        if beginIdx <= endIdx && endIdx < fullGeometry.count {
+                            stepCoords = Array(fullGeometry[beginIdx...endIdx])
+                        } else {
+                            stepCoords = [fullGeometry.last ?? dest]
+                        }
+                        
+                        steps.append(NavRouteStep(
+                            instructions: instr,
+                            distance: lenMeters,
+                            notice: road.isEmpty ? nil : road,
+                            coordinates: stepCoords
+                        ))
                     }
-                    
-                    steps.append(NavRouteStep(
-                        instructions: instr,
-                        distance: lenMeters,
-                        notice: road.isEmpty ? nil : road,
-                        coordinates: stepCoords
-                    ))
                 }
             }
+            
+            guard !fullGeometry.isEmpty else { return [] }
             
             if steps.isEmpty {
                 steps.append(NavRouteStep(
@@ -227,7 +249,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 ))
             }
             
-            let routeName = destinationTitle ?? "Motorcycle Route"
+            let routeName = waypoints.isEmpty ? "KTM Motorcycle Route" : "KTM Motorcycle Route (\(waypoints.count) stops)"
             let route = NavRoute(
                 id: UUID().uuidString,
                 name: routeName,
@@ -236,7 +258,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 polylineCoordinates: fullGeometry,
                 steps: steps
             )
-            KTMLogCollector.shared.add("[ROUTING] Valhalla motorcycle route calculated: \(Int(totalDistMeters))m, \(steps.count) steps")
+            KTMLogCollector.shared.add("[ROUTING] Valhalla motorcycle route calculated: \(Int(totalDistMeters))m, \(steps.count) steps, \(legs.count) legs")
             return [route]
         } catch {
             KTMLogCollector.shared.add("[ROUTING] Valhalla route request failed/timed out: \(error.localizedDescription)")
@@ -288,53 +310,107 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     
     // MARK: - Tier 2: Native Apple Maps MKDirections (with 3.0s strict timeout)
     
-    private func calculateMKDirectionsRoutes(start: CLLocationCoordinate2D?, dest: CLLocationCoordinate2D) async -> [NavRoute] {
-        let request = MKDirections.Request()
-        if let start = start {
-            request.source = MKMapItem(placemark: MKPlacemark(coordinate: start))
-        } else {
-            request.source = MKMapItem.forCurrentLocation()
-        }
-        request.destination = MKMapItem(placemark: MKPlacemark(coordinate: dest))
-        request.transportType = .automobile
-        request.requestsAlternateRoutes = true
+    private func calculateMKDirectionsRoutes(start: CLLocationCoordinate2D?, dest: CLLocationCoordinate2D, waypoints: [CLLocationCoordinate2D] = []) async -> [NavRoute] {
+        guard let start = start else { return [] }
         
-        return await withThrowingTaskGroup(of: [NavRoute].self) { group in
-            group.addTask {
-                let directions = MKDirections(request: request)
-                let response = try await directions.calculate()
-                if !response.routes.isEmpty {
-                    return response.routes.enumerated().map { (idx, mkRoute) in
-                        let fallbackName = idx == 0 ? "Fastest Route" : "Alternative \(idx + 1)"
-                        let routeName = mkRoute.name.isEmpty ? fallbackName : mkRoute.name
-                        let baseNav = NavRoute(mkRoute: mkRoute)
-                        return NavRoute(
-                            id: UUID().uuidString,
-                            name: routeName,
-                            distance: baseNav.distance,
-                            expectedTravelTime: baseNav.expectedTravelTime,
-                            polylineCoordinates: baseNav.polylineCoordinates,
-                            steps: baseNav.steps
-                        )
+        if waypoints.isEmpty {
+            let request = MKDirections.Request()
+            request.source = MKMapItem(placemark: MKPlacemark(coordinate: start))
+            request.destination = MKMapItem(placemark: MKPlacemark(coordinate: dest))
+            request.transportType = .automobile
+            request.requestsAlternateRoutes = true
+            
+            return await withThrowingTaskGroup(of: [NavRoute].self) { group in
+                group.addTask {
+                    let directions = MKDirections(request: request)
+                    let response = try await directions.calculate()
+                    if !response.routes.isEmpty {
+                        return response.routes.enumerated().map { (idx, mkRoute) in
+                            let fallbackName = idx == 0 ? "KTM Motorcycle Route" : "Motorcycle Route \(idx + 1)"
+                            let routeName = mkRoute.name.isEmpty ? fallbackName : "\(mkRoute.name) (Motorcycle)"
+                            let baseNav = NavRoute(mkRoute: mkRoute)
+                            return NavRoute(
+                                id: UUID().uuidString,
+                                name: routeName,
+                                distance: baseNav.distance,
+                                expectedTravelTime: baseNav.expectedTravelTime,
+                                polylineCoordinates: baseNav.polylineCoordinates,
+                                steps: baseNav.steps
+                            )
+                        }
                     }
+                    return []
+                }
+                
+                group.addTask {
+                    try await Task.sleep(nanoseconds: 3_000_000_000) // 3 seconds timeout
+                    throw CancellationError()
+                }
+                
+                do {
+                    if let first = try await group.next() {
+                        group.cancelAll()
+                        return first
+                    }
+                } catch {
+                    group.cancelAll()
                 }
                 return []
             }
+        } else {
+            // Multi-stop sequential leg calculation
+            let allPoints = [start] + waypoints + [dest]
+            var totalDistance: Double = 0
+            var totalTime: TimeInterval = 0
+            var combinedCoordinates: [CLLocationCoordinate2D] = []
+            var combinedSteps: [NavRouteStep] = []
             
-            group.addTask {
-                try await Task.sleep(nanoseconds: 3_000_000_000) // 3 seconds timeout
-                throw CancellationError()
-            }
-            
-            do {
-                if let first = try await group.next() {
-                    group.cancelAll()
-                    return first
+            for i in 0..<(allPoints.count - 1) {
+                let legStart = allPoints[i]
+                let legEnd = allPoints[i + 1]
+                let isLastLeg = (i == allPoints.count - 2)
+                
+                let request = MKDirections.Request()
+                request.source = MKMapItem(placemark: MKPlacemark(coordinate: legStart))
+                request.destination = MKMapItem(placemark: MKPlacemark(coordinate: legEnd))
+                request.transportType = .automobile
+                
+                do {
+                    let directions = MKDirections(request: request)
+                    let response = try await directions.calculate()
+                    if let best = response.routes.first {
+                        totalDistance += best.distance
+                        totalTime += best.expectedTravelTime
+                        let legNav = NavRoute(mkRoute: best)
+                        combinedCoordinates.append(contentsOf: legNav.polylineCoordinates)
+                        combinedSteps.append(contentsOf: legNav.steps)
+                        
+                        if !isLastLeg {
+                            let stopIndex = i + 1
+                            combinedSteps.append(NavRouteStep(
+                                instructions: "Arrive at Stop \(stopIndex)",
+                                distance: 50.0,
+                                notice: "Waypoint \(stopIndex)",
+                                coordinates: [legEnd]
+                            ))
+                        }
+                    }
+                } catch {
+                    KTMLogCollector.shared.add("[ROUTING] MKDirections leg \(i) failed: \(error.localizedDescription)")
                 }
-            } catch {
-                group.cancelAll()
             }
-            return []
+            
+            guard !combinedCoordinates.isEmpty else { return [] }
+            
+            let multiRoute = NavRoute(
+                id: UUID().uuidString,
+                name: "KTM Motorcycle Route (\(waypoints.count) stops)",
+                distance: totalDistance,
+                expectedTravelTime: totalTime,
+                polylineCoordinates: combinedCoordinates,
+                steps: combinedSteps
+            )
+            return [multiRoute]
         }
     }
     
@@ -582,19 +658,6 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 locationManager.showsBackgroundLocationIndicator = true
             }
             locationManager.startUpdatingLocation()
-            
-            // Check if Navigation Simulator is enabled in Settings
-            let isSimEnabled = UserDefaults.standard.bool(forKey: "enable_nav_simulator")
-            if isSimEnabled {
-                await MainActor.run {
-                    NavigationSimulatorManager.shared.startSimulation(
-                        route: route,
-                        mapKitProvider: self,
-                        polylineCoords: self.routePolylineCoordinates,
-                        stepIndices: self.stepPolylineIndices
-                    )
-                }
-            }
             
             // Determine initial upcoming maneuver step
             let initialTargetIdx: Int
@@ -963,6 +1026,13 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         clean = clean.replacingOccurrences(of: "Bear right", with: "Keep right", options: .caseInsensitive)
         clean = clean.replacingOccurrences(of: "Slight left", with: "Keep left", options: .caseInsensitive)
         clean = clean.replacingOccurrences(of: "Slight right", with: "Keep right", options: .caseInsensitive)
+        
+        let pattern = #"^(?:(?:\b(?:in\s+)?\d+(?:[.,]\d+)?\s*(?:m|km|mi|ft|miles|feet)\b)\s*[•·\-\|:]\s*)+"#
+        if let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) {
+            let range = NSRange(clean.startIndex..., in: clean)
+            clean = regex.stringByReplacingMatches(in: clean, options: [], range: range, withTemplate: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         return clean
     }
 
@@ -1206,10 +1276,6 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
 extension MapKitProvider: CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let location = locations.last, isActive else { return }
-        
-        let isSimEnabled = UserDefaults.standard.bool(forKey: "enable_nav_simulator")
-        if isSimEnabled { return } // Ignore physical hardware GPS when simulator is active
-        
         updateNavigation(with: location)
     }
     

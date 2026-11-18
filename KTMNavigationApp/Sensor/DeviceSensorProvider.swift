@@ -1,10 +1,11 @@
 import Foundation
 import CoreLocation
+import CoreMotion
 import Combine
 import UIKit
 import os.log
 
-/// Tracks device GPS location, heading (compass), altitude, and temperature.
+/// Tracks device GPS location, heading (compass), altitude, temperature, and real-time motorcycle lean angle (CoreMotion).
 /// Manages continuous high-accuracy background location strictly during active navigation or ride recording,
 /// releasing background location tracking when idle so the Dynamic Island / status bar location icon disappears.
 final class DeviceSensorProvider: NSObject, ObservableObject {
@@ -15,7 +16,21 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
     @Published var altitude: Int = 0
     @Published var temperature: Int = 24 // Fallback ambient temp
     
+    // ─── Real-Time Lean Angle Tracking ────────────────────────────────
+    @Published var currentLeanAngle: Double = 0.0 // Signed: negative = Left, positive = Right
+    @Published var maxLeanLeft: Double = 0.0      // Positive degrees
+    @Published var maxLeanRight: Double = 0.0     // Positive degrees
+    @Published var isMotionAvailable: Bool = false
+    @Published var zeroCalibrationOffset: Double = 0.0
+    
     private let locationManager = CLLocationManager()
+    private let motionManager = CMMotionManager()
+    private let zeroCalibrationKey = "ktm_lean_zero_offset"
+    
+    private var rawLeanDegrees: Double = 0.0
+    private var filteredLeanDegrees: Double = 0.0
+    private var isMotionTrackingActive = false
+    
     private let logger = Logger(subsystem: "com.ktmnav.ios", category: "DeviceSensorProvider")
     private var isHighAccuracyActive = false
     
@@ -27,9 +42,13 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
         locationManager.headingFilter = 3 // 3 degrees
         locationManager.pausesLocationUpdatesAutomatically = true
         
+        self.zeroCalibrationOffset = UserDefaults.standard.double(forKey: zeroCalibrationKey)
+        self.isMotionAvailable = motionManager.isDeviceMotionAvailable
+        
         locationManager.requestWhenInUseAuthorization()
         locationManager.startUpdatingLocation()
         locationManager.startUpdatingHeading()
+        startMotionUpdates()
         
         NotificationCenter.default.addObserver(self, selector: #selector(handleDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleWillEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -37,6 +56,84 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
     
     deinit {
         NotificationCenter.default.removeObserver(self)
+    }
+    
+    /// Starts 30Hz high-frequency CoreMotion updates for motorcycle lean angle tracking.
+    func startMotionUpdates() {
+        guard motionManager.isDeviceMotionAvailable, !isMotionTrackingActive else { return }
+        motionManager.deviceMotionUpdateInterval = 1.0 / 30.0
+        isMotionTrackingActive = true
+        
+        motionManager.startDeviceMotionUpdates(using: .xArbitraryCorrectedZVertical, to: .main) { [weak self] motion, error in
+            guard let self = self, let motion = motion else { return }
+            self.processMotion(motion)
+        }
+        logger.info("[SENSORS] Started CoreMotion device motion updates for lean angle tracking")
+    }
+    
+    /// Stops CoreMotion updates to preserve device battery when app is idle in background.
+    func stopMotionUpdates() {
+        guard isMotionTrackingActive else { return }
+        motionManager.stopDeviceMotionUpdates()
+        isMotionTrackingActive = false
+        logger.info("[SENSORS] Stopped CoreMotion device motion updates")
+    }
+    
+    /// Calibrates the current phone mount angle as 0° (upright bike reference).
+    func calibrateZero() {
+        zeroCalibrationOffset = rawLeanDegrees
+        UserDefaults.standard.set(zeroCalibrationOffset, forKey: zeroCalibrationKey)
+        currentLeanAngle = 0.0
+        logger.info("[LEAN] Calibrated zero baseline offset: \(self.zeroCalibrationOffset)°")
+    }
+    
+    /// Resets the session maximum left and right peak lean angles.
+    func resetPeaks() {
+        maxLeanLeft = 0.0
+        maxLeanRight = 0.0
+        logger.info("[LEAN] Reset peak lean angles to 0°")
+    }
+    
+    private func processMotion(_ motion: CMDeviceMotion) {
+        let gx = motion.gravity.x
+        let gy = motion.gravity.y
+        let gz = motion.gravity.z
+        
+        // Handle landscape vs portrait handlebar phone mount
+        let isLandscape = abs(gx) > abs(gy) && abs(gx) > 0.5
+        let rawAngleRad: Double
+        if isLandscape {
+            rawAngleRad = atan2(gy, sqrt(gx * gx + gz * gz))
+        } else {
+            rawAngleRad = atan2(gx, sqrt(gy * gy + gz * gz))
+        }
+        
+        let rawDegrees = rawAngleRad * (180.0 / .pi)
+        self.rawLeanDegrees = rawDegrees
+        
+        let calibrated = rawDegrees - self.zeroCalibrationOffset
+        let clamped = max(-65.0, min(65.0, calibrated))
+        
+        // Low-pass exponential moving average (EMA) filter to reject motorcycle engine vibration
+        self.filteredLeanDegrees = 0.25 * clamped + 0.75 * self.filteredLeanDegrees
+        
+        let rounded = (self.filteredLeanDegrees * 10.0).rounded() / 10.0
+        self.currentLeanAngle = rounded
+        
+        // Only record peak lean angles when motorcycle is in motion (> 2.5 m/s = ~9 km/h)
+        let speed = self.location?.speed ?? 0.0
+        if speed > 2.5 {
+            if rounded < -2.0 {
+                let absLeft = abs(rounded)
+                if absLeft > self.maxLeanLeft {
+                    self.maxLeanLeft = absLeft
+                }
+            } else if rounded > 2.0 {
+                if rounded > self.maxLeanRight {
+                    self.maxLeanRight = rounded
+                }
+            }
+        }
     }
     
     func requestPermissions() {
@@ -116,13 +213,20 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
                 self.locationManager.pausesLocationUpdatesAutomatically = false
                 self.locationManager.startUpdatingLocation()
                 self.locationManager.startUpdatingHeading()
+                
+                if RideRecorder.shared.isRecording {
+                    self.startMotionUpdates()
+                } else {
+                    self.stopMotionUpdates()
+                }
                 self.logger.info("[SENSORS] App entered background with active session — continuous background tracking PRESERVED")
             } else {
                 self.locationManager.allowsBackgroundLocationUpdates = false
                 self.locationManager.showsBackgroundLocationIndicator = false
                 self.locationManager.stopUpdatingLocation()
                 self.locationManager.stopUpdatingHeading()
-                self.logger.info("[SENSORS] App entered background while idle — paused location updates to release Dynamic Island icon")
+                self.stopMotionUpdates()
+                self.logger.info("[SENSORS] App entered background while idle — paused location & motion updates")
             }
         }
     }
@@ -130,10 +234,11 @@ final class DeviceSensorProvider: NSObject, ObservableObject {
     @objc private func handleWillEnterForeground() {
         locationManager.startUpdatingLocation()
         locationManager.startUpdatingHeading()
+        startMotionUpdates()
         Task { @MainActor in
             self.refreshTrackingState()
         }
-        logger.info("[SENSORS] App entered foreground — refreshed location updates")
+        logger.info("[SENSORS] App entered foreground — refreshed location & motion updates")
     }
 }
 
@@ -148,6 +253,7 @@ extension DeviceSensorProvider: CLLocationManagerDelegate {
             self.altitude = Int(loc.altitude)
             
             // Forward real-time GPS coordinate to RideRecorder if recording is active
+            let currentLean = Float(self.currentLeanAngle)
             Task { @MainActor in
                 if RideRecorder.shared.isRecording {
                     RideRecorder.shared.recordPoint(
@@ -155,7 +261,8 @@ extension DeviceSensorProvider: CLLocationManagerDelegate {
                         longitude: loc.coordinate.longitude,
                         altitude: loc.altitude,
                         speed: Float(max(0, loc.speed)),
-                        heading: Float(max(0, loc.course))
+                        heading: Float(max(0, loc.course)),
+                        leanAngle: currentLean
                     )
                 }
             }
