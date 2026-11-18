@@ -93,6 +93,11 @@
 		F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */; };
 		KTMIMG01000000000000002 /* img_ktm_enduro_390.png in Resources */ = {isa = PBXBuildFile; fileRef = KTMIMG01000000000000001 /* img_ktm_enduro_390.png */; };
 		KTMIMG01000000000000004 /* img_ktm_smc_r.png in Resources */ = {isa = PBXBuildFile; fileRef = KTMIMG01000000000000003 /* img_ktm_smc_r.png */; };
+		KTMFNT01000000000000002 /* BlenderPro-Heavy.otf in Resources */ = {isa = PBXBuildFile; fileRef = KTMFNT01000000000000001 /* BlenderPro-Heavy.otf */; };
+		KTMFNT01000000000000004 /* BlenderPro-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = KTMFNT01000000000000003 /* BlenderPro-Bold.otf */; };
+		KTMFNT01000000000000006 /* BlenderPro-Medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = KTMFNT01000000000000005 /* BlenderPro-Medium.otf */; };
+		KTMFNT01000000000000008 /* BlenderPro-Book.otf in Resources */ = {isa = PBXBuildFile; fileRef = KTMFNT01000000000000007 /* BlenderPro-Book.otf */; };
+		KTMFNT01000000000000010 /* BlenderPro-BookItalic.otf in Resources */ = {isa = PBXBuildFile; fileRef = KTMFNT01000000000000009 /* BlenderPro-BookItalic.otf */; };
 		F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001D82A2EAE2F00000001 /* RideConnect.png */; };
 		F1F001EA2A2EAE2F00000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1F001E92A2EAE2F00000001 /* Assets.xcassets */; };
 		F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */ = {isa = PBXBuildFile; fileRef = F1F001EC2A2EAE2F00000001 /* AppLogo.png */; };
@@ -152,6 +157,11 @@
 		F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_duke_250.png; sourceTree = "<group>"; };
 		KTMIMG01000000000000001 /* img_ktm_enduro_390.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_enduro_390.png; sourceTree = "<group>"; };
 		KTMIMG01000000000000003 /* img_ktm_smc_r.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = img_ktm_smc_r.png; sourceTree = "<group>"; };
+		KTMFNT01000000000000001 /* BlenderPro-Heavy.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = BlenderPro-Heavy.otf; sourceTree = "<group>"; };
+		KTMFNT01000000000000003 /* BlenderPro-Bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = BlenderPro-Bold.otf; sourceTree = "<group>"; };
+		KTMFNT01000000000000005 /* BlenderPro-Medium.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = BlenderPro-Medium.otf; sourceTree = "<group>"; };
+		KTMFNT01000000000000007 /* BlenderPro-Book.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = BlenderPro-Book.otf; sourceTree = "<group>"; };
+		KTMFNT01000000000000009 /* BlenderPro-BookItalic.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = BlenderPro-BookItalic.otf; sourceTree = "<group>"; };
 		F1F001D72A2EAE2F00000009 /* TurnIcon.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TurnIcon.swift; sourceTree = "<group>"; };
 		F1F001D82A2EAE2F00000001 /* RideConnect.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = RideConnect.png; sourceTree = "<group>"; };
 		F1F001E92A2EAE2F00000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -505,6 +515,11 @@
 				F1F001D62A2EAE2F00000001 /* img_ktm_duke_250.png */,
 				KTMIMG01000000000000001 /* img_ktm_enduro_390.png */,
 				KTMIMG01000000000000003 /* img_ktm_smc_r.png */,
+				KTMFNT01000000000000001 /* BlenderPro-Heavy.otf */,
+				KTMFNT01000000000000003 /* BlenderPro-Bold.otf */,
+				KTMFNT01000000000000005 /* BlenderPro-Medium.otf */,
+				KTMFNT01000000000000007 /* BlenderPro-Book.otf */,
+				KTMFNT01000000000000009 /* BlenderPro-BookItalic.otf */,
 				F1F001D82A2EAE2F00000001 /* RideConnect.png */,
 				F1F001EC2A2EAE2F00000001 /* AppLogo.png */,
 				G1F001EF2A2EAE2F00000001 /* img_guide_step_9.png */,
@@ -858,6 +873,11 @@
 				F1F001D72A2EAE2F00000001 /* img_ktm_duke_250.png in Resources */,
 				KTMIMG01000000000000002 /* img_ktm_enduro_390.png in Resources */,
 				KTMIMG01000000000000004 /* img_ktm_smc_r.png in Resources */,
+				KTMFNT01000000000000002 /* BlenderPro-Heavy.otf in Resources */,
+				KTMFNT01000000000000004 /* BlenderPro-Bold.otf in Resources */,
+				KTMFNT01000000000000006 /* BlenderPro-Medium.otf in Resources */,
+				KTMFNT01000000000000008 /* BlenderPro-Book.otf in Resources */,
+				KTMFNT01000000000000010 /* BlenderPro-BookItalic.otf in Resources */,
 				F1F001D92A2EAE2F00000001 /* RideConnect.png in Resources */,
 				F1F001EB2A2EAE2F00000001 /* AppLogo.png in Resources */,
 				F1F001ED2A2EAE2F00000001 /* splash_text_logo.png in Resources */,

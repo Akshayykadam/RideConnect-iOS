@@ -116,12 +116,8 @@ struct NavigationTabView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(
-                        KTMCutCornerShape(cutSize: 8)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(Color(red: 0.16, green: 0.08, blue: 0.08).opacity(0.96))
-                    )
-                    .overlay(
-                        KTMCutCornerShape(cutSize: 8)
-                            .stroke(KTMColors.orange.opacity(0.6), lineWidth: 1)
                     )
                     .padding(.horizontal, 16)
                     .padding(.top, 4)
@@ -130,7 +126,7 @@ struct NavigationTabView: View {
                 
                 if viewModel.navState != .idle {
                     if let update = viewModel.currentUpdate {
-                        // Active Navigation Turn HUD (2-Cut Corner)
+                        // Active Navigation Turn HUD
                         ActiveNavigationHudBanner(update: update) {
                             KTMHaptics.medium()
                             viewModel.stopNavigation()
@@ -166,19 +162,15 @@ struct NavigationTabView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                         .background(
-                            KTMCutCornerShape(cutSize: 10)
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.94))
-                        )
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 10)
-                                .stroke(Color.white.opacity(0.12), lineWidth: 1)
                         )
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                     }
                 } else if !viewModel.isPickingDestinationOnMap && !viewModel.isPickingOriginOnMap {
                     Group {
-                        // ─── Dual Origin-Destination Route Planner (Uber-style 2-Cut) ──
+                        // ─── Dual Origin-Destination Route Planner ──
                         DualRoutePlannerHeader(
                             viewModel: viewModel,
                             isOriginFocused: $isOriginFocused,
@@ -209,7 +201,7 @@ struct NavigationTabView: View {
                         .padding(.top, 8)
                         .transition(.move(edge: .top).combined(with: .opacity))
                     
-                    // Search Suggestions Dropdown (2-Cut Corner)
+                    // Search Suggestions Dropdown
                     if !viewModel.searchResults.isEmpty {
                         ScrollView {
                             VStack(spacing: 0) {
@@ -229,12 +221,8 @@ struct NavigationTabView: View {
                         }
                         .frame(maxHeight: 220)
                         .background(
-                            KTMCutCornerShape(cutSize: 10)
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
-                        )
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 10)
-                                .stroke(Color.white.opacity(0.12), lineWidth: 1)
                         )
                         .padding(.horizontal, 16)
                         .padding(.top, 2)
@@ -289,12 +277,8 @@ struct NavigationTabView: View {
                             }
                         }
                         .background(
-                            KTMCutCornerShape(cutSize: 10)
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
-                        )
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 10)
-                                .stroke(Color.white.opacity(0.12), lineWidth: 1)
                         )
                         .padding(.horizontal, 16)
                         .padding(.top, 2)
@@ -363,22 +347,14 @@ struct NavigationTabView: View {
                                     .foregroundColor(KTMColors.orange)
                                     .frame(width: 32, height: 32)
                                     .background(KTMColors.surface)
-                                    .clipShape(KTMCutCornerShape(cutSize: 6))
-                                    .overlay(
-                                        KTMCutCornerShape(cutSize: 6)
-                                            .stroke(KTMColors.orange.opacity(0.4), lineWidth: 1)
-                                    )
+                                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             }
                         }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .background(
-                            KTMCutCornerShape(cutSize: 8)
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .fill(Color(red: 0.10, green: 0.11, blue: 0.13).opacity(0.95))
-                        )
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 8)
-                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 1)
                         )
                         
                         // Straggler Alert HUD Banner
@@ -400,11 +376,7 @@ struct NavigationTabView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                             .background(Color(red: 0.2, green: 0.15, blue: 0.0))
-                            .clipShape(KTMCutCornerShape(cutSize: 6))
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 6)
-                                    .stroke(Color(red: 1.0, green: 0.7, blue: 0.0), lineWidth: 1)
-                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                         
                         // Leader Destination Sync Interactive Banner
@@ -439,7 +411,7 @@ struct NavigationTabView: View {
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background(KTMColors.orange)
-                                .clipShape(KTMCutCornerShape(cutSize: 4))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                 
                                 Button(action: {
                                     KTMHaptics.light()
@@ -454,11 +426,7 @@ struct NavigationTabView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                             .background(Color(red: 0.10, green: 0.12, blue: 0.16))
-                            .clipShape(KTMCutCornerShape(cutSize: 6))
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 6)
-                                    .stroke(KTMColors.orange.opacity(0.8), lineWidth: 1)
-                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                     }
                     .padding(.horizontal, 16)
@@ -693,6 +661,34 @@ struct NavigationTabView: View {
     }
 }
 
+// ─── Custom Vector Map Pin Shape ─────────────────────────────────────
+
+struct ModernMapPinShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let path = CGMutablePath()
+        let width = rect.width
+        let radius = width / 2.0
+        let center = CGPoint(x: rect.midX, y: rect.minY + radius)
+        let tip = CGPoint(x: rect.midX, y: rect.maxY)
+        let d = tip.y - center.y
+        
+        guard d > radius else {
+            path.addEllipse(in: rect)
+            return Path(path)
+        }
+        
+        let sinTheta = radius / d
+        let theta = asin(sinTheta)
+        let rightAngle = CGFloat(Double.pi / 2 - theta)
+        let leftAngle = CGFloat(Double.pi / 2 + theta)
+        
+        path.addArc(center: center, radius: radius, startAngle: rightAngle, endAngle: leftAngle, clockwise: true)
+        path.addLine(to: tip)
+        path.closeSubpath()
+        return Path(path)
+    }
+}
+
 // ─── Android-Style Center Fixed Pin Crosshair HUD ────────────────────
 
 struct CenterFixedPinCrosshairView: View {
@@ -708,30 +704,32 @@ struct CenterFixedPinCrosshairView: View {
             Color.clear
             
             ZStack {
-                // Subtle ground shadow right where the needle meets the ground
+                // Ground shadow right where the needle meets the ground
                 Ellipse()
-                    .fill(Color.black.opacity(0.35))
+                    .fill(Color.black.opacity(0.38))
                     .frame(width: 14, height: 6)
-                    .offset(y: 1)
                 
-                // Classic Basic Pin
-                VStack(spacing: 0) {
-                    ZStack {
-                        Image(systemName: isOrigin ? "location.north.circle.fill" : "mappin")
-                            .font(.system(size: 40, weight: .bold))
-                            .foregroundColor(pinColor)
-                        
-                        if !isOrigin {
-                            // Solid eye inside the pin head
-                            Circle()
-                                .fill(Color.white)
-                                .frame(width: 8, height: 8)
-                                .offset(y: -8)
-                        }
-                    }
-                    .shadow(color: Color.black.opacity(0.35), radius: 4, x: 0, y: 2)
+                // Sleek, perfectly concentric Vector Map Pin
+                ZStack(alignment: .top) {
+                    ModernMapPinShape()
+                        .fill(
+                            LinearGradient(
+                                colors: [pinColor.opacity(0.95), pinColor],
+                                startPoint: .top, endPoint: .bottom
+                            )
+                        )
+                        .frame(width: 30, height: 42)
+                        .shadow(color: Color.black.opacity(0.35), radius: 5, x: 0, y: 3)
+                    
+                    // Concentric white inner center dot
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 10, height: 10)
+                        .padding(.top, 10)
+                        .shadow(color: Color.black.opacity(0.2), radius: 1, x: 0, y: 1)
                 }
-                .offset(y: -20)
+                .frame(width: 30, height: 42)
+                .offset(y: -21)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
@@ -750,7 +748,7 @@ struct CenterPinConfirmationCard: View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
                 ZStack {
-                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .fill((isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange).opacity(0.18))
                         .frame(width: 38, height: 38)
                     Image(systemName: isOrigin ? "location.north.circle.fill" : "mappin.circle.fill")
@@ -778,7 +776,7 @@ struct CenterPinConfirmationCard: View {
                 }
             }
             
-            // Confirm Button (2-Cut Chamfer)
+            // Confirm Button
             Button(action: onConfirm) {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
@@ -796,18 +794,14 @@ struct CenterPinConfirmationCard: View {
                         startPoint: .leading, endPoint: .trailing
                     )
                 )
-                .clipShape(KTMCutCornerShape(cutSize: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .shadow(color: (isOrigin ? Color(red: 0.0, green: 0.82, blue: 0.95) : KTMColors.orange).opacity(0.4), radius: 8, x: 0, y: 4)
             }
         }
         .padding(16)
         .background(
-            KTMCutCornerShape(cutSize: 14)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
-        )
-        .overlay(
-            KTMCutCornerShape(cutSize: 14)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
         )
         .padding(.horizontal, 16)
         .padding(.bottom, 114)
@@ -829,7 +823,7 @@ struct DualRoutePlannerHeader: View {
     
     var body: some View {
         VStack(spacing: 8) {
-            if viewModel.isRoutePlannerExpanded || viewModel.selectedOrigin != nil {
+            if viewModel.isRoutePlannerExpanded {
                 // ─── Expanded Dual Input Box (Uber Style) ───
                 VStack(spacing: 8) {
                     // Header Row with Title & Exit / Collapse Button
@@ -865,7 +859,7 @@ struct DualRoutePlannerHeader: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(Color.white.opacity(0.08))
-                            .clipShape(KTMCutCornerShape(cutSize: 4))
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
                     }
                     .padding(.bottom, 2)
@@ -902,7 +896,7 @@ struct DualRoutePlannerHeader: View {
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 3)
                                     .background(Color(red: 0.0, green: 0.82, blue: 0.95).opacity(0.18))
-                                    .clipShape(KTMCutCornerShape(cutSize: 4))
+                                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                             }
                         } else {
                             Button(action: onPickStartOnMap) {
@@ -916,11 +910,7 @@ struct DualRoutePlannerHeader: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(Color.white.opacity(0.06))
-                    .clipShape(KTMCutCornerShape(cutSize: 6))
-                    .overlay(
-                        KTMCutCornerShape(cutSize: 6)
-                            .stroke(isOriginFocused ? Color(red: 0.0, green: 0.82, blue: 0.95).opacity(0.6) : Color.clear, lineWidth: 1)
-                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     
                     // 2. Connector, Add Stop & Swap Buttons
                     HStack {
@@ -954,7 +944,7 @@ struct DualRoutePlannerHeader: View {
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background(Color(red: 0.0, green: 0.82, blue: 0.95).opacity(0.16))
-                                .clipShape(KTMCutCornerShape(cutSize: 4))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                             }
                         }
                         
@@ -975,7 +965,7 @@ struct DualRoutePlannerHeader: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(KTMColors.orange.opacity(0.16))
-                            .clipShape(KTMCutCornerShape(cutSize: 4))
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                         }
                     }
                     
@@ -1031,11 +1021,7 @@ struct DualRoutePlannerHeader: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .background(Color.white.opacity(0.06))
-                        .clipShape(KTMCutCornerShape(cutSize: 6))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 6)
-                                .stroke(focusedWaypointId == waypoint.id ? KTMColors.orange.opacity(0.6) : Color.clear, lineWidth: 1)
-                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     
                     // 3. Destination Row — Editable Input
@@ -1081,25 +1067,17 @@ struct DualRoutePlannerHeader: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     .background(Color.white.opacity(0.06))
-                    .clipShape(KTMCutCornerShape(cutSize: 6))
-                    .overlay(
-                        KTMCutCornerShape(cutSize: 6)
-                            .stroke(isDestFocused ? KTMColors.orange.opacity(0.6) : Color.clear, lineWidth: 1)
-                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                .padding(12)
+                .padding(14)
                 .background(
-                    KTMCutCornerShape(cutSize: 12)
-                        .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
-                )
-                .overlay(
-                    KTMCutCornerShape(cutSize: 12)
-                        .stroke(Color.white.opacity(0.15), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.96))
                 )
                 .padding(.horizontal, 16)
-                .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 6)
+                .shadow(color: Color.black.opacity(0.45), radius: 12, x: 0, y: 6)
             } else {
-                // ─── Compact Search Capsule (Corner Cut) ───
+                // ─── Compact Search Capsule ───
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass")
                         .foregroundColor(KTMColors.orange)
@@ -1139,7 +1117,7 @@ struct DualRoutePlannerHeader: View {
                     // Paste Link/Address Button
                     Button(action: onPaste) {
                         ZStack {
-                            KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .fill(KTMColors.orange.opacity(0.18))
                                 .frame(width: 32, height: 32)
                             
@@ -1152,12 +1130,8 @@ struct DualRoutePlannerHeader: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .background(
-                    KTMCutCornerShape(cutSize: 10)
-                        .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.94))
-                )
-                .overlay(
-                    KTMCutCornerShape(cutSize: 10)
-                        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.94))
                 )
                 .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 6)
                 .padding(.horizontal, 16)
@@ -1238,7 +1212,7 @@ struct RoutePreviewBottomCard: View {
                                             .padding(.horizontal, 6)
                                             .padding(.vertical, 3)
                                             .background(isSelected ? KTMColors.orange : KTMColors.orange.opacity(0.18))
-                                            .clipShape(KTMCutCornerShape(cutSize: 4))
+                                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                         
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(routeBadgeTitle(route: route, index: idx))
@@ -1262,12 +1236,8 @@ struct RoutePreviewBottomCard: View {
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 8)
                                     .background(
-                                        KTMCutCornerShape(cutSize: 6)
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
                                             .fill(isSelected ? KTMColors.orange.opacity(0.16) : Color.white.opacity(0.05))
-                                    )
-                                    .overlay(
-                                        KTMCutCornerShape(cutSize: 6)
-                                            .stroke(isSelected ? KTMColors.orange : Color.white.opacity(0.12), lineWidth: isSelected ? 1.5 : 1)
                                     )
                                 }
                             }
@@ -1276,7 +1246,7 @@ struct RoutePreviewBottomCard: View {
                     }
                 }
             } else if viewModel.routePreviewDistanceMeters > 0 {
-                // Distance & ETA Stat Pills (2-Cut Styling)
+                // Distance & ETA Stat Pills
                 HStack(spacing: 12) {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.triangle.swap")
@@ -1289,7 +1259,7 @@ struct RoutePreviewBottomCard: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(Color.white.opacity(0.06))
-                    .clipShape(KTMCutCornerShape(cutSize: 6))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     
                     HStack(spacing: 6) {
                         Image(systemName: "clock.fill")
@@ -1302,13 +1272,13 @@ struct RoutePreviewBottomCard: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(Color.white.opacity(0.06))
-                    .clipShape(KTMCutCornerShape(cutSize: 6))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     
                     Spacer()
                 }
             }
             
-            // Start Navigation Button (2-Cut Corner)
+            // Start Navigation Button
             Button(action: onStart) {
                 HStack(spacing: 8) {
                     Image(systemName: "location.fill")
@@ -1326,18 +1296,14 @@ struct RoutePreviewBottomCard: View {
                         startPoint: .leading, endPoint: .trailing
                     )
                 )
-                .clipShape(KTMCutCornerShape(cutSize: 8))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .shadow(color: KTMColors.orange.opacity(0.4), radius: 8, x: 0, y: 4)
             }
         }
         .padding(18)
         .background(
-            KTMCutCornerShape(cutSize: 16)
-                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
-        )
-        .overlay(
-            KTMCutCornerShape(cutSize: 16)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.96))
         )
         .padding(.horizontal, 16)
         .padding(.bottom, 114)
@@ -1360,28 +1326,29 @@ struct ActiveNavigationHudBanner: View {
     let onStop: () -> Void
     
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
+            // High-contrast 2024 TFT White Turn Arrow
             ZStack {
-                KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .fill(KTMColors.orange.opacity(0.18))
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color(red: 0.12, green: 0.13, blue: 0.16))
                     .frame(width: 48, height: 48)
                 
                 Image(systemName: update.turnIcon.sfSymbolName)
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundColor(KTMColors.orange)
+                    .font(.system(size: 26, weight: .black))
+                    .foregroundColor(.white)
             }
             
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(UnitFormatter.formatDistance(meters: update.distanceToTurnMeters))
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundColor(KTMColors.orange)
+                        .font(KTMFonts.titleLarge(size: 19))
+                        .foregroundColor(.white)
                     
                     Text("•")
-                        .foregroundColor(Color.white.opacity(0.3))
+                        .foregroundColor(Color.white.opacity(0.35))
                     
                     Text(cleanInstruction(update.turnInstruction).uppercased())
-                        .font(.system(size: 13, weight: .bold))
+                        .font(KTMFonts.tftHeader(size: 12))
                         .foregroundColor(.white)
                         .lineLimit(1)
                 }
@@ -1389,16 +1356,16 @@ struct ActiveNavigationHudBanner: View {
                 HStack(spacing: 6) {
                     HStack(spacing: 3) {
                         Image(systemName: "motorcycle")
-                            .font(.system(size: 9, weight: .bold))
-                        Text("KTM MOTORCYCLE ROUTE")
-                            .font(.system(size: 9, weight: .black))
-                            .tracking(0.5)
+                            .font(.system(size: 8.5, weight: .bold))
+                        Text("KTM TFT NAVIGATION")
+                            .font(KTMFonts.tftHeader(size: 8.5))
+                            .tracking(0.6)
                     }
                     .foregroundColor(KTMColors.orange)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(KTMColors.orange.opacity(0.18))
-                    .clipShape(KTMCutCornerShape(cutSize: 3))
+                    .clipShape(RoundedRectangle(cornerRadius: 3))
                     
                     if !update.turnExtraInfo.isEmpty && update.turnExtraInfo != "KTM Motorcycle Route" && update.turnExtraInfo != "KTM Navigation" {
                         Text("•")
@@ -1406,7 +1373,7 @@ struct ActiveNavigationHudBanner: View {
                             .font(.system(size: 9))
                         
                         Text(update.turnExtraInfo)
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 10.5, weight: .medium))
                             .foregroundColor(Color.white.opacity(0.7))
                             .lineLimit(1)
                     }
@@ -1417,26 +1384,22 @@ struct ActiveNavigationHudBanner: View {
             
             Button(action: onStop) {
                 ZStack {
-                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(Color(red: 0.15, green: 0.16, blue: 0.18))
                         .frame(width: 36, height: 36)
                     
                     Image(systemName: "xmark")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(Color.white.opacity(0.7))
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(Color.white.opacity(0.75))
                 }
             }
         }
-        .padding(14)
+        .padding(12)
         .background(
-            KTMCutCornerShape(cutSize: 12)
-                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.96))
         )
-        .overlay(
-            KTMCutCornerShape(cutSize: 12)
-                .stroke(KTMColors.orange.opacity(0.35), lineWidth: 1.2)
-        )
-        .shadow(color: Color.black.opacity(0.5), radius: 12, x: 0, y: 6)
+        .shadow(color: Color.black.opacity(0.55), radius: 12, x: 0, y: 6)
     }
     
     private func cleanInstruction(_ text: String) -> String {
@@ -1491,23 +1454,19 @@ struct ActiveNavigationMetricsCard: View {
             }
             .padding(.horizontal, 6)
         }
-        .padding(16)
+        .padding(14)
         .background(
-            KTMCutCornerShape(cutSize: 14)
-                .fill(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.96))
-        )
-        .overlay(
-            KTMCutCornerShape(cutSize: 14)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.96))
         )
         .padding(.horizontal, 16)
         .padding(.bottom, 114)
-        .shadow(color: Color.black.opacity(0.5), radius: 16, x: 0, y: 8)
+        .shadow(color: Color.black.opacity(0.55), radius: 16, x: 0, y: 8)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
 
-// ─── Premium Cut-Corner Map Action Button ────────────────────────────
+// ─── Premium Map Action Button ───────────────────────────────────────
 
 struct PremiumMapButton: View {
     let icon: String
@@ -1515,22 +1474,22 @@ struct PremiumMapButton: View {
     let action: () -> Void
     
     var body: some View {
-        Button(action: action) {
+        Button(action: {
+            KTMHaptics.light()
+            action()
+        }) {
             ZStack {
-                KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .fill(Color(red: 0.10, green: 0.11, blue: 0.13).opacity(0.94))
-                    .frame(width: 44, height: 44)
-                
-                KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .stroke(isActive ? KTMColors.orange : Color.white.opacity(0.15), lineWidth: 1.2)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(isActive ? KTMColors.orange.opacity(0.22) : Color(red: 0.10, green: 0.11, blue: 0.14).opacity(0.92))
                     .frame(width: 44, height: 44)
                 
                 Image(systemName: icon)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(isActive ? KTMColors.orange : .white)
             }
-            .shadow(color: Color.black.opacity(0.35), radius: 6, x: 0, y: 3)
+            .shadow(color: isActive ? KTMColors.orange.opacity(0.25) : Color.black.opacity(0.35), radius: 6, x: 0, y: 2)
         }
+        .buttonStyle(KTMTactileButtonStyle())
     }
 }
 
@@ -1542,18 +1501,18 @@ struct StatBox: View {
     let icon: String
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 8.5, weight: .bold))
                     .foregroundColor(KTMColors.orange)
-                Text(label)
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundColor(Color.white.opacity(0.5))
+                Text(label.uppercased())
+                    .font(KTMFonts.tftHeader(size: 8.5))
+                    .foregroundColor(Color.white.opacity(0.55))
             }
             
             Text(value)
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 14, weight: .bold, design: .monospaced))
                 .foregroundColor(.white)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

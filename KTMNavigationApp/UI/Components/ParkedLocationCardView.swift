@@ -21,7 +21,7 @@ struct ParkedLocationCardView: View {
                 
                 Spacer()
                 
-                // Parked Status Badge (2-Side Cut Pill)
+                // Parked Status Badge
                 HStack(spacing: 4) {
                     Circle()
                         .fill(KTMColors.orange)
@@ -35,12 +35,8 @@ struct ParkedLocationCardView: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(
-                    KTMCutCornerShape(cutSize: 4, topLeading: true, topTrailing: false, bottomLeading: false, bottomTrailing: true)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(KTMColors.orange.opacity(0.16))
-                )
-                .overlay(
-                    KTMCutCornerShape(cutSize: 4, topLeading: true, topTrailing: false, bottomLeading: false, bottomTrailing: true)
-                        .stroke(KTMColors.orange.opacity(0.4), lineWidth: 0.8)
                 )
                 
                 // Close Button
@@ -104,18 +100,14 @@ struct ParkedLocationCardView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(
-                        KTMCutCornerShape(cutSize: 4, topLeading: true, topTrailing: false, bottomLeading: false, bottomTrailing: true)
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
                             .fill(KTMColors.orange.opacity(0.14))
-                    )
-                    .overlay(
-                        KTMCutCornerShape(cutSize: 4, topLeading: true, topTrailing: false, bottomLeading: false, bottomTrailing: true)
-                            .stroke(KTMColors.orange.opacity(0.3), lineWidth: 0.8)
                     )
                     .padding(.leading, 28)
                 }
             }
             
-            // ─── Action Buttons (2-Side Cut Styling) ──────────────────────
+            // ─── Action Buttons ─────────────────────────────────────────
             HStack(spacing: 10) {
                 KTMTactileButton(action: onNavigateToBike) {
                     HStack(spacing: 8) {
@@ -130,7 +122,7 @@ struct ParkedLocationCardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                     .background(
-                        KTMCutCornerShape(cutSize: 8, topLeading: true, topTrailing: false, bottomLeading: false, bottomTrailing: true)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(KTMColors.orange)
                     )
                 }
@@ -144,19 +136,15 @@ struct ParkedLocationCardView: View {
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                         .background(
-                            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .fill(KTMColors.surfaceHighlight)
-                        )
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(Color.white.opacity(0.1), lineWidth: 1)
                         )
                 }
             }
         }
         .padding(16)
         .background(
-            KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: false, bottomLeading: false, bottomTrailing: true)
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
@@ -167,21 +155,8 @@ struct ParkedLocationCardView: View {
                         endPoint: .bottomTrailing
                     )
                 )
-                .overlay(
-                    KTMCutCornerShape(cutSize: 14, topLeading: true, topTrailing: false, bottomLeading: false, bottomTrailing: true)
-                        .stroke(
-                            LinearGradient(
-                                colors: [
-                                    KTMColors.orange.opacity(0.55),
-                                    KTMColors.orange.opacity(0.15)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1.2
-                        )
-                )
         )
+        .shadow(color: Color.black.opacity(0.45), radius: 14, x: 0, y: 7)
         .shadow(color: Color.black.opacity(0.6), radius: 14, x: 0, y: 7)
         .sheet(isPresented: $showingShareSheet) {
             ShareSheet(activityItems: ["My motorcycle is parked at: \(parkedLocation.address)\nhttps://maps.apple.com/?ll=\(parkedLocation.latitude),\(parkedLocation.longitude)"])

@@ -76,11 +76,7 @@ struct RidesTabView: View {
                                 .frame(maxWidth: .infinity)
                             }
                             .background(KTMColors.darkGray)
-                            .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .padding(.horizontal, 24)
                             
                             // ─── Live Ride Recording Card (if recording) ─────────────
@@ -109,7 +105,7 @@ struct RidesTabView: View {
                                                 .padding(.horizontal, 14)
                                                 .padding(.vertical, 7)
                                                 .background(
-                                                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
                                                         .fill(KTMColors.orange)
                                                 )
                                         }
@@ -161,7 +157,7 @@ struct RidesTabView: View {
                                 }
                                 .padding(16)
                                 .background(
-                                    KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                                         .fill(
                                             LinearGradient(
                                                 colors: [
@@ -173,10 +169,7 @@ struct RidesTabView: View {
                                             )
                                         )
                                 )
-                                .overlay(
-                                    KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                        .stroke(KTMColors.orange.opacity(0.6), lineWidth: 1.2)
-                                )
+                                .shadow(color: KTMColors.orange.opacity(0.15), radius: 10, x: 0, y: 3)
                                 .padding(.horizontal, 24)
                             }
                             
@@ -209,17 +202,8 @@ struct RidesTabView: View {
                                 }
                                 .padding(.vertical, 16)
                                 .background(KTMColors.surfaceGradient)
-                                .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                                .overlay(
-                                    KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                        .stroke(
-                                            LinearGradient(
-                                                colors: [KTMColors.orange.opacity(0.35), KTMColors.orange.opacity(0.08)],
-                                                startPoint: .leading, endPoint: .trailing
-                                            ),
-                                            lineWidth: 1
-                                        )
-                                )
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .shadow(color: Color.black.opacity(0.3), radius: 8, x: 0, y: 3)
                                 .padding(.horizontal, 24)
                                 
                                 if !viewModel.isRecording {
@@ -261,9 +245,9 @@ struct RidesTabView: View {
                                         VStack(spacing: 0) {
                                             // Main row header (Rich Info Tile)
                                             HStack(spacing: 12) {
-                                                // Left Cut-Corner Icon Badge
+                                                // Left Icon Badge
                                                 ZStack {
-                                                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
                                                         .fill(KTMColors.orange.opacity(0.18))
                                                         .frame(width: 44, height: 44)
                                                     Image(systemName: selectedSubTab == 1 ? "map.fill" : "helmet.fill")
@@ -373,11 +357,7 @@ struct RidesTabView: View {
                                                     .padding(.horizontal, 14)
                                                     .padding(.vertical, 10)
                                                     .background(KTMColors.black.opacity(0.4))
-                                                    .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                                                    .overlay(
-                                                        KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                                            .stroke(KTMColors.surfaceHighlight.opacity(0.4), lineWidth: 1)
-                                                    )
+                                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                                     
                                                     if !ride.gpsPoints.isEmpty {
                                                         let coordinates = ride.gpsPoints.sorted { $0.timestamp < $1.timestamp }.map {
@@ -390,16 +370,11 @@ struct RidesTabView: View {
                                                         }
                                                         .mapStyle(.standard)
                                                         .frame(height: 120)
-                                                        .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                                                        .overlay(
-                                                            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                                                .stroke(KTMColors.surfaceHighlight.opacity(0.4), lineWidth: 1)
-                                                        )
+                                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                                     }
                                                     
                                                     // Action buttons
                                                     HStack(spacing: 8) {
-                                                        
                                                         NavigationLink(destination: RideDetailView(rideId: ride.id)) {
                                                             Text(KTMString("rides_btn_details"))
                                                                 .font(KTMFonts.bodyBold(size: 11))
@@ -407,11 +382,7 @@ struct RidesTabView: View {
                                                                 .padding(.vertical, 10)
                                                                 .frame(maxWidth: .infinity)
                                                                 .background(KTMColors.darkGray)
-                                                                .clipShape(KTMCutCornerShape(cutSize: 6))
-                                                                .overlay(
-                                                                    KTMCutCornerShape(cutSize: 6)
-                                                                        .stroke(KTMColors.orange, lineWidth: 1)
-                                                                )
+                                                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                                         }
                                                         .buttonStyle(KTMTactileButtonStyle())
                                                         
@@ -425,11 +396,7 @@ struct RidesTabView: View {
                                                                 .padding(.vertical, 10)
                                                                 .frame(maxWidth: .infinity)
                                                                 .background(KTMColors.darkGray)
-                                                                .clipShape(KTMCutCornerShape(cutSize: 6))
-                                                                .overlay(
-                                                                    KTMCutCornerShape(cutSize: 6)
-                                                                        .stroke(KTMColors.error, lineWidth: 1)
-                                                                )
+                                                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                                                         }
                                                         .buttonStyle(KTMTactileButtonStyle())
                                                     }
@@ -439,15 +406,14 @@ struct RidesTabView: View {
                                             }
                                         }
                                         .background(KTMColors.darkGray)
-                                        .clipShape(KTMCutCornerShape(cutSize: 8))
-                                        .overlay(
-                                            KTMCutCornerShape(cutSize: 8)
-                                                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                                        )
+                                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                        .shadow(color: Color.black.opacity(0.25), radius: 6, x: 0, y: 2)
                                     }
                                 }
                                 .padding(.horizontal, 24)
                             }
+                            
+                            Spacer().frame(height: 110)
                         }
                     }
                 }

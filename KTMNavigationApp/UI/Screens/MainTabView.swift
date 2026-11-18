@@ -88,7 +88,6 @@ struct MainTabView: View {
                         selectedTab = .navigation
                     }
                 })
-                .padding(.bottom, 80)
                 .offset(x: tabOffset(for: .dashboard))
                 .opacity(tabOpacity(for: .dashboard))
                 .allowsHitTesting(selectedTab == .dashboard)
@@ -99,19 +98,16 @@ struct MainTabView: View {
                     .allowsHitTesting(selectedTab == .navigation)
                 
                 RidesTabView()
-                    .padding(.bottom, 80)
                     .offset(x: tabOffset(for: .rides))
                     .opacity(tabOpacity(for: .rides))
                     .allowsHitTesting(selectedTab == .rides)
 
                 FuelTabView()
-                    .padding(.bottom, 80)
                     .offset(x: tabOffset(for: .fuel))
                     .opacity(tabOpacity(for: .fuel))
                     .allowsHitTesting(selectedTab == .fuel)
                 
                 SettingsTabView()
-                    .padding(.bottom, 80)
                     .offset(x: tabOffset(for: .settings))
                     .opacity(tabOpacity(for: .settings))
                     .allowsHitTesting(selectedTab == .settings)
@@ -119,37 +115,29 @@ struct MainTabView: View {
             .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selectedTab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             
-            // Custom Bottom Navigation Bar
-            VStack(spacing: 0) {
-                // Top border line with horizontal orange gradient
-                Rectangle()
-                    .fill(
-                        LinearGradient(
-                            colors: [.clear, KTMColors.orange.opacity(0.5), .clear],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                    )
-                    .frame(height: 1)
-                
-                HStack(spacing: 4) {
-                    TabButton(type: .dashboard, label: KTMString("tab_dash"), systemImage: "square.grid.2x2.fill")
-                    
-                    TabButton(type: .navigation, label: KTMString("tab_nav"), systemImage: "location.fill")
-                    
-                    TabButton(type: .rides, label: KTMString("tab_rides"), systemImage: "clock.arrow.circlepath")
-
-                    TabButton(type: .fuel, label: KTMString("tab_fuel"), systemImage: "fuelpump.fill")
-
-                    TabButton(type: .settings, label: KTMString("tab_settings"), systemImage: "gearshape.fill")
-                }
-                .padding(.horizontal, 8)
-                .padding(.top, 8)
-                .padding(.bottom, safeAreaBottomPadding)
-                .background(
-                    Color(red: 0.08, green: 0.08, blue: 0.10).opacity(0.96)
-                        .edgesIgnoringSafeArea(.bottom)
-                )
+            // Minimal Floating Bottom Navigation Bar (Smooth, Immersive, Borderless)
+            HStack(alignment: .center, spacing: 0) {
+                TabButton(type: .dashboard, label: KTMString("tab_dash"), systemImage: "square.grid.2x2.fill")
+                TabButton(type: .navigation, label: KTMString("tab_nav"), systemImage: "location.fill")
+                TabButton(type: .rides, label: KTMString("tab_rides"), systemImage: "clock.arrow.circlepath")
+                TabButton(type: .fuel, label: KTMString("tab_fuel"), systemImage: "fuelpump.fill")
+                TabButton(type: .settings, label: KTMString("tab_settings"), systemImage: "gearshape.fill")
             }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 6)
+            .background(
+                ZStack {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                    
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.88))
+                }
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: Color.black.opacity(0.35), radius: 14, x: 0, y: 6)
+            .padding(.horizontal, 20)
+            .padding(.bottom, max(safeAreaBottomPadding, 10))
         }
         .edgesIgnoringSafeArea(.bottom)
         .onReceive(NotificationCenter.default.publisher(for: .didReceiveSharedLocationUrl).receive(on: RunLoop.main)) { _ in
@@ -173,48 +161,37 @@ struct MainTabView: View {
         }
     }
     
-    // Tab Button Subview
+    // Minimal Tab Button Subview (Center Line Aligned)
     @ViewBuilder
     private func TabButton(type: Tab, label: String, systemImage: String) -> some View {
         let isSelected = selectedTab == type
-        let activeColor = isSelected ? KTMColors.orange : KTMColors.textTertiary
+        let activeColor = isSelected ? KTMColors.orange : Color(white: 0.48)
         
         KTMTactileButton(action: {
             if selectedTab != type {
                 KTMHaptics.selection()
-                withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
                     selectedTab = type
                 }
             }
         }) {
             VStack(spacing: 3) {
-                // Active State Indicator Pill at the top
-                Capsule()
-                    .fill(isSelected ? KTMColors.orange : Color.clear)
-                    .frame(width: isSelected ? 24 : 0, height: 3)
-                    .padding(.bottom, 2)
-                    .animation(.easeInOut(duration: 0.18), value: isSelected)
-                
                 Image(systemName: systemImage)
-                    .font(.system(size: 19))
+                    .font(.system(size: 18, weight: isSelected ? .semibold : .medium))
                     .foregroundColor(activeColor)
-                    .frame(width: 28, height: 24)
+                    .frame(width: 26, height: 26, alignment: .center)
                 
                 Text(label)
-                    .font(.system(size: 8.5, weight: isSelected ? .black : .bold))
+                    .font(KTMFonts.blender(isSelected ? .bold : .book, size: 10))
                     .foregroundColor(activeColor)
-                    .tracking(0.4)
+                    .tracking(0.6)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .frame(height: 13, alignment: .center)
             }
             .frame(maxWidth: .infinity)
-            .padding(.top, 4)
-            .padding(.bottom, 6)
-            .background(
-                isSelected ? KTMColors.orange.opacity(0.08) : Color.clear
-            )
-            .animation(.easeInOut(duration: 0.18), value: isSelected)
-            .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: true, topTrailing: true, bottomLeading: true, bottomTrailing: true))
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
     }
     

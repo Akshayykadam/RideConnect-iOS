@@ -1,101 +1,196 @@
 import SwiftUI
+import CoreText
 
-/// Typographical design system structured according to Apple San Francisco font guidelines:
-/// 1. SF Pro Display -> Large headings and titles (>= 20pt)
-/// 2. SF Pro Text    -> Body text, buttons, and labels (< 20pt)
-/// 3. SF Pro Rounded -> Friendly, modern UI elements & badges
-/// 4. SF Mono        -> Technical / code-style text & monospaced telemetry
+/// Typographical design system powered by the official KTM brand typeface:
+/// **Blender Pro** (designed by Nik Thoenen / Binnenland).
+///
+/// Available weights:
+/// - Heavy (`BlenderPro-Heavy`): Ultra-bold hero numerals, speedometer, and dial titles
+/// - Bold (`BlenderPro-Bold`): High-contrast technical headings, cards, and prominent buttons
+/// - Medium (`BlenderPro-Medium`): Telemetry stats, labels, and interactive chips
+/// - Book (`BlenderPro-Book`): Clean, technical body text and descriptions
+/// - Book Italic (`BlenderPro-BookItalic`): Captions, notes, and italicized metadata
 struct KTMFonts {
     
-    // ─── 1. SF Pro Display (Large Headings / Titles) ────────────────────
+    // ─── Font Registration ──────────────────────────────────────────────
     
-    /// SF Pro Display - Ultra Black (36pt)
-    static func displayHero(size: CGFloat = 36) -> Font {
-        .system(size: size, weight: .black, design: .default)
+    private static let registerOnce: Void = {
+        let fontNames = [
+            "BlenderPro-Heavy",
+            "BlenderPro-Bold",
+            "BlenderPro-Medium",
+            "BlenderPro-Book",
+            "BlenderPro-BookItalic"
+        ]
+        
+        for name in fontNames {
+            if let fontURL = Bundle.main.url(forResource: name, withExtension: "otf") ??
+                             Bundle.main.url(forResource: name, withExtension: "otf", subdirectory: "Fonts") {
+                var error: Unmanaged<CFError>?
+                CTFontManagerRegisterFontsForURL(fontURL as CFURL, .process, &error)
+            }
+        }
+    }()
+    
+    /// Explicitly trigger font registration (also performed lazily on first access)
+    public static func registerFonts() {
+        _ = registerOnce
     }
     
-    /// SF Pro Display - Black (24pt)
-    static func titleLarge(size: CGFloat = 24) -> Font {
-        .system(size: size, weight: .black, design: .default)
+    // ─── Weights ────────────────────────────────────────────────────────
+    
+    enum BlenderWeight {
+        case heavy
+        case bold
+        case medium
+        case book
+        case bookItalic
+        
+        var postscriptName: String {
+            switch self {
+            case .heavy: return "BlenderPro-Heavy"
+            case .bold: return "BlenderPro-Bold"
+            case .medium: return "BlenderPro-Medium"
+            case .book: return "BlenderPro-Book"
+            case .bookItalic: return "BlenderPro-BookItalic"
+            }
+        }
     }
     
-    /// SF Pro Display - Heavy (20pt)
-    static func titleMedium(size: CGFloat = 20) -> Font {
-        .system(size: size, weight: .heavy, design: .default)
+    /// Core resolver for Blender Pro font with optical scale calibration
+    public static func blender(_ weight: BlenderWeight, size: CGFloat) -> Font {
+        _ = registerOnce
+        // Blender Pro has a narrower, compact glyph geometry compared to standard iOS UI fonts.
+        // Apply an optical sizing calibration so small captions, labels, and telemetry numerals remain crisp and legible.
+        let adjustedSize: CGFloat
+        if size <= 10.5 {
+            adjustedSize = size + 2.0
+        } else if size <= 14 {
+            adjustedSize = size + 1.5
+        } else if size <= 20 {
+            adjustedSize = size + 1.0
+        } else {
+            adjustedSize = size
+        }
+        return Font.custom(weight.postscriptName, size: adjustedSize)
     }
     
-    // ─── 2. SF Pro Text (Body Text, Buttons, Labels) ────────────────────
+    /// Core resolver returning UIKit UIFont for UIKit components or manual bounding box calculations
+    public static func uiBlender(_ weight: BlenderWeight, size: CGFloat) -> UIFont {
+        _ = registerOnce
+        let adjustedSize: CGFloat
+        if size <= 10.5 {
+            adjustedSize = size + 2.0
+        } else if size <= 14 {
+            adjustedSize = size + 1.5
+        } else if size <= 20 {
+            adjustedSize = size + 1.0
+        } else {
+            adjustedSize = size
+        }
+        return UIFont(name: weight.postscriptName, size: adjustedSize) ?? .systemFont(ofSize: adjustedSize, weight: .bold)
+    }
     
-    /// SF Pro Text - Bold (16pt)
+    // ─── 1. Headings & Hero Titles ──────────────────────────────────────
+    
+    /// Ultra-heavy hero title (e.g. App Logo, Big Splash headers)
+    static func displayHero(size: CGFloat = 34) -> Font {
+        blender(.heavy, size: size)
+    }
+    
+    /// Large technical heading (e.g. "RIDECONNECT", bike model name, dialog headers)
+    static func titleLarge(size: CGFloat = 22) -> Font {
+        blender(.heavy, size: size)
+    }
+    
+    /// Medium technical heading (e.g. section titles, card headers)
+    static func titleMedium(size: CGFloat = 18) -> Font {
+        blender(.bold, size: size)
+    }
+    
+    // ─── 2. 2024 TFT Numeric & Telemetry Display ────────────────────────
+    
+    /// Tabular numeric values (Speedometer, Altitude, Heading, Temperature, Distance, Trip stats)
+    static func numericDisplay(size: CGFloat = 24) -> Font {
+        blender(.heavy, size: size)
+    }
+    
+    /// Large speedometer / main dial readout
+    static func tftSpeed(size: CGFloat = 38) -> Font {
+        blender(.heavy, size: size)
+    }
+    
+    /// Gear readout (Neutral 'N' or Gear number)
+    static func tftGear(size: CGFloat = 40) -> Font {
+        blender(.heavy, size: size)
+    }
+    
+    // ─── 3. TFT Labels, Controls & Body ─────────────────────────────────
+    
+    /// Uppercase technical tag / status cap (e.g. "RIDE MODE", "MENU", "LIVE ECU")
+    static func tftHeader(size: CGFloat = 11) -> Font {
+        blender(.bold, size: size)
+    }
+    
+    /// Active ride mode / profile name
+    static func tftMode(size: CGFloat = 15) -> Font {
+        blender(.heavy, size: size)
+    }
+    
+    /// Compact label for stat cards and metadata
+    static func labelSmall(size: CGFloat = 11.5) -> Font {
+        blender(.medium, size: size)
+    }
+    
+    /// Button and action control text
     static func bodyBold(size: CGFloat = 16) -> Font {
-        .system(size: size, weight: .bold, design: .default)
+        blender(.bold, size: size)
     }
     
-    /// SF Pro Text - Medium (16pt)
-    static func bodyMedium(size: CGFloat = 16) -> Font {
-        .system(size: size, weight: .medium, design: .default)
+    /// Body medium for descriptions and instructions
+    static func bodyMedium(size: CGFloat = 15) -> Font {
+        blender(.medium, size: size)
     }
     
-    /// SF Pro Text - Regular (14pt)
+    /// Secondary body text
     static func bodyRegular(size: CGFloat = 14) -> Font {
-        .system(size: size, weight: .regular, design: .default)
+        blender(.book, size: size)
     }
     
-    /// SF Pro Text - Compact Bold Label (10pt)
-    static func labelSmall(size: CGFloat = 10) -> Font {
-        .system(size: size, weight: .bold, design: .default)
+    /// Compact badge (12pt)
+    static func roundedBadge(size: CGFloat = 12) -> Font {
+        blender(.bold, size: size)
     }
     
-    // ─── 3. SF Pro Rounded (Friendly, Modern UI) ────────────────────────
-    
-    /// SF Pro Rounded - Bold Title (18pt)
-    static func roundedTitle(size: CGFloat = 18) -> Font {
-        .system(size: size, weight: .bold, design: .rounded)
+    /// Medium body rounded / friendly (15pt)
+    static func roundedBody(size: CGFloat = 15) -> Font {
+        blender(.medium, size: size)
     }
     
-    /// SF Pro Rounded - Medium Body (14pt)
-    static func roundedBody(size: CGFloat = 14) -> Font {
-        .system(size: size, weight: .medium, design: .rounded)
-    }
-    
-    /// SF Pro Rounded - Compact Badge (11pt)
-    static func roundedBadge(size: CGFloat = 11) -> Font {
-        .system(size: size, weight: .bold, design: .rounded)
-    }
-    
-    // ─── 4. SF Mono (Technical / Code-Style Text & Telemetry) ───────────
-    
-    /// SF Mono - Technical Code & Telemetry Logs (12pt)
-    static func monoCode(size: CGFloat = 12) -> Font {
-        .system(size: size, weight: .medium, design: .monospaced)
-    }
-    
-    /// SF Mono Monospaced Numeric Display (Zero horizontal jitter for Speedometer, Telemetry, ETA)
-    static func numericDisplay(size: CGFloat = 32) -> Font {
-        .system(size: size, weight: .bold, design: .monospaced).monospacedDigit()
+    /// Technical code & telemetry logs (13pt)
+    static func monoCode(size: CGFloat = 13) -> Font {
+        blender(.medium, size: size)
     }
 }
 
 // ─── View Modifiers for Ultra-Polished Typography ─────────────────────
 
 extension View {
-    /// Applies high-contrast tracked section cap typography for uppercase headers using SF Pro Text
-    func ktmSectionCap(tracking: CGFloat = 1.8) -> some View {
-        self.font(KTMFonts.labelSmall(size: 11))
+    /// Applies high-contrast tracked section cap typography for uppercase headers using Blender Pro Bold
+    func ktmSectionCap(tracking: CGFloat = 1.6) -> some View {
+        self.font(KTMFonts.tftHeader(size: 10))
             .foregroundColor(KTMColors.textTertiary)
             .tracking(tracking)
     }
     
-    /// Applies SF Mono monospaced digit formatting for stable numerical telemetry displays
-    func ktmNumericDisplay(size: CGFloat = 28) -> some View {
+    /// Applies Blender Pro Heavy formatting for stable numerical telemetry displays
+    func ktmNumericDisplay(size: CGFloat = 24) -> some View {
         self.font(KTMFonts.numericDisplay(size: size))
             .foregroundColor(KTMColors.textPrimary)
     }
     
-    /// Applies SF Pro Rounded typography for friendly modern badges
+    /// Applies Blender Pro typography for badges
     func ktmRoundedBadge() -> some View {
         self.font(KTMFonts.roundedBadge())
     }
 }
-
-

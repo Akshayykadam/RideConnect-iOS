@@ -72,15 +72,15 @@ struct HeaderStatCard: View {
     
     var body: some View {
         KTMTactileButton(action: action) {
-            VStack(spacing: 3) {
+            VStack(spacing: 5) {
                 ZStack {
                     if isHighlighted {
                         Circle()
                             .fill(KTMColors.orange)
-                            .frame(width: 20, height: 20)
+                            .frame(width: 22, height: 22)
                         Image(systemName: iconName)
                             .foregroundColor(KTMColors.black)
-                            .font(.system(size: 10, weight: .black))
+                            .font(.system(size: 11, weight: .black))
                     } else {
                         Image(systemName: iconName)
                             .foregroundColor(isPrimary ? KTMColors.orange : KTMColors.textSecondary)
@@ -90,25 +90,22 @@ struct HeaderStatCard: View {
                 .frame(width: 22, height: 22)
                 
                 Text(value)
-                    .font(KTMFonts.titleLarge(size: 13))
+                    .font(KTMFonts.numericDisplay(size: 16))
                     .foregroundColor(isHighlighted ? KTMColors.orange : KTMColors.textPrimary)
                     .lineLimit(1)
                 
-                Text(label)
-                    .font(KTMFonts.labelSmall(size: 7.5))
+                Text(label.uppercased())
+                    .font(KTMFonts.tftHeader(size: 9))
                     .foregroundColor(KTMColors.textTertiary)
                     .tracking(0.8)
                     .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
             .padding(.horizontal, 4)
-            .background(Color(red: 0.07, green: 0.08, blue: 0.09))
-            .clipShape(KTMCutCornerShape(cutSize: 10, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-            .overlay(
-                KTMCutCornerShape(cutSize: 10, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .stroke(isHighlighted ? KTMColors.orange.opacity(0.45) : Color(red: 0.14, green: 0.15, blue: 0.17), lineWidth: 1)
-            )
+            .background(Color(red: 0.08, green: 0.09, blue: 0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: isHighlighted ? KTMColors.orange.opacity(0.18) : Color.black.opacity(0.25), radius: 6, x: 0, y: 2)
         }
     }
 }
@@ -180,12 +177,9 @@ struct KTMDetailDialog<Content: View>: View {
             }
             .padding(.vertical, 24)
             .padding(.horizontal, 16)
-            .background(KTMColors.darkGray)
-            .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-            .overlay(
-                KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .stroke(KTMColors.orange.opacity(0.5), lineWidth: 2)
-            )
+            .background(Color(red: 0.10, green: 0.11, blue: 0.14))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .shadow(color: Color.black.opacity(0.4), radius: 16, x: 0, y: 8)
             .padding(.horizontal, 24)
         }
     }
@@ -224,10 +218,9 @@ struct DashboardView: View {
                     }) {
                         let statusColor = bleStatusColor(for: viewModel.connectionState)
                         ZStack {
-                            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(statusColor.opacity(0.5), lineWidth: 1)
-                                .background(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.surfaceGradient))
-                                .frame(width: 48, height: 48)
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color(red: 0.09, green: 0.10, blue: 0.13))
+                                .frame(width: 44, height: 44)
                             
                             KTMBluetoothIcon()
                                 .foregroundColor(statusColor)
@@ -237,19 +230,21 @@ struct DashboardView: View {
                     
                     // Center: App Name & Subtitle
                     Spacer()
-                    VStack(alignment: .center, spacing: 4) {
+                    VStack(alignment: .center, spacing: 5) {
                         Text("RIDECONNECT")
-                            .font(KTMFonts.titleLarge(size: 16))
+                            .font(KTMFonts.titleLarge(size: 17))
                             .foregroundColor(KTMColors.textPrimary)
-                            .tracking(2.0)
+                            .tracking(2.2)
                         
-                        // Status badge (READY / SCROLLING / DISCONNECTED)
-                        Text(bleStatusText(for: viewModel.connectionState))
-                            .font(KTMFonts.labelSmall(size: 9))
-                            .foregroundColor(KTMColors.black)
+                        // Status badge (Smooth, borderless)
+                        let isConn = viewModel.connectionState.isConnected
+                        Text(bleStatusText(for: viewModel.connectionState).uppercased())
+                            .font(KTMFonts.tftHeader(size: 8.5))
+                            .foregroundColor(isConn ? KTMColors.black : KTMColors.textSecondary)
+                            .tracking(0.8)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 3)
-                            .background(bleStatusColor(for: viewModel.connectionState))
+                            .background(isConn ? KTMColors.tftNeutral : Color.white.opacity(0.08))
                             .clipShape(Capsule())
                     }
                     Spacer()
@@ -261,9 +256,8 @@ struct DashboardView: View {
                         }
                     }) {
                         ZStack {
-                            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(KTMColors.orange.opacity(0.4), lineWidth: 1)
-                                .background(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.surfaceGradient))
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color(red: 0.09, green: 0.10, blue: 0.13))
                                 .frame(width: 44, height: 44)
                             
                             Image(systemName: "info.circle")
@@ -274,22 +268,12 @@ struct DashboardView: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
-                .padding(.bottom, 16)
-                
-                // Technical separator line
-                Rectangle()
-                    .fill(
-                        LinearGradient(
-                            colors: [.clear, KTMColors.surfaceHighlight, .clear],
-                            startPoint: .leading, endPoint: .trailing
-                        )
-                    )
-                    .frame(height: 1)
+                .padding(.bottom, 12)
                 
                 ScrollView {
                     VStack(spacing: 20) {
                         // ─── Stats Widgets Row ────────────────────────────────────────
-                        HStack(spacing: 8) {
+                        HStack(spacing: 10) {
                             HeaderStatCard(iconName: "sun.max.fill", value: "\(viewModel.currentTemp ?? 24)°C", label: KTMString("dash_stat_temp"), isPrimary: true, isHighlighted: false) {
                                 withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
                                     activePopup = .temperature
@@ -309,7 +293,7 @@ struct DashboardView: View {
                                 }
                             }
                         }
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 24)
                         .padding(.top, 16)
                         
                         // ─── Selected Bike Specs Card ─────────────────────────────────
@@ -357,12 +341,8 @@ struct DashboardView: View {
                                 .foregroundColor(viewModel.connectionState.isConnected ? KTMColors.success : KTMColors.orange)
                                 .padding(.horizontal, 20)
                                 .padding(.vertical, 8)
-                                .background(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.1) : KTMColors.orange.opacity(0.18))
-                                .clipShape(KTMCutCornerShape(cutSize: 6))
-                                .overlay(
-                                    KTMCutCornerShape(cutSize: 6)
-                                        .stroke(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.3) : KTMColors.orange.opacity(0.6), lineWidth: 1)
-                                )
+                                .background(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.12) : KTMColors.orange.opacity(0.16))
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
                             .buttonStyle(KTMTactileButtonStyle())
                             
@@ -372,7 +352,7 @@ struct DashboardView: View {
                             Rectangle()
                                 .fill(
                                     LinearGradient(
-                                        colors: [.clear, KTMColors.surfaceHighlight, .clear],
+                                        colors: [.clear, Color.white.opacity(0.06), .clear],
                                         startPoint: .leading, endPoint: .trailing
                                     )
                                 )
@@ -381,13 +361,13 @@ struct DashboardView: View {
                             HStack(spacing: 0) {
                                 BikeSpecCol(label: KTMString("dash_spec_engine"), value: bike.engine)
                                     .frame(maxWidth: .infinity)
-                                Divider().background(KTMColors.surfaceHighlight).frame(height: 24)
+                                Divider().background(Color.white.opacity(0.06)).frame(height: 24)
                                 BikeSpecCol(label: KTMString("dash_spec_power"), value: bike.power)
                                     .frame(maxWidth: .infinity)
-                                Divider().background(KTMColors.surfaceHighlight).frame(height: 24)
+                                Divider().background(Color.white.opacity(0.06)).frame(height: 24)
                                 BikeSpecCol(label: KTMString("dash_spec_torque"), value: bike.torque)
                                     .frame(maxWidth: .infinity)
-                                Divider().background(KTMColors.surfaceHighlight).frame(height: 24)
+                                Divider().background(Color.white.opacity(0.06)).frame(height: 24)
                                 BikeSpecCol(label: KTMString("dash_spec_weight"), value: bike.weight)
                                     .frame(maxWidth: .infinity)
                             }
@@ -395,22 +375,10 @@ struct DashboardView: View {
                             .padding(.vertical, 16)
                         }
                         .background(
-                            LinearGradient(
-                                colors: [KTMColors.orange.opacity(0.15), KTMColors.black],
-                                startPoint: .top, endPoint: .bottom
-                            )
+                            Color(red: 0.08, green: 0.09, blue: 0.12)
                         )
-                        .clipShape(KTMCutCornerShape(cutSize: 16, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 16, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [KTMColors.orangeLight, KTMColors.orange],
-                                        startPoint: .leading, endPoint: .trailing
-                                    ),
-                                    lineWidth: 1.5
-                                )
-                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .shadow(color: Color.black.opacity(0.25), radius: 8, x: 0, y: 3)
                         .padding(.horizontal, 24)
                         
                         // ─── Last Parked Location Card ────────────────────────────────
@@ -453,7 +421,7 @@ struct DashboardView: View {
                                             .padding(.horizontal, 12)
                                             .padding(.vertical, 6)
                                             .background(
-                                                KTMCutCornerShape(cutSize: 4, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                                RoundedRectangle(cornerRadius: 8, style: .continuous)
                                                     .fill(KTMColors.orange)
                                             )
                                     }
@@ -492,7 +460,7 @@ struct DashboardView: View {
                             }
                             .padding(16)
                             .background(
-                                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
                                     .fill(
                                         LinearGradient(
                                             colors: [
@@ -504,10 +472,7 @@ struct DashboardView: View {
                                         )
                                     )
                             )
-                            .overlay(
-                                KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                    .stroke(KTMColors.orange.opacity(0.6), lineWidth: 1.2)
-                            )
+                            .shadow(color: KTMColors.orange.opacity(0.15), radius: 10, x: 0, y: 3)
                             .padding(.horizontal, 24)
                         }
                         
@@ -516,7 +481,7 @@ struct DashboardView: View {
                             KTMCard {
                                 HStack(spacing: 16) {
                                     ZStack {
-                                        KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
                                             .fill(KTMColors.orange)
                                             .frame(width: 44, height: 44)
                                         
@@ -608,7 +573,7 @@ struct DashboardView: View {
                                 .foregroundColor(KTMColors.textTertiary)
                                 .tracking(1.5)
                             
-                            HStack(spacing: 12) {
+                            HStack(spacing: 10) {
                                 DashboardMiniCard(label: KTMString("dash_total_distance"), value: UnitFormatter.formatKilometers(viewModel.totalDistanceKm).uppercased())
                                 DashboardMiniCard(label: KTMString("dash_total_rides"), value: "\(viewModel.totalRides)")
                                 DashboardMiniCard(label: KTMString("dash_total_hours"), value: String(format: "%.1f H", viewModel.totalHours))
@@ -646,7 +611,7 @@ struct DashboardView: View {
                         }
                         .padding(.horizontal, 24)
                         
-                        Spacer().frame(height: 32)
+                        Spacer().frame(height: 110)
                     }
                 }
             }
@@ -771,23 +736,23 @@ struct DashboardMiniCard: View {
     let value: String
     
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 5) {
             Text(value)
-                .font(KTMFonts.titleLarge(size: 16))
-                .foregroundColor(KTMColors.orange)
+                .font(KTMFonts.numericDisplay(size: 16))
+                .foregroundColor(.white)
             
-            Text(label)
-                .font(KTMFonts.labelSmall(size: 8))
-                .foregroundColor(KTMColors.textSecondary)
+            Text(label.uppercased())
+                .font(KTMFonts.tftHeader(size: 9))
+                .foregroundColor(KTMColors.textTertiary)
+                .tracking(0.8)
+                .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .background(KTMColors.darkGray)
-        .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-        .overlay(
-            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-        )
+        .padding(.horizontal, 4)
+        .background(Color(red: 0.08, green: 0.09, blue: 0.12))
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .shadow(color: Color.black.opacity(0.25), radius: 6, x: 0, y: 2)
     }
 }
 
@@ -796,15 +761,15 @@ struct BikeSpecCol: View {
     let value: String
     
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 3) {
             Text(label.uppercased())
-                .font(KTMFonts.labelSmall(size: 8))
+                .font(KTMFonts.tftHeader(size: 9))
                 .foregroundColor(KTMColors.textTertiary)
-                .tracking(0.5)
+                .tracking(0.8)
                 .lineLimit(1)
             
             Text(value)
-                .font(KTMFonts.bodyBold(size: 13))
+                .font(KTMFonts.numericDisplay(size: 14.5))
                 .foregroundColor(KTMColors.textPrimary)
                 .lineLimit(1)
         }
@@ -838,11 +803,7 @@ struct RecentRideRow: View {
         }
         .padding(.all, 12)
         .background(KTMColors.darkGray)
-        .clipShape(KTMCutCornerShape(cutSize: 8))
-        .overlay(
-            KTMCutCornerShape(cutSize: 8)
-                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-        )
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -879,11 +840,7 @@ struct BoxEmptyState: View {
         .padding(.vertical, 20)
         .padding(.horizontal, 16)
         .background(KTMColors.darkGray)
-        .clipShape(KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-        .overlay(
-            KTMCutCornerShape(cutSize: 12, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-        )
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 

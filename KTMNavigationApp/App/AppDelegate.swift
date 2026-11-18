@@ -12,6 +12,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        // Register official KTM Blender Pro brand fonts
+        KTMFonts.registerFonts()
+        
         // Force navigation simulation to false for all users and clear legacy simulator preference
         UserDefaults.standard.set(false, forKey: "enable_nav_simulator")
         UserDefaults.standard.set(true, forKey: "ftue_shown")

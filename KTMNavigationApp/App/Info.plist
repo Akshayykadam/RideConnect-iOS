@@ -20,6 +20,14 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>BlenderPro-Heavy.otf</string>
+		<string>BlenderPro-Bold.otf</string>
+		<string>BlenderPro-Medium.otf</string>
+		<string>BlenderPro-Book.otf</string>
+		<string>BlenderPro-BookItalic.otf</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSSupportsLiveActivities</key>

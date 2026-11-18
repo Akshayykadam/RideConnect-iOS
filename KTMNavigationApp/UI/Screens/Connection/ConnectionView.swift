@@ -49,9 +49,8 @@ struct ConnectionView: View {
                             }
                         }) {
                             ZStack {
-                                KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                    .stroke(KTMColors.orange.opacity(0.4), lineWidth: 1)
-                                    .background(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).fill(KTMColors.surfaceGradient))
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(KTMColors.surfaceGradient)
                                     .frame(width: 40, height: 40)
                                 
                                 Image(systemName: "info.circle")
@@ -118,11 +117,7 @@ struct ConnectionView: View {
                                         .padding(.vertical, 12)
                                         .frame(maxWidth: .infinity)
                                         .background(KTMColors.error.opacity(0.15))
-                                        .clipShape(KTMCutCornerShape(cutSize: 6))
-                                        .overlay(
-                                            KTMCutCornerShape(cutSize: 6)
-                                                .stroke(KTMColors.error, lineWidth: 1)
-                                        )
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                 }
                             }
                         }
@@ -145,7 +140,7 @@ struct ConnectionView: View {
                             .padding(.vertical, 14)
                             .frame(maxWidth: .infinity)
                             .background(KTMColors.orange)
-                            .clipShape(KTMCutCornerShape(cutSize: 6))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .padding(.horizontal)
                     }
@@ -220,7 +215,7 @@ struct ConnectionView: View {
                                                         .padding(.horizontal, 16)
                                                         .padding(.vertical, 8)
                                                         .background(KTMColors.orange)
-                                                        .clipShape(KTMCutCornerShape(cutSize: 4))
+                                                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                                 }
                                             }
                                         }
@@ -355,18 +350,14 @@ struct HandlebarPairingGuidanceDialog: View {
                     
                     // TFT Display Image
                     ZStack {
-                        RoundedRectangle(cornerRadius: 12)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(Color.black)
                         
                         KTMImage.guideImage(named: "img_guide_step_9")
                             .aspectRatio(contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .frame(height: 180)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                    )
                     
                     // Description
                     VStack(alignment: .leading, spacing: 10) {
@@ -387,11 +378,7 @@ struct HandlebarPairingGuidanceDialog: View {
                         }
                         .padding(10)
                         .background(KTMColors.warning.opacity(0.1))
-                        .clipShape(KTMCutCornerShape(cutSize: 6))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 6)
-                                .stroke(KTMColors.warning.opacity(0.3), lineWidth: 1)
-                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     
                     // Action Buttons
@@ -405,7 +392,7 @@ struct HandlebarPairingGuidanceDialog: View {
                                 .padding(.vertical, 14)
                                 .frame(maxWidth: .infinity)
                                 .background(KTMColors.surfaceHighlight)
-                                .clipShape(KTMCutCornerShape(cutSize: 6))
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                         
                         KTMTactileButton(action: {
@@ -417,7 +404,7 @@ struct HandlebarPairingGuidanceDialog: View {
                                 .padding(.vertical, 14)
                                 .frame(maxWidth: .infinity)
                                 .background(KTMColors.orange)
-                                .clipShape(KTMCutCornerShape(cutSize: 6))
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                     }
                     .padding(.top, 4)
@@ -425,13 +412,9 @@ struct HandlebarPairingGuidanceDialog: View {
                 .padding(20)
                 .background(KTMColors.darkGray)
             }
-            .clipShape(KTMCutCornerShape(cutSize: 16))
-            .overlay(
-                KTMCutCornerShape(cutSize: 16)
-                    .stroke(KTMColors.orange.opacity(0.6), lineWidth: 1.5)
-            )
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .padding(.horizontal, 20)
-            .shadow(color: Color.black.opacity(0.7), radius: 20, x: 0, y: 10)
+            .shadow(color: Color.black.opacity(0.55), radius: 18, x: 0, y: 8)
         }
         .transition(.opacity.combined(with: .scale(scale: 0.95)))
     }

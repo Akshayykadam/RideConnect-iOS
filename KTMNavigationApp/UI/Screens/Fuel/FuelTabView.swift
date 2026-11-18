@@ -86,7 +86,7 @@ struct FuelTabView: View {
                                             .padding(.horizontal, 7)
                                             .padding(.vertical, 3)
                                             .background(KTMColors.orange)
-                                            .clipShape(KTMCutCornerShape(cutSize: 4))
+                                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                                         Text(KTMString("fuel_single_tank_badge"))
                                             .font(KTMFonts.labelSmall(size: 9))
                                             .foregroundColor(KTMColors.textTertiary)
@@ -118,8 +118,8 @@ struct FuelTabView: View {
                             .padding(.vertical, 14)
                             .background(KTMColors.darkGray)
                         }
-                        .clipShape(KTMCutCornerShape(cutSize: 10))
-                        .overlay(KTMCutCornerShape(cutSize: 10).stroke(KTMColors.surfaceHighlight, lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .shadow(color: Color.black.opacity(0.3), radius: 8, x: 0, y: 3)
                         .padding(.horizontal, 24)
 
                         // ─── KPI Grid ─────────────────────────────────────────
@@ -167,8 +167,7 @@ struct FuelTabView: View {
                             SubTabButton(label: KTMString("fuel_subtab_services"), index: 2, selected: $selectedSubTab)
                         }
                         .background(KTMColors.darkGray)
-                        .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                        .overlay(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false).stroke(KTMColors.surfaceHighlight, lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .padding(.horizontal, 24)
 
                         // ─── Activity List ────────────────────────────────────
@@ -216,7 +215,7 @@ struct FuelTabView: View {
                         }
                         .padding(.horizontal, 24)
 
-                        Spacer().frame(height: 20)
+                        Spacer().frame(height: 110)
                     }
                 }
             }
@@ -300,8 +299,8 @@ private struct FuelKPICell: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(KTMColors.darkGray)
-        .clipShape(KTMCutCornerShape(cutSize: 8))
-        .overlay(KTMCutCornerShape(cutSize: 8).stroke(KTMColors.surfaceHighlight, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .shadow(color: Color.black.opacity(0.25), radius: 4, x: 0, y: 2)
     }
 }
 
@@ -334,7 +333,7 @@ private struct FuelEntryRow: View {
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(KTMColors.success)
-                            .clipShape(KTMCutCornerShape(cutSize: 4))
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
 
                     Spacer()
@@ -365,8 +364,8 @@ private struct FuelEntryRow: View {
         .padding(.trailing, 10)
         .padding(.leading, 12)
         .background(KTMColors.darkGray)
-        .clipShape(KTMCutCornerShape(cutSize: 8))
-        .overlay(KTMCutCornerShape(cutSize: 8).stroke(KTMColors.surfaceHighlight, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .shadow(color: Color.black.opacity(0.25), radius: 4, x: 0, y: 2)
     }
 }
 
@@ -443,8 +442,7 @@ private struct ServiceExpenseRow: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(KTMColors.orange.opacity(0.12))
-                            .clipShape(KTMCutCornerShape(cutSize: 4))
-                            .overlay(KTMCutCornerShape(cutSize: 4).stroke(KTMColors.orange.opacity(0.3), lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
                     }
                 }
@@ -464,8 +462,8 @@ private struct ServiceExpenseRow: View {
         .padding(.trailing, 10)
         .padding(.leading, 12)
         .background(KTMColors.darkGray)
-        .clipShape(KTMCutCornerShape(cutSize: 8))
-        .overlay(KTMCutCornerShape(cutSize: 8).stroke(KTMColors.surfaceHighlight, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .shadow(color: Color.black.opacity(0.25), radius: 4, x: 0, y: 2)
     }
 }
 

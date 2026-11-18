@@ -95,12 +95,9 @@ struct KTMCard<Content: View>: View {
     var body: some View {
         content
             .padding()
-            .background(KTMColors.darkGray)
-            .clipShape(KTMCutCornerShape(cutSize: 8))
-            .overlay(
-                KTMCutCornerShape(cutSize: 8)
-                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-            )
+            .background(Color(red: 0.08, green: 0.09, blue: 0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: Color.black.opacity(0.3), radius: 8, x: 0, y: 3)
     }
 }
 
@@ -119,7 +116,7 @@ struct KTMButton: View {
         }) {
             HStack(spacing: 8) {
                 Text(text)
-                    .font(KTMFonts.titleLarge(size: 14))
+                    .font(KTMFonts.titleLarge(size: 15))
                 if let icon = icon {
                     Image(systemName: icon)
                         .font(.system(size: 14, weight: .bold))
@@ -129,11 +126,16 @@ struct KTMButton: View {
             .padding(.vertical, 16)
             .frame(maxWidth: .infinity)
             .background(outlined ? KTMColors.darkGray : (enabled ? KTMColors.orange : KTMColors.surfaceHighlight))
-            .clipShape(KTMCutCornerShape(cutSize: 8))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                KTMCutCornerShape(cutSize: 8)
-                    .stroke(outlined ? (enabled ? KTMColors.orange : KTMColors.textTertiary) : Color.clear, lineWidth: 1.5)
+                Group {
+                    if outlined {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(enabled ? KTMColors.orange : KTMColors.textTertiary, lineWidth: 1)
+                    }
+                }
             )
+            .shadow(color: enabled && !outlined ? KTMColors.orange.opacity(0.2) : Color.clear, radius: 8, x: 0, y: 3)
         }
         .disabled(!enabled)
     }
@@ -447,11 +449,7 @@ struct KTMBannerAlert: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(KTMColors.darkGray)
-        .clipShape(KTMCutCornerShape(cutSize: 10))
-        .overlay(
-            KTMCutCornerShape(cutSize: 10)
-                .stroke(color.opacity(0.6), lineWidth: 1)
-        )
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .shadow(color: Color.black.opacity(0.4), radius: 8, x: 0, y: 4)
         .padding(.horizontal, 16)
     }

@@ -128,7 +128,7 @@ struct SettingsTabView: View {
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 16)
                         
-                        Spacer().frame(height: 56)
+                        Spacer().frame(height: 110)
                     }
                 }
                 
@@ -188,12 +188,8 @@ struct SettingsTabView: View {
                                         }
                                         .padding(.horizontal, 14)
                                         .padding(.vertical, 10)
-                                        .background(isSelected ? KTMColors.orange.opacity(0.12) : KTMColors.black.opacity(0.6))
-                                        .clipShape(KTMCutCornerShape(cutSize: 6))
-                                        .overlay(
-                                            KTMCutCornerShape(cutSize: 6)
-                                                .stroke(isSelected ? KTMColors.orange : KTMColors.surfaceHighlight, lineWidth: 1)
-                                        )
+                                        .background(isSelected ? KTMColors.orange.opacity(0.14) : KTMColors.black.opacity(0.6))
+                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     }
                                     .buttonStyle(PlainButtonStyle())
                                 }
@@ -207,11 +203,8 @@ struct SettingsTabView: View {
                         }
                         .padding(.all, 24)
                         .background(KTMColors.darkGray)
-                        .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 2)
-                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .shadow(color: Color.black.opacity(0.5), radius: 16, x: 0, y: 8)
                         .padding(.horizontal, 24)
                     }
                     .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
@@ -251,11 +244,8 @@ struct SettingsTabView: View {
                         }
                         .padding(.all, 24)
                         .background(KTMColors.darkGray)
-                        .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 2)
-                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .shadow(color: Color.black.opacity(0.5), radius: 16, x: 0, y: 8)
                         .padding(.horizontal, 24)
                     }
                     .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
@@ -315,11 +305,8 @@ struct SettingsTabView: View {
                         }
                         .padding(.all, 24)
                         .background(KTMColors.darkGray)
-                        .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                                .stroke(KTMColors.orange.opacity(0.5), lineWidth: 2)
-                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .shadow(color: Color.black.opacity(0.5), radius: 16, x: 0, y: 8)
                         .padding(.horizontal, 24)
                     }
                     .id(langManager.currentLanguage)
@@ -351,11 +338,7 @@ struct SettingsTabView: View {
                         }
                         .padding(.all, 24)
                         .background(KTMColors.darkGray)
-                        .clipShape(KTMCutCornerShape(cutSize: 12))
-                        .overlay(
-                            KTMCutCornerShape(cutSize: 12)
-                                .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .transition(.opacity)
                 }
@@ -401,11 +384,8 @@ struct SettingsTabView: View {
             }
             .padding(.all, 4)
             .background(KTMColors.darkGray)
-            .clipShape(KTMCutCornerShape(cutSize: 16, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-            .overlay(
-                KTMCutCornerShape(cutSize: 16, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-            )
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: Color.black.opacity(0.25), radius: 6, x: 0, y: 2)
             .padding(.horizontal, 24)
         }
     }
@@ -415,9 +395,8 @@ struct SettingsTabView: View {
     private func SettingsToggleRow(iconName: String, title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 16) {
             ZStack {
-                KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                    .background(KTMColors.black)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(KTMColors.black)
                     .frame(width: 40, height: 40)
                 
                 if iconName == "bluetooth" {
@@ -463,9 +442,8 @@ struct SettingsTabView: View {
         KTMTactileButton(action: action) {
             HStack(spacing: 16) {
                 ZStack {
-                    KTMCutCornerShape(cutSize: 6, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                        .stroke(KTMColors.surfaceHighlight, lineWidth: 1)
-                        .background(KTMColors.black)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(KTMColors.black)
                         .frame(width: 40, height: 40)
                     
                     if iconName == "bluetooth" {

@@ -38,7 +38,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var activeSearchTarget: SearchTarget = .destination
     @Published var isPickingDestinationOnMap = false
     @Published var isPickingOriginOnMap = false
-    @Published var isRoutePlannerExpanded = true
+    @Published var isRoutePlannerExpanded = false
     
     // Route & Metrics
     @Published var remainingRouteCoordinates: [CLLocationCoordinate2D] = []
