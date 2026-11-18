@@ -35,7 +35,7 @@ An advanced companion and navigation application designed specifically for KTM m
 ## Key Features
 
 ### KTM TFT Bluetooth Mirroring (BLE)
-- **Turn-by-Turn Mirroring**: Transmits navigation arrows, distances, and road names directly to your KTM motorcycle TFT dashboard (supports Duke 250/390, 390 Adventure, 250 Adventure, 790/890/1290/1390 platforms).
+- **Turn-by-Turn Mirroring**: Transmits navigation arrows, distances, and road names directly to your KTM motorcycle TFT dashboard (supports Duke 250/390, 390 Adventure, 250 Adventure, SMC-R 390, Enduro 390).
 - **Background Bluetooth Sync**: Sustains BLE communication and navigation streaming even when your device is locked or running other applications.
 - **Auto-Connect**: Discovers, pairs, and reconnects to your motorcycle automatically when in proximity.
 
