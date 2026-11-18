@@ -197,9 +197,9 @@ struct FuelTabView: View {
                                         label: KTMString("fuel_kpi_efficiency"),
                                         value: viewModel.avgEfficiencyKmL.map { viewModel.formatEfficiency($0, useMetric: useMetric) } ?? "—",
                                         accent: KTMColors.success)
-                            // Cost per km
+                            // Cost per distance
                             FuelKPICell(icon: "chart.line.downtrend.xyaxis",
-                                        label: KTMString("fuel_kpi_cost_km"),
+                                        label: useMetric ? KTMString("fuel_kpi_cost_km") : "COST / MI",
                                         value: viewModel.costPerKm.map { viewModel.formatCostPerKm($0, useMetric: useMetric) } ?? "—",
                                         accent: KTMColors.warning)
                         }
@@ -264,7 +264,7 @@ struct FuelTabView: View {
 
                             if selectedSubTab == 0 || selectedSubTab == 2 {
                                 ForEach(viewModel.serviceExpenses) { expense in
-                                    ServiceExpenseRow(expense: expense, viewModel: viewModel) {
+                                    ServiceExpenseRow(expense: expense, viewModel: viewModel, useMetric: useMetric) {
                                         billViewerPath = expense.receiptImagePath
                                     } onDelete: {
                                         viewModel.deleteServiceExpense(expense)
@@ -432,7 +432,8 @@ private struct FuelEntryRow: View {
                 }
 
                 HStack(spacing: 16) {
-                    FuelMetaChip(icon: "gauge.open.with.lines.needle.33percent", label: "\(String(format: "%.0f", entry.odometer)) km")
+                    let odoStr = useMetric ? "\(String(format: "%.0f", entry.odometer)) km" : "\(String(format: "%.0f", entry.odometer * 0.621371)) mi"
+                    FuelMetaChip(icon: "gauge.open.with.lines.needle.33percent", label: odoStr)
                     FuelMetaChip(icon: "drop.fill", label: String(format: "%.1f L", entry.amountLitres))
                     FuelMetaChip(icon: "tag.fill", label: String(format: "%@%.2f/L", viewModel.currencySymbol, entry.pricePerLitre))
                 }
@@ -462,6 +463,7 @@ private struct FuelEntryRow: View {
 private struct ServiceExpenseRow: View {
     let expense: ServiceExpenseModel
     @ObservedObject var viewModel: FuelViewModel
+    let useMetric: Bool
     let onViewBill: () -> Void
     let onDelete: () -> Void
 
@@ -513,7 +515,8 @@ private struct ServiceExpenseRow: View {
                 HStack(spacing: 16) {
                     FuelMetaChip(icon: "calendar", label: KTMDateFormatters.dateOnly.string(from: expense.date))
                     if let odo = expense.odometer {
-                        FuelMetaChip(icon: "gauge.open.with.lines.needle.33percent", label: "\(String(format: "%.0f", odo)) km")
+                        let odoStr = useMetric ? "\(String(format: "%.0f", odo)) km" : "\(String(format: "%.0f", odo * 0.621371)) mi"
+                        FuelMetaChip(icon: "gauge.open.with.lines.needle.33percent", label: odoStr)
                     }
                     Spacer()
                     // Bill photo chip

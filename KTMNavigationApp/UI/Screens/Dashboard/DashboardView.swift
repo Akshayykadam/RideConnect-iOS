@@ -719,7 +719,7 @@ struct RecentRideRow: View {
             }
             Spacer()
             
-            Text(String(format: "%.2f KM", ride.totalDistanceMeters / 1000.0))
+            Text(UnitFormatter.formatKilometers(ride.totalDistanceMeters / 1000.0, decimals: 2).uppercased())
                 .font(KTMFonts.bodyBold(size: 14))
                 .foregroundColor(KTMColors.orange)
         }

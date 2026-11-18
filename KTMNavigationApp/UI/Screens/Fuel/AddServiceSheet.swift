@@ -10,6 +10,7 @@ struct AddServiceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: FuelViewModel
     @ObservedObject private var langManager = LanguageManager.shared
+    @AppStorage("use_metric") private var useMetric = true
 
     @State private var titleText    = ""
     @State private var amountText   = ""
@@ -99,9 +100,9 @@ struct AddServiceSheet: View {
                         HStack(spacing: 10) {
                             FuelFieldRow(label: KTMString("add_fuel_odometer")) {
                                 FuelTextField(text: $odometerText,
-                                              placeholder: "km",
+                                              placeholder: useMetric ? "km" : "mi",
                                               keyboardType: .numberPad,
-                                              suffix: "km")
+                                              suffix: useMetric ? "km" : "mi")
                             }
 
                             FuelFieldRow(label: KTMString("add_fuel_date")) {
@@ -218,12 +219,14 @@ struct AddServiceSheet: View {
                         KTMTactileButton(action: {
                             guard canSave else { return }
                             KTMHaptics.success()
+                            let enteredOdo = Double(odometerText)
+                            let odoInKm = enteredOdo.map { useMetric ? $0 : ($0 / 0.621371) }
                             viewModel.addServiceExpense(
                                 date:        date,
                                 title:       titleText.trimmingCharacters(in: .whitespaces),
                                 serviceType: "GENERAL",
                                 amount:      Double(amountText) ?? 0,
-                                odometer:    Double(odometerText),
+                                odometer:    odoInKm,
                                 imageData:   billImageData,
                                 notes:       notesText.isEmpty ? nil : notesText
                             )

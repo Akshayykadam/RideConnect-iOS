@@ -60,19 +60,8 @@ final class NavigationNotificationManager: @unchecked Sendable {
         lastInstruction = update.turnInstruction
         lastDistanceMeters = update.distanceToTurnMeters
         
-        let distToTurnStr: String
-        if update.distanceToTurnMeters >= 1000 {
-            distToTurnStr = String(format: "%.1f km", Double(update.distanceToTurnMeters) / 1000.0)
-        } else {
-            distToTurnStr = "\(update.distanceToTurnMeters) m"
-        }
-        
-        let remDistStr: String
-        if update.remainingDistanceMeters >= 1000 {
-            remDistStr = String(format: "%.1f km", Double(update.remainingDistanceMeters) / 1000.0)
-        } else {
-            remDistStr = "\(update.remainingDistanceMeters) m"
-        }
+        let distToTurnStr = UnitFormatter.formatDistance(meters: update.distanceToTurnMeters)
+        let remDistStr = UnitFormatter.formatDistance(meters: update.remainingDistanceMeters)
         
         let cleanInstruction = cleanInstructionText(update.turnInstruction)
         let content = UNMutableNotificationContent()

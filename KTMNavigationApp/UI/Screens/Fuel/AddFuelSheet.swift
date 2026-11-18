@@ -10,6 +10,7 @@ struct AddFuelSheet: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var viewModel: FuelViewModel
     @ObservedObject private var langManager = LanguageManager.shared
+    @AppStorage("use_metric") private var useMetric = true
 
     // Form state
     @State private var date         = Date()
@@ -146,12 +147,12 @@ struct AddFuelSheet: View {
                             }
                         }
 
-                        // Odometer (Always KM)
+                        // Odometer
                         FuelFieldRow(label: KTMString("add_fuel_odometer")) {
                             FuelTextField(text: $odometerText,
-                                          placeholder: "e.g. 12500",
+                                          placeholder: useMetric ? "e.g. 12500" : "e.g. 7700",
                                           keyboardType: .decimalPad,
-                                          suffix: "km")
+                                          suffix: useMetric ? "km" : "mi")
                         }
 
                         // ── Tri-field smart row ───────────────────────────
@@ -308,9 +309,11 @@ struct AddFuelSheet: View {
                         let L = Double(litresText) ?? 0
                         let T = Double(totalText)  ?? 0
                         let P = T > 0 && L > 0 ? T / L : (Double(priceText) ?? 0)
+                        let enteredOdo = Double(odometerText) ?? 0
+                        let odoInKm = useMetric ? enteredOdo : (enteredOdo / 0.621371)
                         viewModel.addFuelEntry(
                             date: date,
-                            odometer: Double(odometerText) ?? 0,
+                            odometer: odoInKm,
                             amountLitres: L,
                             pricePerLitre: P,
                             totalCost: T,

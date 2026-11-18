@@ -216,13 +216,19 @@ extension FuelViewModel {
         return f.string(from: NSNumber(value: val)) ?? "\(currencySymbol)\(Int(val))"
     }
 
-    func formatEfficiency(_ kmL: Double, useMetric: Bool = true) -> String {
-        // Always strictly KM: km/L
-        return String(format: "%.1f km/L", kmL)
+    func formatEfficiency(_ kmL: Double, useMetric: Bool) -> String {
+        if useMetric {
+            return String(format: "%.1f km/L", kmL)
+        } else {
+            return String(format: "%.1f MPG", kmL * 2.35215)
+        }
     }
 
-    func formatCostPerKm(_ c: Double, useMetric: Bool = true) -> String {
-        // Always strictly KM: [currency]X.XX/km
-        return String(format: "%@%.2f/km", currencySymbol, c)
+    func formatCostPerKm(_ c: Double, useMetric: Bool) -> String {
+        if useMetric {
+            return String(format: "%@%.2f/km", currencySymbol, c)
+        } else {
+            return String(format: "%@%.2f/mi", currencySymbol, c * 1.60934)
+        }
     }
 }
