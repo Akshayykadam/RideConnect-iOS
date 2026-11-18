@@ -13,6 +13,8 @@ final class FuelViewModel: ObservableObject {
     // ─── Published State ─────────────────────────────────────────────
     @Published var fuelEntries: [FuelEntryModel] = []
     @Published var serviceExpenses: [ServiceExpenseModel] = []
+    @Published var currencySymbol: String = UserDefaults.standard.string(forKey: "app_currency_symbol") ?? "₹"
+    @Published var currencyCode: String = UserDefaults.standard.string(forKey: "app_currency_code") ?? "INR"
 
     // ─── Computed KPIs (auto-refresh on data changes) ────────────────
     var totalFuelSpend: Double { fuelEntries.reduce(0) { $0 + $1.totalCost } }
@@ -199,27 +201,28 @@ final class FuelViewModel: ObservableObject {
 // ─── Formatting Helpers ───────────────────────────────────────────────
 
 extension FuelViewModel {
+    func setCurrency(symbol: String, code: String) {
+        currencySymbol = symbol
+        currencyCode = code
+        UserDefaults.standard.set(symbol, forKey: "app_currency_symbol")
+        UserDefaults.standard.set(code, forKey: "app_currency_code")
+    }
+
     func formatCurrency(_ val: Double) -> String {
         let f = NumberFormatter()
         f.numberStyle = .currency
-        f.currencySymbol = "₹"
+        f.currencySymbol = currencySymbol
         f.maximumFractionDigits = 0
-        return f.string(from: NSNumber(value: val)) ?? "₹\(Int(val))"
+        return f.string(from: NSNumber(value: val)) ?? "\(currencySymbol)\(Int(val))"
     }
 
-    func formatEfficiency(_ kmL: Double, useMetric: Bool) -> String {
-        if useMetric {
-            return String(format: "%.1f km/L", kmL)
-        } else {
-            return String(format: "%.1f MPG", kmL * 2.352)
-        }
+    func formatEfficiency(_ kmL: Double, useMetric: Bool = true) -> String {
+        // Always strictly KM: km/L
+        return String(format: "%.1f km/L", kmL)
     }
 
-    func formatCostPerKm(_ c: Double, useMetric: Bool) -> String {
-        if useMetric {
-            return String(format: "₹%.2f/km", c)
-        } else {
-            return String(format: "₹%.2f/mi", c * 1.609)
-        }
+    func formatCostPerKm(_ c: Double, useMetric: Bool = true) -> String {
+        // Always strictly KM: [currency]X.XX/km
+        return String(format: "%@%.2f/km", currencySymbol, c)
     }
 }

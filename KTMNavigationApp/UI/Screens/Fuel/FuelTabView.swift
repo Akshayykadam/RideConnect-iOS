@@ -4,11 +4,34 @@ import SwiftUI
 //  FuelTabView — Fuel & Service History Tab
 // ═══════════════════════════════════════════════════════════════════
 
+struct CurrencyOption: Identifiable, Hashable {
+    let id: String         // e.g. "INR"
+    let symbol: String     // e.g. "₹"
+    let name: String       // e.g. "Indian Rupee"
+    let flag: String       // e.g. "🇮🇳"
+}
+
+let availableCurrencies: [CurrencyOption] = [
+    CurrencyOption(id: "INR", symbol: "₹", name: "Indian Rupee", flag: "🇮🇳"),
+    CurrencyOption(id: "USD", symbol: "$", name: "US Dollar", flag: "🇺🇸"),
+    CurrencyOption(id: "EUR", symbol: "€", name: "Euro", flag: "🇪🇺"),
+    CurrencyOption(id: "GBP", symbol: "£", name: "British Pound", flag: "🇬🇧"),
+    CurrencyOption(id: "AUD", symbol: "A$", name: "Australian Dollar", flag: "🇦🇺"),
+    CurrencyOption(id: "CAD", symbol: "C$", name: "Canadian Dollar", flag: "🇨🇦"),
+    CurrencyOption(id: "JPY", symbol: "¥", name: "Japanese Yen", flag: "🇯🇵"),
+    CurrencyOption(id: "CHF", symbol: "CHF", name: "Swiss Franc", flag: "🇨🇭"),
+    CurrencyOption(id: "ZAR", symbol: "R", name: "South African Rand", flag: "🇿🇦"),
+    CurrencyOption(id: "SEK", symbol: "kr", name: "Swedish Krona", flag: "🇸🇪"),
+    CurrencyOption(id: "AED", symbol: "AED", name: "UAE Dirham", flag: "🇦🇪")
+]
+
 struct FuelTabView: View {
     @StateObject private var viewModel = FuelViewModel()
     @ObservedObject private var langManager = LanguageManager.shared
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
     @AppStorage("use_metric") private var useMetric = true
+    @AppStorage("app_currency_symbol") private var currencySymbol = "₹"
+    @AppStorage("app_currency_code") private var currencyCode = "INR"
 
     @State private var selectedSubTab = 0   // 0: ALL  1: FUEL  2: SERVICES
     @State private var showAddFuel = false
@@ -35,7 +58,7 @@ struct FuelTabView: View {
 
             VStack(spacing: 0) {
                 // ─── Header ───────────────────────────────────────────────
-                HStack {
+                HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(KTMString("fuel_header_title"))
                             .font(KTMFonts.titleLarge(size: 24))
@@ -46,6 +69,41 @@ struct FuelTabView: View {
                             .foregroundColor(KTMColors.textSecondary)
                     }
                     Spacer()
+                    
+                    // Currency Selection Dropdown Menu
+                    Menu {
+                        ForEach(availableCurrencies) { cur in
+                            Button(action: {
+                                KTMHaptics.selection()
+                                currencySymbol = cur.symbol
+                                currencyCode = cur.id
+                                viewModel.setCurrency(symbol: cur.symbol, code: cur.id)
+                            }) {
+                                HStack {
+                                    Text("\(cur.flag) \(cur.symbol) \(cur.id) — \(cur.name)")
+                                    if currencyCode == cur.id {
+                                        Image(systemName: "checkmark")
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(currencySymbol)
+                                .font(KTMFonts.blender(.heavy, size: 14))
+                                .foregroundColor(KTMColors.orange)
+                            Text(currencyCode)
+                                .font(KTMFonts.blender(.bold, size: 11))
+                                .foregroundColor(KTMColors.textSecondary)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(KTMColors.textTertiary)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(Color(red: 0.12, green: 0.13, blue: 0.16))
+                        .clipShape(Capsule())
+                    }
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
@@ -148,14 +206,38 @@ struct FuelTabView: View {
                         .padding(.horizontal, 24)
 
                         // ─── Action Buttons ───────────────────────────────────
-                        HStack(spacing: 10) {
-                            KTMButton(text: KTMString("fuel_btn_add_fuel"), icon: "fuelpump.fill") {
-                                KTMHaptics.medium()
+                        HStack(spacing: 12) {
+                            KTMTactileButton(action: {
                                 showAddFuel = true
+                            }) {
+                                HStack(spacing: 8) {
+                                    Text(KTMString("fuel_btn_add_fuel"))
+                                        .font(KTMFonts.titleLarge(size: 15))
+                                    Image(systemName: "fuelpump.fill")
+                                        .font(.system(size: 14, weight: .bold))
+                                }
+                                .foregroundColor(KTMColors.black)
+                                .padding(.vertical, 16)
+                                .frame(maxWidth: .infinity)
+                                .background(KTMColors.orange)
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .shadow(color: KTMColors.orange.opacity(0.25), radius: 8, x: 0, y: 3)
                             }
-                            KTMButton(text: KTMString("fuel_btn_add_service"), icon: "wrench.and.screwdriver.fill", outlined: true) {
-                                KTMHaptics.medium()
+
+                            KTMTactileButton(action: {
                                 showAddService = true
+                            }) {
+                                HStack(spacing: 8) {
+                                    Text(KTMString("fuel_btn_add_service"))
+                                        .font(KTMFonts.titleLarge(size: 15))
+                                    Image(systemName: "wrench.and.screwdriver.fill")
+                                        .font(.system(size: 14, weight: .bold))
+                                }
+                                .foregroundColor(KTMColors.orange)
+                                .padding(.vertical, 16)
+                                .frame(maxWidth: .infinity)
+                                .background(Color(red: 0.12, green: 0.13, blue: 0.16))
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }
                         }
                         .padding(.horizontal, 24)
@@ -238,6 +320,12 @@ struct FuelTabView: View {
             AddServiceSheet(viewModel: viewModel)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("open_fuel_sheet")).receive(on: RunLoop.main)) { _ in
+            showAddFuel = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("open_service_sheet")).receive(on: RunLoop.main)) { _ in
+            showAddService = true
         }
     }
 
@@ -346,7 +434,7 @@ private struct FuelEntryRow: View {
                 HStack(spacing: 16) {
                     FuelMetaChip(icon: "gauge.open.with.lines.needle.33percent", label: "\(String(format: "%.0f", entry.odometer)) km")
                     FuelMetaChip(icon: "drop.fill", label: String(format: "%.1f L", entry.amountLitres))
-                    FuelMetaChip(icon: "indianrupeesign", label: String(format: "₹%.1f/L", entry.pricePerLitre))
+                    FuelMetaChip(icon: "tag.fill", label: String(format: "%@%.2f/L", viewModel.currencySymbol, entry.pricePerLitre))
                 }
             }
 

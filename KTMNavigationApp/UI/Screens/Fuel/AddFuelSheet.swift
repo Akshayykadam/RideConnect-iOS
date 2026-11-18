@@ -3,10 +3,7 @@ import PhotosUI
 
 // ═══════════════════════════════════════════════════════════════════
 //  AddFuelSheet — Bottom sheet for logging a fuel fill-up
-//  All three numeric fields are mutually derived:
-//    • Litres + Price/L  →  Total Cost
-//    • Total + Price/L   →  Litres
-//    • Litres + Total    →  Price/L
+//  Modern Borderless KTM Design with Dynamic Currency & Strictly KM
 // ═══════════════════════════════════════════════════════════════════
 
 struct AddFuelSheet: View {
@@ -81,33 +78,45 @@ struct AddFuelSheet: View {
 
                     // ─── Header ──────────────────────────────────────────
                     HStack {
-                        Image(systemName: "fuelpump.fill")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundColor(KTMColors.orange)
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(KTMColors.orange.opacity(0.15))
+                                .frame(width: 40, height: 40)
+                            Image(systemName: "fuelpump.fill")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundColor(KTMColors.orange)
+                        }
+                        
                         VStack(alignment: .leading, spacing: 2) {
                             Text(KTMString("add_fuel_title"))
                                 .font(KTMFonts.titleLarge(size: 18))
                                 .foregroundColor(KTMColors.textPrimary)
-                                .tracking(1.5)
+                                .tracking(1.2)
                             Text(KTMString("add_fuel_sub"))
                                 .font(KTMFonts.bodyRegular(size: 11))
                                 .foregroundColor(KTMColors.textSecondary)
                         }
                         Spacer()
+                        
                         Button(action: { dismiss() }) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundColor(KTMColors.textTertiary)
-                                .padding(8)
-                                .background(KTMColors.surfaceHighlight)
-                                .clipShape(KTMCutCornerShape(cutSize: 6))
+                            ZStack {
+                                Circle()
+                                    .fill(Color(red: 0.15, green: 0.16, blue: 0.18))
+                                    .frame(width: 32, height: 32)
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(Color.white.opacity(0.75))
+                            }
                         }
                     }
                     .padding(.horizontal, 24)
-                    .padding(.top, 28)
-                    .padding(.bottom, 18)
+                    .padding(.top, 24)
+                    .padding(.bottom, 16)
 
-                    Divider().background(KTMColors.surfaceHighlight).padding(.horizontal, 16)
+                    Rectangle()
+                        .fill(LinearGradient(colors: [.clear, KTMColors.surfaceHighlight, .clear],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(height: 1)
 
                     VStack(spacing: 14) {
 
@@ -120,22 +129,24 @@ struct AddFuelSheet: View {
                                         .foregroundColor(KTMColors.textPrimary)
                                     Spacer()
                                     Image(systemName: "calendar")
-                                        .foregroundColor(KTMColors.orange).font(.system(size: 14))
+                                        .foregroundColor(KTMColors.orange)
+                                        .font(.system(size: 15, weight: .semibold))
                                 }
-                                .padding(.horizontal, 14).padding(.vertical, 14)
-                                .background(KTMColors.darkGray)
-                                .clipShape(KTMCutCornerShape(cutSize: 8))
-                                .overlay(KTMCutCornerShape(cutSize: 8)
-                                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 14)
+                                .background(Color(red: 0.11, green: 0.12, blue: 0.15))
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }
                             if showDatePicker {
                                 DatePicker("", selection: $date, displayedComponents: .date)
-                                    .datePickerStyle(.graphical).colorScheme(.dark)
-                                    .accentColor(KTMColors.orange).padding(.vertical, 8)
+                                    .datePickerStyle(.graphical)
+                                    .colorScheme(.dark)
+                                    .accentColor(KTMColors.orange)
+                                    .padding(.vertical, 8)
                             }
                         }
 
-                        // Odometer
+                        // Odometer (Always KM)
                         FuelFieldRow(label: KTMString("add_fuel_odometer")) {
                             FuelTextField(text: $odometerText,
                                           placeholder: "e.g. 12500",
@@ -144,7 +155,7 @@ struct AddFuelSheet: View {
                         }
 
                         // ── Tri-field smart row ───────────────────────────
-                        VStack(spacing: 8) {
+                        VStack(spacing: 10) {
                             HStack(spacing: 10) {
                                 // Litres
                                 FuelFieldRow(label: KTMString("add_fuel_litres")) {
@@ -168,13 +179,13 @@ struct AddFuelSheet: View {
                                         ),
                                         placeholder: "0.00",
                                         keyboardType: .decimalPad,
-                                        prefix: "₹",
+                                        prefix: viewModel.currencySymbol,
                                         highlight: lastEdited == .price && !priceText.isEmpty
                                     )
                                 }
                             }
 
-                            // Total Cost — full-width, slightly raised
+                            // Total Cost — full-width, clean obsidian with subtle orange focus
                             FuelFieldRow(label: KTMString("add_fuel_total")) {
                                 FuelTextField(
                                     text: Binding(
@@ -183,9 +194,9 @@ struct AddFuelSheet: View {
                                     ),
                                     placeholder: "0.00",
                                     keyboardType: .decimalPad,
-                                    prefix: "₹",
+                                    prefix: viewModel.currencySymbol,
                                     highlight: lastEdited == .total && !totalText.isEmpty,
-                                    accentBorder: true
+                                    accentBackground: true
                                 )
                             }
 
@@ -193,11 +204,11 @@ struct AddFuelSheet: View {
                             if canSave {
                                 let L = Double(litresText) ?? 0
                                 let T = Double(totalText)  ?? 0
-                                HStack(spacing: 4) {
+                                HStack(spacing: 5) {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.system(size: 11))
                                         .foregroundColor(KTMColors.success)
-                                    Text(String(format: "%.2f L · ₹%.2f/L · ₹%.2f total", L, T/L, T))
+                                    Text(String(format: "%.2f L · %@%.2f/L · %@%.2f total", L, viewModel.currencySymbol, T/L, viewModel.currencySymbol, T))
                                         .font(KTMFonts.labelSmall(size: 10))
                                         .foregroundColor(KTMColors.textSecondary)
                                 }
@@ -216,11 +227,10 @@ struct AddFuelSheet: View {
                                 .toggleStyle(SwitchToggleStyle(tint: KTMColors.orange))
                                 .labelsHidden()
                         }
-                        .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(KTMColors.darkGray)
-                        .clipShape(KTMCutCornerShape(cutSize: 8))
-                        .overlay(KTMCutCornerShape(cutSize: 8)
-                            .stroke(KTMColors.surfaceHighlight, lineWidth: 1))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(Color(red: 0.11, green: 0.12, blue: 0.15))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                         // Pump photo
                         FuelFieldRow(label: KTMString("add_fuel_photo")) {
@@ -230,9 +240,7 @@ struct AddFuelSheet: View {
                                         .resizable()
                                         .scaledToFit()
                                         .frame(maxHeight: 150)
-                                        .clipShape(KTMCutCornerShape(cutSize: 8))
-                                        .overlay(KTMCutCornerShape(cutSize: 8)
-                                            .stroke(KTMColors.orange.opacity(0.4), lineWidth: 1))
+                                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                     Button(action: {
                                         pumpUIImage   = nil
                                         pumpImageData = nil
@@ -245,29 +253,27 @@ struct AddFuelSheet: View {
                                     }
                                 }
                             } else {
-                                PhotosPicker(
-                                    selection: $selectedPhotoItem,
-                                    matching: .images,
-                                    photoLibrary: .shared()
-                                ) {
-                                    HStack(spacing: 10) {
-                                        Image(systemName: "camera.fill")
-                                            .font(.system(size: 16, weight: .semibold))
-                                            .foregroundColor(KTMColors.orange)
+                                PhotosPicker(selection: $selectedPhotoItem,
+                                             matching: .images,
+                                             photoLibrary: .shared()) {
+                                    HStack(spacing: 12) {
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                .fill(KTMColors.orange.opacity(0.15))
+                                                .frame(width: 36, height: 36)
+                                            Image(systemName: "camera.fill")
+                                                .font(.system(size: 15, weight: .bold))
+                                                .foregroundColor(KTMColors.orange)
+                                        }
                                         Text(KTMString("add_fuel_attach_photo"))
                                             .font(KTMFonts.titleMedium(size: 12))
                                             .foregroundColor(KTMColors.textSecondary)
                                             .tracking(0.4)
                                         Spacer()
                                     }
-                                    .padding(14)
-                                    .background(KTMColors.darkGray)
-                                    .clipShape(KTMCutCornerShape(cutSize: 8))
-                                    .overlay(
-                                        KTMCutCornerShape(cutSize: 8)
-                                            .stroke(KTMColors.surfaceHighlight,
-                                                    style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
-                                    )
+                                    .padding(12)
+                                    .background(Color(red: 0.11, green: 0.12, blue: 0.15))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 }
                                 .onChange(of: selectedPhotoItem) { _, item in
                                     Task {
@@ -287,18 +293,17 @@ struct AddFuelSheet: View {
                                 .foregroundColor(KTMColors.textPrimary)
                                 .lineLimit(3, reservesSpace: true)
                                 .padding(12)
-                                .background(KTMColors.darkGray)
-                                .clipShape(KTMCutCornerShape(cutSize: 8))
-                                .overlay(KTMCutCornerShape(cutSize: 8)
-                                    .stroke(KTMColors.surfaceHighlight, lineWidth: 1))
+                                .background(Color(red: 0.11, green: 0.12, blue: 0.15))
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                     }
                     .padding(.horizontal, 24)
-                    .padding(.top, 20)
-                    .padding(.bottom, 32)
+                    .padding(.top, 18)
+                    .padding(.bottom, 28)
 
                     // Save button
-                    KTMButton(text: KTMString("add_fuel_save_btn"), icon: "checkmark", enabled: canSave) {
+                    KTMTactileButton(action: {
+                        guard canSave else { return }
                         KTMHaptics.success()
                         let L = Double(litresText) ?? 0
                         let T = Double(totalText)  ?? 0
@@ -314,9 +319,23 @@ struct AddFuelSheet: View {
                             notes: notesText.isEmpty ? nil : notesText
                         )
                         dismiss()
+                    }) {
+                        HStack(spacing: 8) {
+                            Text(KTMString("add_fuel_save_btn"))
+                                .font(KTMFonts.titleLarge(size: 15))
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 14, weight: .bold))
+                        }
+                        .foregroundColor(canSave ? KTMColors.black : KTMColors.textTertiary)
+                        .padding(.vertical, 16)
+                        .frame(maxWidth: .infinity)
+                        .background(canSave ? KTMColors.orange : Color(red: 0.14, green: 0.15, blue: 0.18))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .shadow(color: canSave ? KTMColors.orange.opacity(0.25) : .clear, radius: 8, x: 0, y: 3)
                     }
+                    .disabled(!canSave)
                     .padding(.horizontal, 24)
-                    .padding(.bottom, 40)
+                    .padding(.bottom, 36)
                 }
             }
         }
@@ -348,20 +367,20 @@ struct FuelTextField: View {
     var keyboardType: UIKeyboardType = .default
     var suffix: String?   = nil
     var prefix: String?   = nil
-    var highlight: Bool   = false   // orange text when this field was the trigger
-    var accentBorder: Bool = false  // stronger border for total cost
+    var highlight: Bool   = false
+    var accentBackground: Bool = false
 
     var body: some View {
         HStack(spacing: 6) {
             if let prefix {
                 Text(prefix)
                     .font(KTMFonts.bodyMedium(size: 14))
-                    .foregroundColor(KTMColors.textTertiary)
+                    .foregroundColor(highlight || accentBackground ? KTMColors.orange : KTMColors.textTertiary)
             }
             TextField(placeholder, text: $text)
                 .keyboardType(keyboardType)
                 .font(KTMFonts.bodyMedium(size: 15))
-                .foregroundColor(highlight ? KTMColors.orange : KTMColors.textPrimary)
+                .foregroundColor(highlight || accentBackground ? KTMColors.orange : KTMColors.textPrimary)
             if let suffix {
                 Text(suffix)
                     .font(KTMFonts.labelSmall(size: 11))
@@ -370,14 +389,11 @@ struct FuelTextField: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 14)
-        .background(KTMColors.darkGray)
-        .clipShape(KTMCutCornerShape(cutSize: 8))
-        .overlay(
-            KTMCutCornerShape(cutSize: 8)
-                .stroke(
-                    accentBorder ? KTMColors.orange.opacity(0.5) : KTMColors.surfaceHighlight,
-                    lineWidth: accentBorder ? 1.5 : 1
-                )
+        .background(
+            accentBackground
+                ? Color(red: 0.13, green: 0.13, blue: 0.17)
+                : Color(red: 0.11, green: 0.12, blue: 0.15)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

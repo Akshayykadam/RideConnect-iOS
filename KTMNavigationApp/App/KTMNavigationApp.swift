@@ -77,6 +77,14 @@ struct ContentView: View {
                     DispatchQueue.main.async {
                         NotificationCenter.default.post(name: .didRequestOpenConnectionSheet, object: nil)
                     }
+                } else if url.host == "fuel_sheet" {
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(name: Notification.Name("open_fuel_sheet"), object: nil)
+                    }
+                } else if url.host == "service_sheet" {
+                    DispatchQueue.main.async {
+                        NotificationCenter.default.post(name: Notification.Name("open_service_sheet"), object: nil)
+                    }
                 } else if let tabName = components.queryItems?.first(where: { $0.name == "tab" || $0.name == "name" })?.value ?? (components.host == "tab" ? components.queryItems?.first(where: { $0.name == "name" })?.value : nil) {
                     DispatchQueue.main.async {
                         NotificationCenter.default.post(name: .didSelectAppTab, object: tabName)
