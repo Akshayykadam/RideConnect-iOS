@@ -66,6 +66,7 @@ struct NavigationTabView: View {
                 isPickingOrigin: viewModel.isPickingOriginOnMap,
                 isSatellite: false,
                 showsTraffic: showsTraffic,
+                isNavigating: viewModel.navState != .idle,
                 recenterTrigger: recenterTrigger,
                 isMapDark: isMapDark,
                 focusParkedTrigger: focusParkedTrigger,

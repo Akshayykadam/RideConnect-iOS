@@ -18,6 +18,7 @@ struct MapKitMapView: UIViewRepresentable {
     var isPickingOrigin: Bool = false
     let isSatellite: Bool
     let showsTraffic: Bool
+    var isNavigating: Bool = false
     let recenterTrigger: Int
     var isMapDark: Bool = true
     var focusParkedTrigger: Int = 0
@@ -36,8 +37,9 @@ struct MapKitMapView: UIViewRepresentable {
         mapView.tintColor = UIColor(red: 1.0, green: 0.4, blue: 0.0, alpha: 1.0) // KTM Orange puck
         mapView.showsCompass = false
         mapView.showsScale = true
-        mapView.showsBuildings = false // Disable 3D building triangulation log spam
-        mapView.isPitchEnabled = false // Strictly 2D mode for motorcycle navigation
+        mapView.showsBuildings = true
+        mapView.isPitchEnabled = true
+        mapView.isRotateEnabled = true
         mapView.overrideUserInterfaceStyle = isMapDark ? .dark : .light
         applyMapConfiguration(on: mapView)
         
@@ -85,7 +87,7 @@ struct MapKitMapView: UIViewRepresentable {
                         hybridConfig.showsTraffic = showsTraffic
                     }
                 } else {
-                    let config = MKHybridMapConfiguration(elevationStyle: .flat)
+                    let config = MKHybridMapConfiguration(elevationStyle: .realistic)
                     config.showsTraffic = showsTraffic
                     mapView.preferredConfiguration = config
                 }
@@ -95,7 +97,7 @@ struct MapKitMapView: UIViewRepresentable {
                         standardConfig.showsTraffic = showsTraffic
                     }
                 } else {
-                    let config = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .default)
+                    let config = MKStandardMapConfiguration(elevationStyle: .realistic, emphasisStyle: .default)
                     config.showsTraffic = showsTraffic
                     mapView.preferredConfiguration = config
                 }
@@ -107,6 +109,9 @@ struct MapKitMapView: UIViewRepresentable {
         }
         if mapView.showsTraffic != showsTraffic {
             mapView.showsTraffic = showsTraffic
+        }
+        if !mapView.showsBuildings {
+            mapView.showsBuildings = true
         }
     }
     
@@ -125,21 +130,122 @@ struct MapKitMapView: UIViewRepresentable {
         // 1. Update Map Type & Live Traffic Overlays
         applyMapConfiguration(on: mapView)
         
+        // 1b. Handle Navigation 3D Mode Transitions
+        let wasNavigating = context.coordinator.wasNavigating
+        context.coordinator.wasNavigating = isNavigating
+        
+        if isNavigating && !wasNavigating {
+            // User just started navigation — smoothly pitch camera into 3D navigation perspective
+            context.coordinator.isUserTrackingNavigation = true
+            let userLoc = mapView.userLocation.location?.coordinate
+                ?? DeviceSensorProvider.shared.location?.coordinate
+                ?? routePolylineCoordinates.first
+            
+            if let loc = userLoc, loc.latitude != 0 && loc.longitude != 0 {
+                let initialHeading: Double = {
+                    if let course = mapView.userLocation.location?.course, course >= 0 {
+                        return course
+                    } else if let course = DeviceSensorProvider.shared.location?.course, course >= 0 {
+                        return course
+                    } else if currentHeading != 0 {
+                        return Double(currentHeading)
+                    } else if routePolylineCoordinates.count >= 2 {
+                        return context.coordinator.calculateBearing(from: routePolylineCoordinates[0], to: routePolylineCoordinates[1])
+                    } else {
+                        return mapView.camera.heading
+                    }
+                }()
+                context.coordinator.lastNavHeading = initialHeading
+                context.coordinator.lastTrackedCoordinate = loc
+                
+                let camera = MKMapCamera(
+                    lookingAtCenter: loc,
+                    fromDistance: 450,
+                    pitch: 62,
+                    heading: initialHeading
+                )
+                mapView.setCamera(camera, animated: true)
+                mapCenterCoordinate = loc
+            }
+        } else if !isNavigating && wasNavigating {
+            // User stopped navigation — return camera to 2D flat overview
+            context.coordinator.isUserTrackingNavigation = false
+            let center = mapView.userLocation.location?.coordinate ?? mapView.centerCoordinate
+            let camera = MKMapCamera(
+                lookingAtCenter: center,
+                fromDistance: 1200,
+                pitch: 0,
+                heading: 0
+            )
+            mapView.setCamera(camera, animated: true)
+        } else if isNavigating && context.coordinator.isUserTrackingNavigation {
+            // Continuous 3D follow during active navigation
+            if let userLoc = DeviceSensorProvider.shared.location {
+                let lastPos = context.coordinator.lastTrackedCoordinate
+                let moved = lastPos == nil || abs(lastPos!.latitude - userLoc.coordinate.latitude) > 0.00003 || abs(lastPos!.longitude - userLoc.coordinate.longitude) > 0.00003
+                if moved {
+                    context.coordinator.lastTrackedCoordinate = userLoc.coordinate
+                    let heading: Double = {
+                        if userLoc.course >= 0 {
+                            return userLoc.course
+                        } else if currentHeading != 0 {
+                            return Double(currentHeading)
+                        } else {
+                            return context.coordinator.lastNavHeading
+                        }
+                    }()
+                    context.coordinator.lastNavHeading = heading
+                    let camera = MKMapCamera(
+                        lookingAtCenter: userLoc.coordinate,
+                        fromDistance: 450,
+                        pitch: 62,
+                        heading: heading
+                    )
+                    mapView.setCamera(camera, animated: true)
+                }
+            }
+        }
+        
         // 2. Handle Recenter Trigger
         if context.coordinator.lastRecenterTrigger != recenterTrigger {
             context.coordinator.lastRecenterTrigger = recenterTrigger
             let targetCoord = mapView.userLocation.location?.coordinate 
                 ?? DeviceSensorProvider.shared.location?.coordinate
             if let coord = targetCoord, coord.latitude != 0 && coord.longitude != 0 {
-                let span = MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008)
-                let region = MKCoordinateRegion(center: coord, span: span)
-                mapView.setRegion(region, animated: true)
-                mapCenterCoordinate = coord
-                
-                if CLLocationManager.headingAvailable() {
-                    mapView.setUserTrackingMode(.followWithHeading, animated: true)
+                if isNavigating {
+                    context.coordinator.isUserTrackingNavigation = true
+                    let heading: Double = {
+                        if let course = mapView.userLocation.location?.course, course >= 0 {
+                            return course
+                        } else if let course = DeviceSensorProvider.shared.location?.course, course >= 0 {
+                            return course
+                        } else if currentHeading != 0 {
+                            return Double(currentHeading)
+                        } else {
+                            return context.coordinator.lastNavHeading
+                        }
+                    }()
+                    context.coordinator.lastNavHeading = heading
+                    context.coordinator.lastTrackedCoordinate = coord
+                    let camera = MKMapCamera(
+                        lookingAtCenter: coord,
+                        fromDistance: 450,
+                        pitch: 62,
+                        heading: heading
+                    )
+                    mapView.setCamera(camera, animated: true)
+                    mapCenterCoordinate = coord
                 } else {
-                    mapView.setUserTrackingMode(.follow, animated: true)
+                    let span = MKCoordinateSpan(latitudeDelta: 0.008, longitudeDelta: 0.008)
+                    let region = MKCoordinateRegion(center: coord, span: span)
+                    mapView.setRegion(region, animated: true)
+                    mapCenterCoordinate = coord
+                    
+                    if CLLocationManager.headingAvailable() {
+                        mapView.setUserTrackingMode(.followWithHeading, animated: true)
+                    } else {
+                        mapView.setUserTrackingMode(.follow, animated: true)
+                    }
                 }
             }
         }
@@ -256,6 +362,11 @@ struct MapKitMapView: UIViewRepresentable {
         var lastFocusedDestination: CLLocationCoordinate2D?
         var lastWaypoints: [WaypointItem] = []
         
+        var wasNavigating: Bool = false
+        var isUserTrackingNavigation: Bool = true
+        var lastTrackedCoordinate: CLLocationCoordinate2D? = nil
+        var lastNavHeading: Double = 0.0
+        
         var hasCenteredOnUserLocation: Bool = false
         var squadAnnotationsMap: [String: SquadRiderAnnotation] = [:]
         var cancellables = Set<AnyCancellable>()
@@ -281,10 +392,53 @@ struct MapKitMapView: UIViewRepresentable {
             parent.mapCenterCoordinate = mapView.centerCoordinate
         }
         
+        func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
+            for recognizer in mapView.gestureRecognizers ?? [] {
+                if recognizer.state == .began || recognizer.state == .changed {
+                    isUserTrackingNavigation = false
+                    break
+                }
+            }
+        }
+        
+        func calculateBearing(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D) -> Double {
+            let lat1 = start.latitude * .pi / 180.0
+            let lon1 = start.longitude * .pi / 180.0
+            let lat2 = end.latitude * .pi / 180.0
+            let lon2 = end.longitude * .pi / 180.0
+            let dLon = lon2 - lon1
+            let y = sin(dLon) * cos(lat2)
+            let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(dLon)
+            let radians = atan2(y, x)
+            return (radians * 180.0 / .pi + 360.0).truncatingRemainder(dividingBy: 360.0)
+        }
+        
         func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {
             guard let location = userLocation.location,
                   location.coordinate.latitude != 0,
                   location.coordinate.longitude != 0 else { return }
+            
+            if parent.isNavigating && isUserTrackingNavigation {
+                let heading: Double = {
+                    if location.course >= 0 {
+                        return location.course
+                    } else if parent.currentHeading != 0 {
+                        return Double(parent.currentHeading)
+                    } else {
+                        return lastNavHeading
+                    }
+                }()
+                lastNavHeading = heading
+                lastTrackedCoordinate = location.coordinate
+                let camera = MKMapCamera(
+                    lookingAtCenter: location.coordinate,
+                    fromDistance: 450,
+                    pitch: 62,
+                    heading: heading
+                )
+                mapView.setCamera(camera, animated: true)
+                return
+            }
             
             if !hasCenteredOnUserLocation {
                 hasCenteredOnUserLocation = true
@@ -490,7 +644,7 @@ struct MapKitMapView: UIViewRepresentable {
                     }
                 }
                 
-                if isNewRouteGroup && !fullMapRect.isNull {
+                if isNewRouteGroup && !fullMapRect.isNull && !parent.isNavigating {
                     mapView.setVisibleMapRect(fullMapRect, edgePadding: UIEdgeInsets(top: 140, left: 45, bottom: 230, right: 45), animated: true)
                 }
                 return
@@ -510,7 +664,7 @@ struct MapKitMapView: UIViewRepresentable {
                 lastFirstCoord = coords.first
                 lastLastCoord = coords.last
                 
-                if isNewRoute {
+                if isNewRoute && !parent.isNavigating {
                     let rect = polyline.boundingMapRect
                     mapView.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 140, left: 40, bottom: 140, right: 40), animated: true)
                 }
