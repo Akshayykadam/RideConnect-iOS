@@ -16,14 +16,10 @@ An advanced companion and navigation application designed specifically for KTM m
 
 <p align="center">
   <img
-    src="https://github.com/user-attachments/assets/3750024e-790b-497f-bbb0-9e449cc9dead"
+    src="https://github.com/user-attachments/assets/96003578-d6ff-44fc-bebb-261f57df1f42"
     alt="RideConnect for KTM"
-    width="500"
+    width="800"
   />
-</p>
-
-<p align="center">
-  <strong><a href="https://github.com/Akshayykadam/RideConnect-iOS/releases/download/v0.4.4/RideConnect.ipa">Click here to download RideConnect.ipa (v0.4.4)</a></strong>
 </p>
 
 ---
