@@ -75,6 +75,9 @@ final class NavigationLiveActivityManager: ObservableObject {
     
     /// Updates active turn maneuver, countdown distance, remaining km, and telemetry in the Live Activity.
     func updateActivity(with update: NavigationUpdate) {
+        if currentActivity == nil {
+            startActivityIfNeeded()
+        }
         guard let activity = currentActivity else { return }
         
         // Throttling tiny updates

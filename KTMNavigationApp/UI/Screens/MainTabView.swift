@@ -123,33 +123,13 @@ struct MainTabView: View {
                 TabButton(type: .fuel, systemImage: "fuelpump.fill")
                 TabButton(type: .settings, systemImage: "gearshape.fill")
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 12)
             .padding(.vertical, 4)
             .background(
-                ZStack {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(.ultraThinMaterial)
-                    
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.52))
-                }
+                Capsule(style: .continuous)
+                    .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.18),
-                                Color.white.opacity(0.06),
-                                Color.white.opacity(0.02)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.5
-                    )
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(Capsule(style: .continuous))
             .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 5)
             .padding(.bottom, max(safeAreaBottomPadding - 4, 10))
         }

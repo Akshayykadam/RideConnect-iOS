@@ -615,6 +615,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         self.startSelectedDestinationNavigation()
     }
     
+    /// Full stop — clears destination and all route state (used when tapping clear/X on the route planner row).
     func stopNavigation() {
         routeCalculationTimeoutTimer?.invalidate()
         routeCalculationTimeoutTimer = nil
@@ -629,7 +630,55 @@ final class NavigationViewModel: NSObject, ObservableObject {
         activeWaypointId = nil
         routePreviewDistanceMeters = 0
         routePreviewDurationSeconds = 0
+        isRoutePlannerExpanded = false
         navigationEngine.stopNavigation()
+    }
+    
+    /// Cancel active turn-by-turn navigation but KEEP the destination so the user can re-edit/restart.
+    /// Used when tapping X on the ActiveNavigationHudBanner during active navigation.
+    func cancelActiveNavigation() {
+        routeCalculationTimeoutTimer?.invalidate()
+        routeCalculationTimeoutTimer = nil
+        
+        // Preserve destination so the route planner still shows it
+        let savedDest = selectedDestination
+        let savedDestTitle = selectedDestinationTitle
+        let savedDestText = destSearchText.isEmpty ? (selectedDestinationTitle ?? "") : destSearchText
+        
+        // Preserve origin too
+        let savedOrigin = selectedOrigin
+        let savedOriginTitle = selectedOriginTitle
+        let savedOriginText = originSearchText
+        
+        // Stop the engine
+        navigationEngine.stopNavigation()
+        
+        // Restore destination state
+        activeProvider = nil
+        remainingRouteCoordinates = []
+        selectedRouteIndex = 0
+        activeWaypointId = nil
+        routePreviewDistanceMeters = 0
+        routePreviewDurationSeconds = 0
+        
+        // Restore so the route planner fields are populated
+        selectedDestination = savedDest
+        selectedDestinationTitle = savedDestTitle
+        destSearchText = savedDestText
+        
+        selectedOrigin = savedOrigin
+        selectedOriginTitle = savedOriginTitle
+        originSearchText = savedOriginText
+        
+        // Reopen route planner so user can edit (animation driven by view)
+        isRoutePlannerExpanded = true
+        
+        // Recalculate preview route so the polyline is visible again
+        if savedDest != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                self?.recalculateRoutePreview()
+            }
+        }
     }
 }
 

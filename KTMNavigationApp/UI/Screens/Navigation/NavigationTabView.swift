@@ -129,7 +129,7 @@ struct NavigationTabView: View {
                         // Active Navigation Turn HUD
                         ActiveNavigationHudBanner(update: update) {
                             KTMHaptics.medium()
-                            viewModel.stopNavigation()
+                            viewModel.cancelActiveNavigation()
                         }
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
@@ -152,7 +152,7 @@ struct NavigationTabView: View {
                             Spacer()
                             Button(action: {
                                 KTMHaptics.medium()
-                                viewModel.stopNavigation()
+                                viewModel.cancelActiveNavigation()
                             }) {
                                 Image(systemName: "xmark.circle.fill")
                                     .font(.system(size: 20))
@@ -1381,7 +1381,7 @@ struct ActiveNavigationHudBanner: View {
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.96))
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
         )
         .shadow(color: Color.black.opacity(0.55), radius: 12, x: 0, y: 6)
     }
@@ -1408,45 +1408,95 @@ struct ActiveNavigationMetricsCard: View {
     @ObservedObject private var sensorProvider = DeviceSensorProvider.shared
     
     var body: some View {
-        VStack(spacing: 12) {
-            HStack(alignment: .center) {
-                StatBox(
-                    label: KTMString("nav_remaining"),
-                    value: UnitFormatter.formatDistance(meters: update.remainingDistanceMeters),
-                    icon: "arrow.triangle.swap"
-                )
-                
-                Divider()
-                    .background(Color.white.opacity(0.15))
-                    .frame(height: 32)
-                
-                StatBox(
-                    label: KTMString("nav_eta"),
-                    value: UnitFormatter.formatEta(minutes: update.etaMinutes),
-                    icon: "clock.fill"
-                )
-                
-                Divider()
-                    .background(Color.white.opacity(0.15))
-                    .frame(height: 32)
-                
-                StatBox(
-                    label: KTMString("nav_speed"),
-                    value: "\(speedKmh) \(KTMString("nav_speed_unit"))",
-                    icon: "gauge.with.needle.fill"
-                )
-            }
-            .padding(.horizontal, 6)
+        HStack(alignment: .center, spacing: 0) {
+            NavStatCell(
+                label: KTMString("nav_remaining"),
+                value: UnitFormatter.formatDistance(meters: update.remainingDistanceMeters),
+                icon: "arrow.triangle.swap",
+                accentValue: true
+            )
+            
+            // Thin vertical rule
+            Rectangle()
+                .fill(Color.white.opacity(0.12))
+                .frame(width: 0.5, height: 36)
+            
+            NavStatCell(
+                label: KTMString("nav_eta"),
+                value: UnitFormatter.formatEta(minutes: update.etaMinutes),
+                icon: "clock.fill",
+                accentValue: false
+            )
+            
+            Rectangle()
+                .fill(Color.white.opacity(0.12))
+                .frame(width: 0.5, height: 36)
+            
+            NavStatCell(
+                label: KTMString("nav_speed"),
+                value: "\(speedKmh)",
+                unit: KTMString("nav_speed_unit"),
+                icon: "gauge.with.needle.fill",
+                accentValue: false
+            )
         }
-        .padding(14)
+        .padding(.vertical, 12)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.96))
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.12))
         )
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .shadow(color: Color.black.opacity(0.5), radius: 18, x: 0, y: 8)
         .padding(.horizontal, 16)
         .padding(.bottom, 114)
-        .shadow(color: Color.black.opacity(0.55), radius: 16, x: 0, y: 8)
         .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+}
+
+// ─── Individual Navigation Stat Cell ─────────────────────────────────
+
+private struct NavStatCell: View {
+    let label: String
+    let value: String
+    var unit: String? = nil
+    let icon: String
+    var accentValue: Bool = false
+    
+    var body: some View {
+        VStack(alignment: .center, spacing: 4) {
+            // Label row: tiny icon + uppercase label
+            HStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundColor(KTMColors.orange)
+                Text(label.uppercased())
+                    .font(KTMFonts.blender(.bold, size: 9))
+                    .foregroundColor(Color.white.opacity(0.45))
+                    .tracking(0.9)
+            }
+            
+            // Value row
+            if let unit = unit {
+                HStack(alignment: .lastTextBaseline, spacing: 3) {
+                    Text(value)
+                        .font(KTMFonts.blender(.heavy, size: 22))
+                        .foregroundColor(accentValue ? KTMColors.orange : .white)
+                        .minimumScaleFactor(0.75)
+                        .lineLimit(1)
+                    Text(unit)
+                        .font(KTMFonts.blender(.book, size: 11))
+                        .foregroundColor(Color.white.opacity(0.5))
+                }
+            } else {
+                Text(value)
+                    .font(KTMFonts.blender(.heavy, size: 22))
+                    .foregroundColor(accentValue ? KTMColors.orange : .white)
+                    .minimumScaleFactor(0.75)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
     }
 }
 
