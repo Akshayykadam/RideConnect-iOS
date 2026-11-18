@@ -115,29 +115,43 @@ struct MainTabView: View {
             .animation(.spring(response: 0.32, dampingFraction: 0.82), value: selectedTab)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             
-            // Minimal Floating Bottom Navigation Bar (Smooth, Immersive, Borderless)
-            HStack(alignment: .center, spacing: 0) {
-                TabButton(type: .dashboard, label: KTMString("tab_dash"), systemImage: "square.grid.2x2.fill")
-                TabButton(type: .navigation, label: KTMString("tab_nav"), systemImage: "location.fill")
-                TabButton(type: .rides, label: KTMString("tab_rides"), systemImage: "clock.arrow.circlepath")
-                TabButton(type: .fuel, label: KTMString("tab_fuel"), systemImage: "fuelpump.fill")
-                TabButton(type: .settings, label: KTMString("tab_settings"), systemImage: "gearshape.fill")
+            // Minimal Floating Bottom Navigation Bar (Reduced Width, Frosted Glass, Textless)
+            HStack(spacing: 4) {
+                TabButton(type: .dashboard, systemImage: "square.grid.2x2.fill")
+                TabButton(type: .navigation, systemImage: "location.fill")
+                TabButton(type: .rides, systemImage: "clock.arrow.circlepath")
+                TabButton(type: .fuel, systemImage: "fuelpump.fill")
+                TabButton(type: .settings, systemImage: "gearshape.fill")
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
             .background(
                 ZStack {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(.ultraThinMaterial)
                     
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.88))
+                        .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.52))
                 }
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(0.18),
+                                Color.white.opacity(0.06),
+                                Color.white.opacity(0.02)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.5
+                    )
+            )
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .shadow(color: Color.black.opacity(0.35), radius: 14, x: 0, y: 6)
-            .padding(.horizontal, 20)
-            .padding(.bottom, max(safeAreaBottomPadding, 10))
+            .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 5)
+            .padding(.bottom, max(safeAreaBottomPadding - 4, 10))
         }
         .edgesIgnoringSafeArea(.bottom)
         .onReceive(NotificationCenter.default.publisher(for: .didReceiveSharedLocationUrl).receive(on: RunLoop.main)) { _ in
@@ -161,11 +175,11 @@ struct MainTabView: View {
         }
     }
     
-    // Minimal Tab Button Subview (Center Line Aligned)
+    // Minimal Icon Tab Button Subview (Center Line Aligned, Textless)
     @ViewBuilder
-    private func TabButton(type: Tab, label: String, systemImage: String) -> some View {
+    private func TabButton(type: Tab, systemImage: String) -> some View {
         let isSelected = selectedTab == type
-        let activeColor = isSelected ? KTMColors.orange : Color(white: 0.48)
+        let activeColor = isSelected ? KTMColors.orange : Color(white: 0.52)
         
         KTMTactileButton(action: {
             if selectedTab != type {
@@ -175,23 +189,11 @@ struct MainTabView: View {
                 }
             }
         }) {
-            VStack(spacing: 3) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: isSelected ? .semibold : .medium))
-                    .foregroundColor(activeColor)
-                    .frame(width: 26, height: 26, alignment: .center)
-                
-                Text(label)
-                    .font(KTMFonts.blender(isSelected ? .bold : .book, size: 10))
-                    .foregroundColor(activeColor)
-                    .tracking(0.6)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .frame(height: 13, alignment: .center)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            Image(systemName: systemImage)
+                .font(.system(size: isSelected ? 20 : 19, weight: isSelected ? .semibold : .medium))
+                .foregroundColor(activeColor)
+                .frame(width: 48, height: 48, alignment: .center)
+                .contentShape(Rectangle())
         }
     }
     

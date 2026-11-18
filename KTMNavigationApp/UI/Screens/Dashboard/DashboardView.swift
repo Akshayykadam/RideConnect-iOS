@@ -322,7 +322,7 @@ struct DashboardView: View {
                                 .frame(height: 140)
                                 .padding(.vertical, 8)
                             
-                            // Selection / Connected Badge
+                            // Selection / Connected Badge (Full Orange, Black Text, No Bike text)
                             Button(action: {
                                 KTMHaptics.medium()
                                 if viewModel.connectionState.isConnected {
@@ -338,11 +338,12 @@ struct DashboardView: View {
                                         .font(KTMFonts.labelSmall(size: 11))
                                         .tracking(1.5)
                                 }
-                                .foregroundColor(viewModel.connectionState.isConnected ? KTMColors.success : KTMColors.orange)
-                                .padding(.horizontal, 20)
+                                .foregroundColor(KTMColors.black)
+                                .padding(.horizontal, 22)
                                 .padding(.vertical, 8)
-                                .background(viewModel.connectionState.isConnected ? KTMColors.success.opacity(0.12) : KTMColors.orange.opacity(0.16))
+                                .background(viewModel.connectionState.isConnected ? KTMColors.success : KTMColors.orange)
                                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .shadow(color: (viewModel.connectionState.isConnected ? KTMColors.success : KTMColors.orange).opacity(0.35), radius: 6, x: 0, y: 2)
                             }
                             .buttonStyle(KTMTactileButtonStyle())
                             
@@ -566,6 +567,16 @@ struct DashboardView: View {
                             .padding(.horizontal, 24)
                         }
                         
+                        // ─── Start Navigation CTA (Primary Action) ───────────────────
+                        KTMButton(
+                            text: viewModel.isNavigating ? KTMString("dash_view_active_nav") : KTMString("dash_start_motorcycle_nav"),
+                            icon: "location.fill",
+                            enabled: true
+                        ) {
+                            onNavigateToNavigation()
+                        }
+                        .padding(.horizontal, 24)
+                        
                         // ─── Riding Statistics ────────────────────────────────────────
                         VStack(alignment: .leading, spacing: 12) {
                             Text(KTMString("dash_riding_stats"))
@@ -597,17 +608,6 @@ struct DashboardView: View {
                                     }
                                 }
                             }
-                        }
-                        .padding(.horizontal, 24)
-                        
-                        // ─── Start Navigation CTA ────────────────────────────────────
-                        Spacer().frame(height: 12)
-                        KTMButton(
-                            text: viewModel.isNavigating ? KTMString("dash_view_active_nav") : KTMString("dash_start_motorcycle_nav"),
-                            icon: "location.fill",
-                            enabled: true
-                        ) {
-                            onNavigateToNavigation()
                         }
                         .padding(.horizontal, 24)
                         

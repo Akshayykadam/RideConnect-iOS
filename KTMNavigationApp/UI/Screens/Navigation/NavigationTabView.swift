@@ -519,9 +519,10 @@ struct NavigationTabView: View {
                     }
                 }
                 .padding(.trailing, 16)
-                .padding(.top, (viewModel.isPickingDestinationOnMap || viewModel.isPickingOriginOnMap || viewModel.navState != .idle) ? 80 : (viewModel.isRoutePlannerExpanded ? (squadManager.isInSquad ? 260 : 210) : (squadManager.isInSquad ? 135 : 80)))
+                .padding(.top, viewModel.navState != .idle ? 108 : (viewModel.isPickingDestinationOnMap || viewModel.isPickingOriginOnMap ? 80 : (viewModel.isRoutePlannerExpanded ? (squadManager.isInSquad ? 260 : 210) : (squadManager.isInSquad ? 135 : 80))))
                 .animation(.spring(response: 0.35, dampingFraction: 0.75), value: viewModel.isRoutePlannerExpanded)
                 .animation(.spring(response: 0.35, dampingFraction: 0.75), value: squadManager.isInSquad)
+                .animation(.spring(response: 0.35, dampingFraction: 0.75), value: viewModel.navState)
                 .opacity((isOriginFocused || isDestFocused || focusedWaypointId != nil || !viewModel.searchResults.isEmpty) ? 0 : 1)
             }
             
@@ -1338,45 +1339,28 @@ struct ActiveNavigationHudBanner: View {
                     .foregroundColor(.white)
             }
             
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(UnitFormatter.formatDistance(meters: update.distanceToTurnMeters))
                         .font(KTMFonts.titleLarge(size: 19))
-                        .foregroundColor(.white)
-                    
-                    Text("•")
-                        .foregroundColor(Color.white.opacity(0.35))
+                        .foregroundColor(KTMColors.orange)
                     
                     Text(cleanInstruction(update.turnInstruction).uppercased())
-                        .font(KTMFonts.tftHeader(size: 12))
+                        .font(KTMFonts.blender(.bold, size: 13))
                         .foregroundColor(.white)
                         .lineLimit(1)
                 }
                 
-                HStack(spacing: 6) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "motorcycle")
-                            .font(.system(size: 8.5, weight: .bold))
-                        Text("KTM TFT NAVIGATION")
-                            .font(KTMFonts.tftHeader(size: 8.5))
-                            .tracking(0.6)
-                    }
-                    .foregroundColor(KTMColors.orange)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(KTMColors.orange.opacity(0.18))
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
-                    
-                    if !update.turnExtraInfo.isEmpty && update.turnExtraInfo != "KTM Motorcycle Route" && update.turnExtraInfo != "KTM Navigation" {
-                        Text("•")
-                            .foregroundColor(Color.white.opacity(0.3))
-                            .font(.system(size: 9))
-                        
-                        Text(update.turnExtraInfo)
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundColor(Color.white.opacity(0.7))
-                            .lineLimit(1)
-                    }
+                let extra = update.turnExtraInfo
+                let instruction = cleanInstruction(update.turnInstruction)
+                if !extra.isEmpty &&
+                   extra != "KTM Motorcycle Route" &&
+                   extra != "KTM Navigation" &&
+                   !instruction.localizedCaseInsensitiveContains(extra) {
+                    Text(extra)
+                        .font(KTMFonts.blender(.book, size: 11.5))
+                        .foregroundColor(Color.white.opacity(0.75))
+                        .lineLimit(1)
                 }
             }
             
@@ -1479,15 +1463,24 @@ struct PremiumMapButton: View {
             action()
         }) {
             ZStack {
+                // Solid dark obsidian tile (identical across all buttons, prevents map bleed)
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isActive ? KTMColors.orange.opacity(0.22) : Color(red: 0.10, green: 0.11, blue: 0.14).opacity(0.92))
+                    .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.94))
                     .frame(width: 44, height: 44)
+                
+                // Subtle active warm tint over the dark base
+                if isActive {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(KTMColors.orange.opacity(0.16))
+                        .frame(width: 44, height: 44)
+                }
                 
                 Image(systemName: icon)
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(isActive ? KTMColors.orange : .white)
             }
-            .shadow(color: isActive ? KTMColors.orange.opacity(0.25) : Color.black.opacity(0.35), radius: 6, x: 0, y: 2)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .shadow(color: Color.black.opacity(0.35), radius: 6, x: 0, y: 2)
         }
         .buttonStyle(KTMTactileButtonStyle())
     }
