@@ -1,4 +1,4 @@
-# RideConnect for KTM (iOS & iPadOS)
+# RideConnect for KTM (iOS)
 
 <p align="center">
   <a href="https://github.com/Akshayykadam/RideConnect-iOS/releases/download/v0.4.4/RideConnect.ipa">
@@ -8,7 +8,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-v0.4.4-orange.svg" alt="Version" />
-  <img src="https://img.shields.io/badge/platform-iOS_%7C_iPadOS_17.0+-blue.svg" alt="Platform" />
+  <img src="https://img.shields.io/badge/platform-iOS-blue.svg" alt="Platform" />
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License" />
 </p>
 
@@ -55,7 +55,7 @@ An advanced companion and navigation application designed specifically for KTM m
 - **GPX Import and Export**: Save, export, and review your GPX ride tracks.
 
 ### Universal Device and Multi-Language Support
-- **Universal Application**: Built natively for both iPhone and iPad (TARGETED_DEVICE_FAMILY = "1,2").
+- **Universal Application**: Built natively for iPhone.
 - **Five Languages**: Full native localization in English, German (Deutsch), French (Français), Italian (Italiano), and Spanish (Español).
 
 ---
@@ -65,11 +65,7 @@ An advanced companion and navigation application designed specifically for KTM m
 | Platform | Supported Versions / Models | Notes |
 | :--- | :--- | :--- |
 | **iPhone** | iOS 17.0+ (iPhone XS, XR, 11, 12, 13, 14, 15, 16, 17+) | Full Dynamic Island, Live Activities, Sensor and BLE support |
-| **iPad** | iPadOS 17.0+ (All iPad, iPad Air, iPad Pro, iPad mini) | Full-screen stack layout, 3D MapKit, wide route display |
 | **CarPlay** | Supported | In-dash display integration via CPTemplateApplicationSceneDelegate |
-
-> [!NOTE]
-> For outdoor riding on an iPad, Wi-Fi + Cellular iPad models include dedicated GPS hardware. Wi-Fi-only iPads can tether via personal hotspot to an iPhone for continuous GPS positioning.
 
 ---
 
@@ -96,7 +92,7 @@ Download the latest pre-compiled Release IPA directly from GitHub Releases:
 - **[Download RideConnect.ipa (v0.4.4)](https://github.com/Akshayykadam/RideConnect-iOS/releases/download/v0.4.4/RideConnect.ipa)**
 - **[Latest Release Page](https://github.com/Akshayykadam/RideConnect-iOS/releases/latest)**
 
-### Sideloading to iPhone or iPad
+### Sideloading to iPhone
 Install `RideConnect.ipa` using any standard sideloading utility:
 - **Sideloadly** (macOS and Windows): Drag-and-drop `RideConnect.ipa`, enter your Apple ID, and click **Start**.
 - **AltStore**: Open AltStore on your device, tap `+`, and select `RideConnect.ipa`.
