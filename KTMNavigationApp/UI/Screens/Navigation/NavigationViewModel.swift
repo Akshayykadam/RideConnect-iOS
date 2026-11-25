@@ -3,6 +3,7 @@ import Combine
 import CoreLocation
 import MapKit
 import UIKit
+import SwiftUI
 
 @MainActor
 final class NavigationViewModel: NSObject, ObservableObject {
@@ -30,6 +31,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     // Destination
     @Published var selectedDestination: CLLocationCoordinate2D?
     @Published var selectedDestinationTitle: String?
+    @Published var selectedPlaceInfo: PlaceInfo? = nil
     
     // Multi-Stop Waypoints
     @Published var waypoints: [WaypointItem] = []
@@ -39,6 +41,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var isPickingDestinationOnMap = false
     @Published var isPickingOriginOnMap = false
     @Published var isRoutePlannerExpanded = false
+    private var autoCollapseTimer: Timer?
     
     // Route & Metrics
     @Published var remainingRouteCoordinates: [CLLocationCoordinate2D] = []
@@ -432,11 +435,102 @@ final class NavigationViewModel: NSObject, ObservableObject {
             case .origin:
                 self.selectOriginCoordinate(coordinate, title: title)
             case .destination:
-                self.selectDestinationCoordinate(coordinate, title: title)
+                self.selectPlaceItem(item)
             case .waypoint(let id):
                 self.updateWaypoint(id: id, coordinate: coordinate, title: title)
             }
         }
+    }
+    
+    // MARK: - Rich Place & POI Information (Features 1, 3, 6)
+    
+    func selectPlaceItem(_ item: MKMapItem) {
+        dismissKeyboard()
+        let place = PlaceInfo.from(mapItem: item)
+        self.selectedPlaceInfo = place
+        
+        if navState == .idle {
+            if activeSearchTarget == .origin {
+                self.selectedOrigin = place.coordinate
+                self.selectedOriginTitle = place.name
+                self.originSearchText = place.name
+                recalculateRoutePreview()
+            } else {
+                self.selectedDestination = place.coordinate
+                self.selectedDestinationTitle = place.name
+                self.destSearchText = place.name
+                recalculateRoutePreview()
+            }
+        }
+        
+        Task {
+            await self.updateETAForPlace(place)
+        }
+    }
+    
+    func updateETAForPlace(_ place: PlaceInfo) async {
+        let userCoord = DeviceSensorProvider.shared.location?.coordinate 
+            ?? selectedOrigin 
+            ?? CLLocationCoordinate2D(latitude: 18.5204, longitude: 73.8567)
+            
+        let request = MKDirections.Request()
+        request.source = MKMapItem(placemark: MKPlacemark(coordinate: userCoord))
+        let destPlacemark = MKPlacemark(coordinate: place.coordinate)
+        let destItem = MKMapItem(placemark: destPlacemark)
+        destItem.name = place.name
+        request.destination = destItem
+        request.transportType = .automobile
+        request.requestsAlternateRoutes = false
+        
+        let directions = MKDirections(request: request)
+        do {
+            let response = try await directions.calculate()
+            if let route = response.routes.first {
+                await MainActor.run {
+                    if self.selectedPlaceInfo?.id == place.id {
+                        self.selectedPlaceInfo?.distanceMeters = route.distance
+                        self.selectedPlaceInfo?.travelTimeSeconds = route.expectedTravelTime
+                        self.selectedPlaceInfo?.isLoadingETA = false
+                    }
+                }
+                return
+            }
+        } catch {
+            let loc1 = CLLocation(latitude: userCoord.latitude, longitude: userCoord.longitude)
+            let loc2 = CLLocation(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)
+            let dist = loc1.distance(from: loc2)
+            let estSeconds = max(60, (dist / 1000.0) / 40.0 * 3600.0)
+            await MainActor.run {
+                if self.selectedPlaceInfo?.id == place.id {
+                    self.selectedPlaceInfo?.distanceMeters = dist
+                    self.selectedPlaceInfo?.travelTimeSeconds = estSeconds
+                    self.selectedPlaceInfo?.isLoadingETA = false
+                }
+            }
+        }
+    }
+    
+    func startNavigationToPlace(_ place: PlaceInfo) {
+        dismissKeyboard()
+        self.selectedDestination = place.coordinate
+        self.selectedDestinationTitle = place.name
+        self.destSearchText = place.name
+        self.selectedPlaceInfo = nil
+        startSelectedDestinationNavigation()
+    }
+    
+    func addPlaceAsWaypoint(_ place: PlaceInfo) {
+        dismissKeyboard()
+        guard waypoints.count < 5 else { return }
+        let newWaypoint = WaypointItem(coordinate: place.coordinate, title: place.name)
+        waypoints.append(newWaypoint)
+        isRoutePlannerExpanded = true
+        self.selectedPlaceInfo = nil
+        recalculateRoutePreview()
+    }
+    
+    func dismissPlaceInfo() {
+        self.selectedPlaceInfo = nil
     }
     
     func searchCategory(_ categoryQuery: String) {
@@ -448,20 +542,26 @@ final class NavigationViewModel: NSObject, ObservableObject {
     
     func swapOriginAndDestination() {
         dismissKeyboard()
-        let oldOrigin = selectedOrigin
-        let oldOriginTitle = selectedOriginTitle
+        let currentLoc = DeviceSensorProvider.shared.location?.coordinate ?? CLLocationCoordinate2D(latitude: 18.5204, longitude: 73.8567)
+        let effectiveOriginCoord = selectedOrigin ?? currentLoc
+        let effectiveOriginTitle = (selectedOrigin == nil ? "Current Location" : selectedOriginTitle)
         
-        let oldDest = selectedDestination
-        let oldDestTitle = selectedDestinationTitle
+        guard let currentDestCoord = selectedDestination else { return }
+        let currentDestTitle = selectedDestinationTitle ?? "Destination"
         
-        // Swap
-        self.selectedOrigin = oldDest
-        self.selectedOriginTitle = (oldDestTitle ?? (oldDest != nil ? "Custom Location" : "Current Location"))
-        self.originSearchText = (oldDest != nil ? (oldDestTitle ?? "") : "")
+        // Swap: Destination becomes Origin, Origin becomes Destination
+        self.selectedOrigin = currentDestCoord
+        self.selectedOriginTitle = currentDestTitle
+        self.originSearchText = currentDestTitle
         
-        self.selectedDestination = oldOrigin
-        self.selectedDestinationTitle = (oldOrigin != nil ? oldOriginTitle : nil)
-        self.destSearchText = (oldOrigin != nil ? oldOriginTitle : "")
+        self.selectedDestination = effectiveOriginCoord
+        self.selectedDestinationTitle = effectiveOriginTitle
+        self.destSearchText = effectiveOriginTitle
+        
+        // If there are intermediate waypoints, reverse their order!
+        if !waypoints.isEmpty {
+            waypoints.reverse()
+        }
         
         recalculateRoutePreview()
     }
@@ -527,6 +627,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
                 await MainActor.run {
                     self.routePreviewDistanceMeters = Int(first.distance)
                     self.routePreviewDurationSeconds = Int(first.expectedTravelTime)
+                    self.scheduleAutoCollapseRoutePlanner(delay: 3.5)
                 }
             }
         }
@@ -600,13 +701,23 @@ final class NavigationViewModel: NSObject, ObservableObject {
     func startSelectedDestinationNavigation() {
         dismissKeyboard()
         self.routingErrorMessage = nil
+        self.isRoutePlannerExpanded = false
+        cancelAutoCollapseTimer()
         guard let dest = selectedDestination else { return }
-        if activeProvider == nil {
-            activeProvider = MapKitProvider(destination: dest, destinationTitle: selectedDestinationTitle, origin: selectedOrigin, originTitle: selectedOriginTitle, waypoints: waypoints)
+        let provider: MapKitProvider
+        if let existing = activeProvider {
+            existing.setDestination(dest)
+            existing.destinationTitle = selectedDestinationTitle
+            existing.setOrigin(selectedOrigin)
+            existing.originTitle = selectedOriginTitle
+            existing.setWaypoints(waypoints)
+            provider = existing
+        } else {
+            let newProvider = MapKitProvider(destination: dest, destinationTitle: selectedDestinationTitle, origin: selectedOrigin, originTitle: selectedOriginTitle, waypoints: waypoints)
+            self.activeProvider = newProvider
+            provider = newProvider
         }
-        if let provider = activeProvider {
-            navigationEngine.startNavigation(provider: provider)
-        }
+        navigationEngine.startNavigation(provider: provider)
     }
     
     func startMapKitNavigation(to coordinate: CLLocationCoordinate2D, title: String? = nil) {
@@ -615,8 +726,28 @@ final class NavigationViewModel: NSObject, ObservableObject {
         self.startSelectedDestinationNavigation()
     }
     
+    func scheduleAutoCollapseRoutePlanner(delay: TimeInterval = 4.0) {
+        autoCollapseTimer?.invalidate()
+        autoCollapseTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self = self else { return }
+                if self.selectedDestination != nil && !self.isPickingDestinationOnMap && !self.isPickingOriginOnMap && self.navState == .idle {
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
+                        self.isRoutePlannerExpanded = false
+                    }
+                }
+            }
+        }
+    }
+    
+    func cancelAutoCollapseTimer() {
+        autoCollapseTimer?.invalidate()
+        autoCollapseTimer = nil
+    }
+
     /// Full stop — clears destination and all route state (used when tapping clear/X on the route planner row).
     func stopNavigation() {
+        cancelAutoCollapseTimer()
         routeCalculationTimeoutTimer?.invalidate()
         routeCalculationTimeoutTimer = nil
         activeProvider = nil

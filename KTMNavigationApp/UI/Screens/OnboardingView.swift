@@ -259,23 +259,6 @@ struct LanguageSelectionSlideView: View {
                 
                 // Header
                 VStack(spacing: 8) {
-                    HStack(spacing: 8) {
-                        Text(KTMString("settings_section_localization"))
-                            .font(KTMFonts.labelSmall(size: 10))
-                            .fontWeight(.heavy)
-                            .foregroundColor(KTMColors.black)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(KTMColors.orange)
-                            .clipShape(KTMCutCornerShape(cutSize: 4))
-                        
-                        Text(KTMString("ready_to_race"))
-                            .font(KTMFonts.labelSmall(size: 11))
-                            .foregroundColor(KTMColors.orange)
-                            .tracking(2.0)
-                            .bold()
-                    }
-                    
                     Text(KTMString("onboarding_lang_title"))
                         .font(KTMFonts.titleLarge(size: 26)).italic()
                         .foregroundColor(KTMColors.textPrimary)
@@ -349,7 +332,6 @@ struct OnboardingView: View {
     let onComplete: () -> Void
     
     @State private var currentPage = 0
-    @State private var showSetupGuide = false
     @State private var isAnimatingIn = false
     @AppStorage("ktm_selected_bike") private var selectedBike = "DUKE_390"
     @ObservedObject private var langManager = LanguageManager.shared
@@ -370,28 +352,6 @@ struct OnboardingView: View {
             VStack(spacing: 0) {
                 // Header (Top Controls)
                 HStack {
-                    Button(action: {
-                        KTMHaptics.light()
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                            showSetupGuide = true
-                        }
-                    }) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "info.circle.fill")
-                                .font(.system(size: 14, weight: .bold))
-                            Text(KTMString("settings_setup_guide_title"))
-                                .font(KTMFonts.bodyBold(size: 13))
-                        }
-                        .foregroundColor(KTMColors.orange)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(KTMColors.darkGray.opacity(0.8))
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(KTMColors.orange.opacity(0.4), lineWidth: 1))
-                    }
-                    .padding(.leading, 20)
-                    .padding(.top, 12)
-                    
                     Spacer()
                     
                     if currentPage < 4 {
@@ -596,14 +556,6 @@ struct OnboardingView: View {
                     .padding(.horizontal, 24)
                 }
                 .padding(.bottom, 32)
-            }
-            
-            if showSetupGuide {
-                SetupGuideDialog(initialSectionIndex: 0) {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                        showSetupGuide = false
-                    }
-                }
             }
         }
         .onAppear {

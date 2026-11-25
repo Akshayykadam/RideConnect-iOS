@@ -20,23 +20,23 @@ struct SetupGuideView: View {
     var body: some View {
         VStack(spacing: 0) {
             // ─── Header & Progress Bar ────────────────────────────────────
-            VStack(spacing: 14) {
-                HStack {
+            VStack(spacing: 10) {
+                HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(KTMString("guide_main_title"))
-                            .font(KTMFonts.titleLarge(size: 18))
+                            .font(.system(size: 15, weight: .bold))
                             .foregroundColor(KTMColors.textPrimary)
-                            .tracking(1.5)
+                            .tracking(1.0)
                         
                         Text(stepSubtitle(for: currentStep))
-                            .font(KTMFonts.labelSmall(size: 10))
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(KTMColors.orange)
-                            .tracking(1.0)
+                            .tracking(0.6)
                     }
                     Spacer()
                     
                     Text("\(currentStep + 1)/\(totalSteps)")
-                        .font(KTMFonts.bodyBold(size: 13))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundColor(KTMColors.textSecondary)
                     
                     Button(action: {
@@ -44,8 +44,8 @@ struct SetupGuideView: View {
                         onDismiss()
                     }) {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 22))
-                            .foregroundColor(KTMColors.textTertiary)
+                            .font(.system(size: 20))
+                            .foregroundColor(Color.white.opacity(0.4))
                     }
                     .padding(.leading, 8)
                 }
@@ -53,23 +53,24 @@ struct SetupGuideView: View {
                 // 4-Segment Progress Bar
                 HStack(spacing: 6) {
                     ForEach(0..<totalSteps, id: \.self) { idx in
-                        Rectangle()
-                            .fill(idx <= currentStep ? KTMColors.orange : KTMColors.surfaceHighlight)
-                            .frame(height: 4)
-                            .clipShape(Capsule())
+                        Capsule()
+                            .fill(idx <= currentStep ? KTMColors.orange : Color.white.opacity(0.12))
+                            .frame(height: 3)
                     }
                 }
             }
-            .padding(.all, 20)
-            .background(KTMColors.darkGray)
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
+            .padding(.bottom, 12)
             
-            Divider().background(KTMColors.surfaceHighlight)
+            Divider().background(Color.white.opacity(0.08))
             
             // ─── Step Content Area (Smooth Paging TabView) ───────────────
             TabView(selection: $currentStep) {
                 ScrollView(showsIndicators: false) {
                     WelcomeStepView()
-                        .padding(.all, 20)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
                 }
                 .tag(0)
                 
@@ -79,13 +80,15 @@ struct SetupGuideView: View {
                         notificationGranted: $notificationPermissionGranted,
                         onRequestPermissions: requestPermissions
                     )
-                    .padding(.all, 20)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                 }
                 .tag(1)
                 
                 ScrollView(showsIndicators: false) {
                     ConnectTftStepView(viewModel: connectionViewModel)
-                        .padding(.all, 20)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
                 }
                 .tag(2)
                 
@@ -94,35 +97,36 @@ struct SetupGuideView: View {
                         KTMHaptics.success()
                         onDismiss()
                     })
-                    .padding(.all, 20)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                 }
                 .tag(3)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
             .animation(.easeInOut(duration: 0.25), value: currentStep)
             
-            Divider().background(KTMColors.surfaceHighlight)
+            Divider().background(Color.white.opacity(0.08))
             
             // ─── Navigation Controls Bar ─────────────────────────────────
             HStack(spacing: 12) {
                 if currentStep > 0 && currentStep < 3 {
-                    KTMTactileButton(action: {
+                    Button(action: {
                         KTMHaptics.light()
                         withAnimation(.easeInOut(duration: 0.25)) {
                             currentStep -= 1
                         }
                     }) {
                         Text(KTMString("guide_prev_btn"))
-                            .font(KTMFonts.bodyBold(size: 13))
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundColor(KTMColors.textPrimary)
-                            .padding(.vertical, 14)
+                            .padding(.vertical, 11)
                             .frame(maxWidth: .infinity)
-                            .background(KTMColors.surfaceHighlight)
-                            .clipShape(KTMCutCornerShape(cutSize: 6))
+                            .background(Color.white.opacity(0.1))
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                 }
                 
-                KTMTactileButton(action: {
+                Button(action: {
                     KTMHaptics.medium()
                     if currentStep < 3 {
                         withAnimation(.easeInOut(duration: 0.25)) {
@@ -133,16 +137,22 @@ struct SetupGuideView: View {
                     }
                 }) {
                     Text(currentStep == 0 ? KTMString("guide_next_btn") : (currentStep == 3 ? KTMString("guide_start_riding_btn") : KTMString("guide_next_btn")))
-                        .font(KTMFonts.bodyBold(size: 13))
-                        .foregroundColor(KTMColors.black)
-                        .padding(.vertical, 14)
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(.black)
+                        .padding(.vertical, 11)
                         .frame(maxWidth: .infinity)
-                        .background(KTMColors.orange)
-                        .clipShape(KTMCutCornerShape(cutSize: 6))
+                        .background(
+                            LinearGradient(
+                                colors: [KTMColors.orange, Color(red: 1.0, green: 0.35, blue: 0.0)],
+                                startPoint: .leading, endPoint: .trailing
+                            )
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .shadow(color: KTMColors.orange.opacity(0.35), radius: 6, x: 0, y: 3)
                 }
             }
-            .padding(.all, 16)
-            .background(KTMColors.darkGray)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
         .onAppear {
             checkPermissionsState()
@@ -184,29 +194,31 @@ struct SetupGuideView: View {
 // ─── Step 1: Welcome Subview ──────────────────────────────────────────
 struct WelcomeStepView: View {
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 14) {
             ZStack {
                 Circle()
                     .fill(KTMColors.orange.opacity(0.12))
-                    .frame(width: 90, height: 90)
+                    .frame(width: 64, height: 64)
                 
                 KTMImage.appLogo()
-                    .frame(width: 56, height: 56)
+                    .frame(width: 40, height: 40)
+            }
+            .padding(.top, 4)
+            
+            VStack(spacing: 4) {
+                Text(KTMString("guide_welcome_title"))
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(KTMColors.textPrimary)
+                    .tracking(0.5)
+                
+                Text(KTMString("guide_welcome_sub"))
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundColor(KTMColors.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
             }
             
             VStack(spacing: 8) {
-                Text(KTMString("guide_welcome_title"))
-                    .font(KTMFonts.titleLarge(size: 22))
-                    .foregroundColor(KTMColors.textPrimary)
-                
-                Text(KTMString("guide_welcome_sub"))
-                    .font(KTMFonts.bodyRegular(size: 14))
-                    .foregroundColor(KTMColors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(4)
-            }
-            
-            VStack(spacing: 10) {
                 FeatureHighlightRow(icon: "location.fill", title: KTMString("guide_feat1_title"), desc: KTMString("guide_feat1_sub"))
                 FeatureHighlightRow(icon: "clock.arrow.circlepath", title: KTMString("guide_feat2_title"), desc: KTMString("guide_feat2_sub"))
                 FeatureHighlightRow(icon: "map.fill", title: KTMString("guide_feat3_title"), desc: KTMString("guide_feat3_sub"))
@@ -221,24 +233,33 @@ struct FeatureHighlightRow: View {
     let desc: String
     
     var body: some View {
-        KTMCard {
-            HStack(spacing: 12) {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(KTMColors.orange.opacity(0.14))
+                    .frame(width: 32, height: 32)
                 Image(systemName: icon)
                     .foregroundColor(KTMColors.orange)
-                    .font(.system(size: 18))
-                    .frame(width: 24)
-                
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(KTMFonts.bodyBold(size: 13))
-                        .foregroundColor(KTMColors.textPrimary)
-                    Text(desc)
-                        .font(KTMFonts.labelSmall(size: 10))
-                        .foregroundColor(KTMColors.textSecondary)
-                }
-                Spacer()
+                    .font(.system(size: 14, weight: .bold))
             }
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(KTMColors.textPrimary)
+                Text(desc)
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundColor(KTMColors.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer()
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.white.opacity(0.04))
+        )
     }
 }
 
@@ -464,20 +485,28 @@ struct SetupGuideDialog: View {
     
     var body: some View {
         ZStack {
-            Color.black.opacity(0.85)
+            Color.black.opacity(0.7)
                 .edgesIgnoringSafeArea(.all)
+                .onTapGesture {
+                    onDismiss()
+                }
             
             SetupGuideView(onDismiss: onDismiss)
-                .background(KTMColors.darkGray)
-                .clipShape(KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
-                .overlay(
-                    KTMCutCornerShape(cutSize: 20, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                        .stroke(KTMColors.orange, lineWidth: 2)
+                .background(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .fill(Color(red: 0.10, green: 0.11, blue: 0.14).opacity(0.98))
                 )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .stroke(KTMColors.orange.opacity(0.35), lineWidth: 1.5)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .shadow(color: Color.black.opacity(0.6), radius: 24, x: 0, y: 12)
+                .frame(maxHeight: 520)
                 .padding(.horizontal, 20)
-                .padding(.vertical, 36)
+                .padding(.bottom, 70) // Leaves generous space above the floating bottom navigation bar
         }
         .id(langManager.currentLanguage)
-        .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
+        .transition(.asymmetric(insertion: .scale(scale: 0.96).combined(with: .opacity), removal: .opacity))
     }
 }

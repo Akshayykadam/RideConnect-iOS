@@ -47,10 +47,15 @@ class MainTabViewModel: ObservableObject {
     }
 }
 
+extension Notification.Name {
+    static let toggleSetupGuide = Notification.Name("toggleSetupGuide")
+}
+
 // ─── MainTabView Main Screen ─────────────────────────────────────────
 
 struct MainTabView: View {
     @State private var selectedTab: Tab = .dashboard
+    @State private var showSetupGuide = false
     @StateObject private var viewModel = MainTabViewModel()
     @ObservedObject private var langManager = LanguageManager.shared
     @AppStorage("isTelemetryEnabled") private var isTelemetryEnabled = false
@@ -132,8 +137,23 @@ struct MainTabView: View {
             .clipShape(Capsule(style: .continuous))
             .shadow(color: Color.black.opacity(0.35), radius: 12, x: 0, y: 5)
             .padding(.bottom, max(safeAreaBottomPadding - 4, 10))
+            
+            // Setup Guide Overlay rendered above the floating bar without hiding it
+            if showSetupGuide {
+                SetupGuideDialog(initialSectionIndex: 0) {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                        showSetupGuide = false
+                    }
+                }
+                .zIndex(100)
+            }
         }
         .edgesIgnoringSafeArea(.bottom)
+        .onReceive(NotificationCenter.default.publisher(for: .toggleSetupGuide).receive(on: RunLoop.main)) { _ in
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                showSetupGuide.toggle()
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .didReceiveSharedLocationUrl).receive(on: RunLoop.main)) { _ in
             withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) {
                 selectedTab = .navigation

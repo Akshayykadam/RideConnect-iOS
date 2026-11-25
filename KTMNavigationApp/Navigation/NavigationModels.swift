@@ -195,3 +195,165 @@ struct NavRoute: Identifiable, Equatable {
         )
     }
 }
+
+// MARK: - Rich Place & POI Information (Apple MapKit)
+
+/// Rich POI Place Information derived from Apple MapKit (MKMapItem / MKMapFeatureAnnotation)
+struct PlaceInfo: Identifiable, Equatable {
+    var id: String
+    var name: String
+    var coordinate: CLLocationCoordinate2D
+    var category: MKPointOfInterestCategory?
+    var categoryName: String
+    var categoryIcon: String
+    var address: String
+    var phoneNumber: String?
+    var url: URL?
+    var distanceMeters: CLLocationDistance?
+    var travelTimeSeconds: TimeInterval?
+    var isLoadingETA: Bool = false
+    
+    var formattedDistance: String? {
+        guard let dist = distanceMeters else { return nil }
+        if dist >= 1000 {
+            return String(format: "%.1f km", dist / 1000.0)
+        } else {
+            return "\(Int(dist)) m"
+        }
+    }
+    
+    var formattedTravelTime: String? {
+        guard let sec = travelTimeSeconds else { return nil }
+        let totalMins = max(1, Int(ceil(sec / 60.0)))
+        if totalMins >= 60 {
+            let h = totalMins / 60
+            let m = totalMins % 60
+            return m > 0 ? "\(h) hr \(m) min" : "\(h) hr"
+        } else {
+            return "\(totalMins) min"
+        }
+    }
+    
+    var phoneCallUrl: URL? {
+        guard let phone = phoneNumber else { return nil }
+        let cleaned = phone.filter { "0123456789+".contains($0) }
+        guard !cleaned.isEmpty else { return nil }
+        return URL(string: "tel://\(cleaned)")
+    }
+    
+    var googleMapsReviewsUrl: URL? {
+        let nameQuery = name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        let urlString = "https://www.google.com/maps/search/?api=1&query=\(nameQuery)&center=\(coordinate.latitude),\(coordinate.longitude)"
+        return URL(string: urlString)
+    }
+    
+    func openInAppleMaps() {
+        let placemark = MKPlacemark(coordinate: coordinate)
+        let mapItem = MKMapItem(placemark: placemark)
+        mapItem.name = name
+        mapItem.phoneNumber = phoneNumber
+        mapItem.url = url
+        mapItem.pointOfInterestCategory = category
+        mapItem.openInMaps(launchOptions: [
+            MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving
+        ])
+    }
+    
+    static func from(mapItem: MKMapItem, distance: CLLocationDistance? = nil, travelTime: TimeInterval? = nil) -> PlaceInfo {
+        let name = mapItem.name ?? "Selected Location"
+        let coord = mapItem.placemark.coordinate
+        let cat = mapItem.pointOfInterestCategory
+        
+        let (icon, catLabel) = Self.categoryDetails(for: cat)
+        let addr = Self.formatPlacemark(mapItem.placemark)
+        
+        let id = "\(coord.latitude),\(coord.longitude)_\(name)"
+        return PlaceInfo(
+            id: id,
+            name: name,
+            coordinate: coord,
+            category: cat,
+            categoryName: catLabel,
+            categoryIcon: icon,
+            address: addr,
+            phoneNumber: mapItem.phoneNumber,
+            url: mapItem.url,
+            distanceMeters: distance,
+            travelTimeSeconds: travelTime,
+            isLoadingETA: (distance == nil && travelTime == nil)
+        )
+    }
+    
+    static func categoryDetails(for category: MKPointOfInterestCategory?) -> (icon: String, name: String) {
+        guard let cat = category else {
+            return ("mappin.and.ellipse", "Location")
+        }
+        switch cat {
+        case .gasStation:
+            return ("fuelpump.fill", "Petrol Station")
+        case .evCharger:
+            return ("bolt.car.fill", "EV Charger")
+        case .cafe:
+            return ("cup.and.saucer.fill", "Cafe")
+        case .restaurant:
+            return ("fork.knife", "Restaurant")
+        case .bakery:
+            return ("birthday.cake.fill", "Bakery")
+        case .hotel:
+            return ("bed.double.fill", "Hotel / Stay")
+        case .parking:
+            return ("parkingsign", "Parking")
+        case .hospital:
+            return ("cross.case.fill", "Hospital")
+        case .pharmacy:
+            return ("pills.fill", "Pharmacy")
+        case .police:
+            return ("shield.fill", "Police Station")
+        case .nationalPark:
+            return ("tree.fill", "National Park")
+        case .campground:
+            return ("tent.fill", "Campground")
+        case .atm, .bank:
+            return ("banknote.fill", "ATM / Bank")
+        case .store, .foodMarket:
+            return ("cart.fill", "Shop / Store")
+        case .publicTransport:
+            return ("tram.fill", "Transit")
+        default:
+            if cat.rawValue.contains("Automotive") || cat.rawValue.contains("Repair") {
+                return ("wrench.and.screwdriver.fill", "Auto & Bike Repair")
+            }
+            return ("mappin.and.ellipse", "Place of Interest")
+        }
+    }
+    
+    static func formatPlacemark(_ pm: MKPlacemark) -> String {
+        var parts: [String] = []
+        if let subThoro = pm.subThoroughfare, let thoro = pm.thoroughfare {
+            parts.append("\(subThoro) \(thoro)")
+        } else if let thoro = pm.thoroughfare {
+            parts.append(thoro)
+        }
+        if let subLoc = pm.subLocality, !parts.contains(subLoc) {
+            parts.append(subLoc)
+        }
+        if let loc = pm.locality, !parts.contains(loc) {
+            parts.append(loc)
+        }
+        if let admin = pm.administrativeArea, !parts.contains(admin) {
+            parts.append(admin)
+        }
+        if parts.isEmpty {
+            return pm.title ?? "Nearby"
+        }
+        return parts.joined(separator: ", ")
+    }
+    
+    static func == (lhs: PlaceInfo, rhs: PlaceInfo) -> Bool {
+        lhs.id == rhs.id &&
+        lhs.distanceMeters == rhs.distanceMeters &&
+        lhs.travelTimeSeconds == rhs.travelTimeSeconds &&
+        lhs.isLoadingETA == rhs.isLoadingETA
+    }
+}
+

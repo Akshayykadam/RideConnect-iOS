@@ -251,9 +251,7 @@ struct DashboardView: View {
                     
                     // Right: Setup Guide Info button
                     KTMTactileButton(action: {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                            showSetupGuide = true
-                        }
+                        NotificationCenter.default.post(name: .toggleSetupGuide, object: nil)
                     }) {
                         ZStack {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -538,15 +536,7 @@ struct DashboardView: View {
                 }
             }
             
-            // ─── Setup Guide Dialog popup ─────────────────────────────────────
-            if showSetupGuide {
-                SetupGuideDialog(initialSectionIndex: 0) {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                        showSetupGuide = false
-                    }
-                }
-            }
-            
+            // ─── Setup Guide Dialog popup (Handled at MainTabView level) ───────────
             // ─── Dialog Popups Rendering ─────────────────────────────────────
             if activePopup == .temperature {
                 KTMDetailDialog(

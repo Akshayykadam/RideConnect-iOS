@@ -13,6 +13,7 @@ struct MapKitMapView: UIViewRepresentable {
     var selectedRouteIndex: Int = 0
     var onSelectRoute: ((Int) -> Void)? = nil
     var onSelectCoordinate: ((CLLocationCoordinate2D) -> Void)? = nil
+    var onSelectMapItem: ((MKMapItem) -> Void)? = nil
     var currentHeading: Int = 0
     let isPickingDestination: Bool
     var isPickingOrigin: Bool = false
@@ -41,6 +42,9 @@ struct MapKitMapView: UIViewRepresentable {
         mapView.isPitchEnabled = true
         mapView.isRotateEnabled = true
         mapView.overrideUserInterfaceStyle = isMapDark ? .dark : .light
+        if #available(iOS 16.0, *) {
+            mapView.selectableMapFeatures = [.pointsOfInterest, .physicalFeatures]
+        }
         applyMapConfiguration(on: mapView)
         
         // Immediate center on current user location if already known from DeviceSensorProvider
@@ -58,6 +62,7 @@ struct MapKitMapView: UIViewRepresentable {
         }
         
         let tapGesture = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
+        tapGesture.cancelsTouchesInView = false
         mapView.addGestureRecognizer(tapGesture)
         
         let longPressGesture = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleLongPress(_:)))
@@ -81,6 +86,9 @@ struct MapKitMapView: UIViewRepresentable {
     
     private func applyMapConfiguration(on mapView: MKMapView) {
         if #available(iOS 16.0, *) {
+            if mapView.selectableMapFeatures != [.pointsOfInterest, .physicalFeatures] {
+                mapView.selectableMapFeatures = [.pointsOfInterest, .physicalFeatures]
+            }
             if isSatellite {
                 if let hybridConfig = mapView.preferredConfiguration as? MKHybridMapConfiguration {
                     if hybridConfig.showsTraffic != showsTraffic {
@@ -717,6 +725,18 @@ struct MapKitMapView: UIViewRepresentable {
                 return
             }
             
+            // Check if user tapped an existing annotation view
+            let hitView = mv.hitTest(touchPoint, with: nil)
+            if hitView is MKAnnotationView || (hitView?.superview is MKAnnotationView) {
+                return
+            }
+            
+            if #available(iOS 16.0, *) {
+                if let selected = mv.selectedAnnotations.first, selected is MKMapFeatureAnnotation {
+                    return
+                }
+            }
+            
             // 3. If idle, tap on map drops a navigation point at that exact spot!
             if parent.destinationCoordinate == nil || parent.routePolylineCoordinates.isEmpty {
                 KTMHaptics.medium()
@@ -839,6 +859,37 @@ struct MapKitMapView: UIViewRepresentable {
             }
             
             return nil
+        }
+        
+        // MARK: - Native MapKit POI Feature Selection (iOS 16+ Features 1, 3, 6)
+        @available(iOS 16.0, *)
+        func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
+            if let feature = annotation as? MKMapFeatureAnnotation {
+                KTMHaptics.medium()
+                let title = feature.title ?? "Point of Interest"
+                let request = MKLocalSearch.Request()
+                request.naturalLanguageQuery = title
+                request.region = MKCoordinateRegion(center: feature.coordinate, span: MKCoordinateSpan(latitudeDelta: 0.005, longitudeDelta: 0.005))
+                request.resultTypes = .pointOfInterest
+                
+                let search = MKLocalSearch(request: request)
+                search.start { [weak self] response, error in
+                    guard let self = self else { return }
+                    if let item = response?.mapItems.first {
+                        DispatchQueue.main.async {
+                            self.parent.onSelectMapItem?(item)
+                        }
+                    } else {
+                        let placemark = MKPlacemark(coordinate: feature.coordinate)
+                        let item = MKMapItem(placemark: placemark)
+                        item.name = title
+                        item.pointOfInterestCategory = feature.pointOfInterestCategory
+                        DispatchQueue.main.async {
+                            self.parent.onSelectMapItem?(item)
+                        }
+                    }
+                }
+            }
         }
     }
 }

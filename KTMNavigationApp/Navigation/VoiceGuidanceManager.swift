@@ -84,7 +84,7 @@ final class VoiceGuidanceManager: NSObject, @unchecked Sendable {
     
     /// Speaks navigation prompt if enabled and not duplicate
     func speak(instruction: String, distanceMeters: Int, isArrival: Bool = false) {
-        let isEnabled = UserDefaults.standard.object(forKey: "voice_guidance_enabled") as? Bool ?? true
+        let isEnabled = UserDefaults.standard.object(forKey: "voice_guidance_enabled") as? Bool ?? false
         guard isEnabled else { return }
         
         let now = Date()
@@ -231,7 +231,7 @@ final class VoiceGuidanceManager: NSObject, @unchecked Sendable {
     
     /// Speaks direct announcement (e.g. Squad alerts, route changes, SOS)
     func speakDirect(_ text: String, isInterrupt: Bool = true) {
-        let isEnabled = UserDefaults.standard.object(forKey: "voice_guidance_enabled") as? Bool ?? true
+        let isEnabled = UserDefaults.standard.object(forKey: "voice_guidance_enabled") as? Bool ?? false
         guard isEnabled else { return }
         
         let lang = LanguageManager.shared.currentLanguage

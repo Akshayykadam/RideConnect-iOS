@@ -98,7 +98,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         
         // Tier 3: Try Open Source Routing Machine (OSRM) driving API (with strict 3.5s timeout)
         if foundRoutes.isEmpty {
-            let osrmRoutes = await calculateOSRMRoutes(start: start, dest: dest)
+            let osrmRoutes = await calculateOSRMRoutes(start: start, dest: dest, waypoints: waypointCoords)
             if !osrmRoutes.isEmpty {
                 foundRoutes = osrmRoutes
             }
@@ -343,7 +343,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
                 }
                 
                 group.addTask {
-                    try await Task.sleep(nanoseconds: 3_000_000_000) // 3 seconds timeout
+                    try await Task.sleep(nanoseconds: 8_000_000_000) // 8 seconds timeout for directions
                     throw CancellationError()
                 }
                 
@@ -416,8 +416,10 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     
     // MARK: - Tier 3: OSRM Driving API (with 3.5s strict timeout)
     
-    private func calculateOSRMRoutes(start: CLLocationCoordinate2D, dest: CLLocationCoordinate2D) async -> [NavRoute] {
-        let urlString = "https://router.project-osrm.org/route/v1/driving/\(start.longitude),\(start.latitude);\(dest.longitude),\(dest.latitude)?overview=full&geometries=geojson&steps=true&alternatives=true"
+    private func calculateOSRMRoutes(start: CLLocationCoordinate2D, dest: CLLocationCoordinate2D, waypoints: [CLLocationCoordinate2D] = []) async -> [NavRoute] {
+        let allPoints = [start] + waypoints + [dest]
+        let coordsStr = allPoints.map { "\($0.longitude),\($0.latitude)" }.joined(separator: ";")
+        let urlString = "https://router.project-osrm.org/route/v1/driving/\(coordsStr)?overview=full&geometries=geojson&steps=true&alternatives=\(waypoints.isEmpty)"
         guard let url = URL(string: urlString) else { return [] }
         
         var request = URLRequest(url: url)

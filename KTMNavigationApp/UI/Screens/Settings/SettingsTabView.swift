@@ -4,7 +4,6 @@ import UserNotifications
 struct SettingsTabView: View {
     @AppStorage("ble_auto_reconnect") private var autoReconnect = true
     @AppStorage("use_metric") private var useMetric = true
-    @AppStorage("voice_guidance_enabled") private var isVoiceEnabled = true
     @AppStorage("map_appearance_dark") private var isMapDark = true
     @AppStorage("nav_shows_traffic") private var showsTraffic = true
     @AppStorage("invert_turn_icons") private var invertTurnIcons = false
@@ -77,7 +76,6 @@ struct SettingsTabView: View {
                         
                         // ─── Navigation Section ───────────────────────────────────
                         SettingsSection(title: KTMString("settings_section_navigation")) {
-                            SettingsToggleRow(iconName: "speaker.wave.2.fill", title: KTMString("settings_voice_guidance"), subtitle: isVoiceEnabled ? KTMString("settings_voice_guidance_on") : KTMString("settings_voice_guidance_off"), isOn: $isVoiceEnabled)
                             SettingsToggleRow(iconName: "car.2.fill", title: KTMString("settings_live_traffic"), subtitle: showsTraffic ? KTMString("settings_live_traffic_on") : KTMString("settings_live_traffic_off"), isOn: $showsTraffic)
                             SettingsToggleRow(iconName: "moon.fill", title: KTMString("settings_map_dark_mode"), subtitle: isMapDark ? KTMString("settings_map_dark_on") : KTMString("settings_map_dark_off"), isOn: $isMapDark)
                             SettingsToggleRow(iconName: "ruler", title: KTMString("settings_metric_units"), subtitle: useMetric ? KTMString("settings_metric_on") : KTMString("settings_metric_off"), isOn: $useMetric)
@@ -103,9 +101,7 @@ struct SettingsTabView: View {
                         // ─── About Section ────────────────────────────────────────
                         SettingsSection(title: KTMString("settings_section_about")) {
                             SettingsItemRow(iconName: "info.circle", title: KTMString("settings_setup_guide_title"), subtitle: KTMString("settings_setup_guide_sub")) {
-                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                    showSetupGuide = true
-                                }
+                                NotificationCenter.default.post(name: .toggleSetupGuide, object: nil)
                             }
                             
                             SettingsItemRow(iconName: "questionmark.circle", title: KTMString("settings_help_support"), subtitle: KTMString("settings_help_support_sub")) {
@@ -117,10 +113,6 @@ struct SettingsTabView: View {
                         
                         // Footer
                         VStack(alignment: .center, spacing: 6) {
-                            KTMImage.appLogo()
-                                .frame(height: 36)
-                                .opacity(0.6)
-                            
                             Text("Developed by Akshay Kadam • v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0")")
                                 .font(KTMFonts.bodyRegular(size: 12))
                                 .foregroundColor(KTMColors.textTertiary)
@@ -313,15 +305,7 @@ struct SettingsTabView: View {
                     .transition(.asymmetric(insertion: .scale(scale: 0.95).combined(with: .opacity), removal: .opacity))
                 }
                 
-                // ─── Setup Guide Dialog popup ───────────────────────────────────
-                if showSetupGuide {
-                    SetupGuideDialog(initialSectionIndex: 0) {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                            showSetupGuide = false
-                        }
-                    }
-                }
-                
+                // ─── Setup Guide Dialog popup (Handled at MainTabView level) ───
                 // ─── Loading Overlay ─────────────────────────────────────────────
                 if checkingForUpdates {
                     ZStack {

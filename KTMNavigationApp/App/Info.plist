@@ -28,6 +28,8 @@
 		<string>BlenderPro-Book.otf</string>
 		<string>BlenderPro-BookItalic.otf</string>
 	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSSupportsLiveActivities</key>
