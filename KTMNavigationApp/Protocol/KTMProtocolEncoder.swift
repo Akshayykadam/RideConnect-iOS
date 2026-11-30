@@ -20,9 +20,8 @@ struct KTMProtocolEncoder {
     
     /// Encodes a turn icon with visibility byte prefix.
     /// Layout: [0x03 (visible), iconCode] or [0x01 (hidden)]
-    /// Inverts left/right icons if `invert_turn_icons` user preference is enabled (for KTM TFT SW 4.1 / Gen 2).
     static func encodeTurnIcon(_ icon: TurnIcon, inverted: Bool? = nil) -> Data {
-        let shouldInvert = inverted ?? UserDefaults.standard.bool(forKey: "invert_turn_icons")
+        let shouldInvert = inverted ?? false
         let effectiveIcon = shouldInvert ? icon.inverted : icon
         if effectiveIcon == .none {
             return Data([0x01]) // Hidden/NONE

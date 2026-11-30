@@ -1,13 +1,13 @@
 # RideConnect for KTM (iOS)
 
 <p align="center">
-  <a href="https://github.com/Akshayykadam/RideConnect-iOS/releases/download/v0.4.4/RideConnect.ipa">
-    <img src="https://img.shields.io/badge/Direct_Download-RideConnect.ipa_(v0.4.4)-FF6600?style=for-the-badge&logo=apple&logoColor=white" alt="Download IPA" />
+  <a href="https://github.com/Akshayykadam/RideConnect-iOS/releases/download/v0.4.6/KTMNavigationApp-0.4.6.ipa">
+    <img src="https://img.shields.io/badge/Direct_Download-KTMNavigationApp--0.4.6.ipa_(v0.4.6)-FF6600?style=for-the-badge&logo=apple&logoColor=white" alt="Download IPA" />
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-v0.4.4-orange.svg" alt="Version" />
+  <img src="https://img.shields.io/badge/version-v0.4.6-orange.svg" alt="Version" />
   <img src="https://img.shields.io/badge/platform-iOS-blue.svg" alt="Platform" />
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License" />
 </p>
@@ -44,7 +44,8 @@ An advanced companion and navigation application designed specifically for KTM m
 - **3D Buildings and Terrain**: Full 3D architectural rendering and realistic elevation in both Day and Night themes.
 - **Motorcycle-Optimized Routing**: Prioritizes motorcycle-friendly routes, avoiding unpaved surfaces or restricted highways according to user settings.
 - **Live Traffic Overlays**: Real-time traffic density and congestion visualization across all routes.
-- **Drop-Pin and Waypoints**: Tap anywhere to drop pins, search locations, or insert intermediate stops along your route.
+- **Drop-Pin, Search & Place Details**: Live Google Maps-grade autocomplete & POI search, teardrop map pins for tapped/searched places, automatic map zoom/focus, and an in-app Place Details card with live open/closed status, weekly hours, customer reviews, and Call/Website quick actions.
+- **Distinct Map Markers**: Separate teardrop destination pins, a dedicated `P` parked-motorcycle badge, and a clear current-location indicator.
 
 ### Dynamic Island and Live Activities (iPhone)
 - **Live Maneuver Tracking**: Glanceable next-turn arrow, remaining distance, and ETA directly on the Dynamic Island and iOS Lock Screen.
@@ -93,15 +94,21 @@ The project codebase is organized under `KTMNavigationApp/`:
 
 ### Direct Download
 Download the latest pre-compiled Release IPA directly from GitHub Releases:
-- **[Download RideConnect.ipa (v0.4.4)](https://github.com/Akshayykadam/RideConnect-iOS/releases/download/v0.4.4/RideConnect.ipa)**
+- **[Download KTMNavigationApp-0.4.6.ipa (v0.4.6)](https://github.com/Akshayykadam/RideConnect-iOS/releases/download/v0.4.6/KTMNavigationApp-0.4.6.ipa)**
 - **[Latest Release Page](https://github.com/Akshayykadam/RideConnect-iOS/releases/latest)**
 
 ### Sideloading to iPhone
-Install `RideConnect.ipa` using any standard sideloading utility:
-- **Sideloadly** (macOS and Windows): Drag-and-drop `RideConnect.ipa`, enter your Apple ID, and click **Start**.
-- **AltStore**: Open AltStore on your device, tap `+`, and select `RideConnect.ipa`.
+Install `KTMNavigationApp-0.4.6.ipa` using any standard sideloading utility:
+- **Sideloadly** (macOS and Windows): Drag-and-drop `KTMNavigationApp-0.4.6.ipa`, enter your Apple ID, and click **Start**.
+- **AltStore**: Open AltStore on your device, tap `+`, and select `KTMNavigationApp-0.4.6.ipa`.
 - **TrollStore**: For supported iOS versions with permanent signing.
 - **Scarlet**: Direct on-device installation.
+
+### What's New in v0.4.6
+- **Upgraded Place Search**: Google Maps-grade live prefix autocomplete and rich POI search with OpenStreetMap (Photon) fallback.
+- **In-App Place Details Card**: Dynamic-height dark card with live open/closed status, expandable weekly hours, customer reviews, Call/Website pills, and instant ETA/distance.
+- **Map & Search Polish**: Teardrop destination pins, distinct `P` parked-bike marker, automatic camera focus on selected places, adaptive search dropdown height, and keyboard-dismiss back-to-map behavior.
+- **Navigation Unit Tests**: Added `KTMNavigationAppTests` (`65` tests covering `PlaceInfo`, opening-hours evaluation, and `NavigationViewModel` state transitions).
 
 ---
 

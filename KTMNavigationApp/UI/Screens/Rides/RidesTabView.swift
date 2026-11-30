@@ -9,6 +9,7 @@ struct RidesTabView: View {
     @State private var selectedSubTab = 0 // 0: RIDE HISTORY, 1: IMPORTED ROUTES
     @State private var expandedRideId: UUID? = nil
     @State private var showFileImporter = false
+    @State private var ridePendingDelete: RideModel? = nil
     
     @AppStorage("use_metric") private var useMetric = true
     
@@ -227,7 +228,7 @@ struct RidesTabView: View {
                             
                             if filteredRides.isEmpty {
                                 KTMEmptyStateView(
-                                    iconName: selectedSubTab == 0 ? "helmet" : "square.and.arrow.down",
+                                    iconName: selectedSubTab == 0 ? "motorcycle" : "square.and.arrow.down",
                                     title: selectedSubTab == 0 ? KTMString("rides_empty_title") : KTMString("rides_empty_gpx_title"),
                                     description: selectedSubTab == 0 ? KTMString("rides_empty_desc") : KTMString("rides_empty_gpx_desc"),
                                     actionTitle: selectedSubTab == 0 ? (viewModel.isRecording ? nil : KTMString("rides_record_a_ride")) : KTMString("rides_import_gpx_btn"),
@@ -250,7 +251,7 @@ struct RidesTabView: View {
                                                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                                                         .fill(KTMColors.orange.opacity(0.18))
                                                         .frame(width: 44, height: 44)
-                                                    Image(systemName: selectedSubTab == 1 ? "map.fill" : "helmet.fill")
+                                                    Image(systemName: selectedSubTab == 1 ? "map.fill" : "motorcycle.fill")
                                                         .foregroundColor(KTMColors.orange)
                                                         .font(.system(size: 17, weight: .bold))
                                                 }
@@ -360,43 +361,42 @@ struct RidesTabView: View {
                                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                                     
                                                     if !ride.gpsPoints.isEmpty {
-                                                        let coordinates = ride.gpsPoints.sorted { $0.timestamp < $1.timestamp }.map {
+                                                        let sorted = ride.gpsPoints.sorted { $0.timestamp < $1.timestamp }
+                                                        let coordinates = sorted.map {
                                                             CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
                                                         }
+                                                        let speeds = sorted.map { max(0.0, Double($0.speed) * 3.6) }
                                                         
-                                                        Map(interactionModes: []) {
-                                                            MapPolyline(coordinates: coordinates)
-                                                                 .stroke(KTMColors.orange, lineWidth: 3)
-                                                        }
-                                                        .mapStyle(.standard)
-                                                        .frame(height: 120)
-                                                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                                        RideTraceMapView(coordinates: coordinates, speedsKmh: speeds, isInteractive: false, lineWidth: 3.0)
+                                                            .frame(height: 120)
+                                                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                                     }
                                                     
                                                     // Action buttons
-                                                    HStack(spacing: 8) {
+                                                    HStack(spacing: 10) {
                                                         NavigationLink(destination: RideDetailView(rideId: ride.id)) {
                                                             Text(KTMString("rides_btn_details"))
-                                                                .font(KTMFonts.bodyBold(size: 11))
-                                                                .foregroundColor(KTMColors.orange)
-                                                                .padding(.vertical, 10)
+                                                                .font(.system(size: 13, weight: .bold))
+                                                                .tracking(0.6)
+                                                                .foregroundColor(KTMColors.black)
                                                                 .frame(maxWidth: .infinity)
-                                                                .background(KTMColors.darkGray)
-                                                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                                                .frame(height: 44)
+                                                                .background(KTMColors.orange)
+                                                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                                                .shadow(color: KTMColors.orange.opacity(0.35), radius: 6, x: 0, y: 2)
                                                         }
                                                         .buttonStyle(KTMTactileButtonStyle())
                                                         
                                                         Button(action: {
                                                             KTMHaptics.warning()
-                                                            viewModel.deleteRide(ride)
+                                                            ridePendingDelete = ride
                                                         }) {
-                                                            Text(KTMString("rides_btn_delete"))
-                                                                .font(KTMFonts.bodyBold(size: 11))
-                                                                .foregroundColor(KTMColors.error)
-                                                                .padding(.vertical, 10)
-                                                                .frame(maxWidth: .infinity)
-                                                                .background(KTMColors.darkGray)
-                                                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                                            Image(systemName: "trash.fill")
+                                                                .font(.system(size: 15, weight: .semibold))
+                                                                .foregroundColor(.white)
+                                                                .frame(width: 44, height: 44)
+                                                                .background(KTMColors.error)
+                                                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                                         }
                                                         .buttonStyle(KTMTactileButtonStyle())
                                                     }
@@ -442,6 +442,24 @@ struct RidesTabView: View {
             }
         .onAppear {
             viewModel.fetchRides()
+        }
+        .alert(
+            "Delete Ride?",
+            isPresented: Binding(
+                get: { ridePendingDelete != nil },
+                set: { if !$0 { ridePendingDelete = nil } }
+            ),
+            presenting: ridePendingDelete
+        ) { ride in
+            Button("Delete", role: .destructive) {
+                viewModel.deleteRide(ride)
+                ridePendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) {
+                ridePendingDelete = nil
+            }
+        } message: { ride in
+            Text("Are you sure you want to delete \"\(ride.name ?? "this ride")\"? This cannot be undone.")
         }
     }
     

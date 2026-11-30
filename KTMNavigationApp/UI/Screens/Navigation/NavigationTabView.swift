@@ -12,9 +12,8 @@ struct NavigationTabView: View {
     @AppStorage("map_appearance_dark") private var isMapDark = true
     
     @ObservedObject private var parkedManager = ParkedLocationManager.shared
-    @ObservedObject private var sensorProvider = DeviceSensorProvider.shared
     
-    @AppStorage("nav_shows_traffic") private var showsTraffic = true
+    @AppStorage("nav_shows_traffic") private var showsTraffic = false
     
     @State private var recenterTrigger = 0
     @State private var focusParkedTrigger = 0
@@ -22,6 +21,7 @@ struct NavigationTabView: View {
     @State private var focusMemberTrigger = 0
     @State private var focusedMemberCoordinate: CLLocationCoordinate2D? = nil
     @State private var fitAllSquadTrigger = 0
+    @State private var showOfflineMapsSheet = false
     @State private var dismissedDestination: String? = nil
     @State private var mapCenterCoordinate = CLLocationCoordinate2D(latitude: 18.5204, longitude: 73.8567) // Default Pune
     
@@ -31,40 +31,40 @@ struct NavigationTabView: View {
     
     var body: some View {
         ZStack(alignment: .top) {
-            // ─── 1. Fullscreen Map Layer ─────────────────────────────────
-            MapKitMapView(
+            // ─── 1. Fullscreen Map Layer (MapLibre + OpenFreeMap) ─────────
+            RideConnectMapView(
                 originCoordinate: viewModel.selectedOrigin,
                 originTitle: viewModel.selectedOriginTitle,
                 waypoints: viewModel.waypoints,
-                destinationCoordinate: viewModel.selectedDestination,
-                destinationTitle: viewModel.selectedDestinationTitle,
+                destinationCoordinate: viewModel.selectedDestination ?? viewModel.selectedPlaceInfo?.coordinate,
+                destinationTitle: viewModel.selectedDestinationTitle ?? viewModel.selectedPlaceInfo?.name,
                 routePolylineCoordinates: viewModel.remainingRouteCoordinates,
                 allRoutes: viewModel.navState == .idle ? viewModel.availableRoutes : [],
                 selectedRouteIndex: viewModel.selectedRouteIndex,
+                upcomingTurnCoordinate: viewModel.upcomingTurnCoordinate,
+                poiMarkers: viewModel.poiMarkers,
                 onSelectRoute: { idx in
                     viewModel.selectRoute(at: idx)
                 },
                 onSelectCoordinate: { coord in
+                    let isSearching = isOriginFocused || isDestFocused || focusedWaypointId != nil || !viewModel.searchResults.isEmpty || !viewModel.searchQuery.isEmpty
                     dismissKeyboard()
-                    viewModel.selectDestinationCoordinate(coord, title: KTMString("nav_pinned_dest"))
-                    Task {
-                        let geocoder = CLGeocoder()
-                        let loc = CLLocation(latitude: coord.latitude, longitude: coord.longitude)
-                        if let placemarks = try? await geocoder.reverseGeocodeLocation(loc),
-                           let pm = placemarks.first {
-                            let name = pm.name ?? pm.thoroughfare ?? pm.locality ?? KTMString("nav_pinned_dest")
-                            await MainActor.run {
-                                viewModel.selectedDestinationTitle = name
-                                viewModel.destSearchText = name
-                            }
-                        }
+                    if isSearching {
+                        viewModel.cancelSearch()
+                        return
                     }
+                    viewModel.inspectTappedMapCoordinate(coord)
                 },
-                onSelectMapItem: { mapItem in
+                onSelectPOI: { poi in
+                    let isSearching = isOriginFocused || isDestFocused || focusedWaypointId != nil || !viewModel.searchResults.isEmpty || !viewModel.searchQuery.isEmpty
                     dismissKeyboard()
-                    viewModel.selectPlaceItem(mapItem)
+                    if isSearching {
+                        viewModel.cancelSearch()
+                        return
+                    }
+                    viewModel.selectPhotonPlace(poi)
                 },
-                currentHeading: sensorProvider.heading,
+                currentHeading: 0,
                 isPickingDestination: viewModel.isPickingDestinationOnMap,
                 isPickingOrigin: viewModel.isPickingOriginOnMap,
                 isSatellite: false,
@@ -171,7 +171,7 @@ struct NavigationTabView: View {
                         .padding(.horizontal, 16)
                         .padding(.top, 8)
                     }
-                } else if !viewModel.isPickingDestinationOnMap && !viewModel.isPickingOriginOnMap {
+                } else {
                     Group {
                         // ─── Dual Origin-Destination Route Planner ──
                         DualRoutePlannerHeader(
@@ -180,9 +180,11 @@ struct NavigationTabView: View {
                             isDestFocused: $isDestFocused,
                             focusedWaypointId: $focusedWaypointId,
                             onPaste: {
-                                KTMHaptics.medium()
+                                KTMHaptics.light()
                                 dismissKeyboard()
-                                viewModel.pasteFromClipboard()
+                                if !viewModel.searchResults.isEmpty || !viewModel.searchQuery.isEmpty || !viewModel.destSearchText.isEmpty || !viewModel.originSearchText.isEmpty {
+                                    viewModel.cancelSearch()
+                                }
                             },
                             onPickStartOnMap: {
                                 KTMHaptics.medium()
@@ -220,23 +222,32 @@ struct NavigationTabView: View {
                     
                     // Search Suggestions Dropdown
                     if !viewModel.searchResults.isEmpty {
-                        ScrollView {
-                            VStack(spacing: 0) {
-                                ForEach(viewModel.searchResults, id: \.self) { result in
-                                    SearchResultItemRow(
-                                        result: result,
-                                        isOrigin: viewModel.activeSearchTarget == .origin,
-                                        onSelect: {
-                                            KTMHaptics.medium()
-                                            dismissKeyboard()
-                                            viewModel.selectSearchResult(result)
-                                        }
-                                    )
+                        let resultsStack = VStack(spacing: 0) {
+                            ForEach(Array(viewModel.searchResults.enumerated()), id: \.element.id) { idx, result in
+                                SearchResultItemRow(
+                                    result: result,
+                                    isOrigin: viewModel.activeSearchTarget == .origin,
+                                    onSelect: {
+                                        KTMHaptics.medium()
+                                        dismissKeyboard()
+                                        viewModel.selectSearchResult(result)
+                                    }
+                                )
+                                if idx < viewModel.searchResults.count - 1 {
                                     Divider().background(Color.white.opacity(0.08))
                                 }
                             }
                         }
-                        .frame(maxHeight: 220)
+                        Group {
+                            if viewModel.searchResults.count <= 3 {
+                                resultsStack
+                            } else {
+                                ScrollView {
+                                    resultsStack
+                                }
+                                .frame(maxHeight: 260)
+                            }
+                        }
                         .background(
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .fill(Color(red: 0.09, green: 0.10, blue: 0.12).opacity(0.96))
@@ -280,7 +291,16 @@ struct NavigationTabView: View {
                                         case .origin:
                                             viewModel.selectOriginCoordinate(item.coordinate, title: item.title)
                                         case .destination:
-                                            viewModel.selectDestinationCoordinate(item.coordinate, title: item.title)
+                                            viewModel.selectPhotonPlace(
+                                                PhotonSearchResult(
+                                                    id: item.id,
+                                                    title: item.title,
+                                                    subtitle: item.subtitle,
+                                                    coordinate: item.coordinate,
+                                                    osmValue: nil,
+                                                    osmKey: nil
+                                                )
+                                            )
                                         case .waypoint(let id):
                                             viewModel.updateWaypoint(id: id, coordinate: item.coordinate, title: item.title)
                                         }
@@ -453,7 +473,8 @@ struct NavigationTabView: View {
             }
             
             // ─── 4. Right Map Quick-Action Controls (All Essential Buttons) ──
-            if viewModel.navState == .idle && !viewModel.isRoutePlannerExpanded && viewModel.selectedDestination == nil {
+            let isSearchOrPlaceActive = isOriginFocused || isDestFocused || focusedWaypointId != nil || !viewModel.searchResults.isEmpty || viewModel.selectedPlaceInfo != nil || !viewModel.searchQuery.isEmpty
+            if viewModel.navState == .idle && !viewModel.isRoutePlannerExpanded && viewModel.selectedDestination == nil && !isSearchOrPlaceActive {
                 HStack {
                     Spacer()
                     VStack(spacing: 10) {
@@ -517,6 +538,18 @@ struct NavigationTabView: View {
                                 showsTraffic.toggle()
                             }
                         }
+
+                        // 5b. Offline Maps Download Sheet
+                        PremiumMapButton(
+                            icon: "arrow.down.circle.fill",
+                            isActive: showOfflineMapsSheet
+                        ) {
+                            KTMHaptics.light()
+                            showOfflineMapsSheet = true
+                        }
+                        .sheet(isPresented: $showOfflineMapsSheet) {
+                            OfflineMapsSheet(currentMapCenter: mapCenterCoordinate)
+                        }
                         
                         // 6. Toggle Route Planner Expansion / Camera Mode
                         PremiumMapButton(
@@ -537,7 +570,7 @@ struct NavigationTabView: View {
                         }
                     }
                     .padding(.trailing, 16)
-                    .padding(.top, viewModel.isPickingDestinationOnMap || viewModel.isPickingOriginOnMap ? 80 : (viewModel.isRoutePlannerExpanded ? (squadManager.isInSquad ? 260 : 210) : (squadManager.isInSquad ? 135 : 80)))
+                    .padding(.top, (viewModel.routingErrorMessage != nil ? 64 : 0) + (viewModel.isPickingDestinationOnMap || viewModel.isPickingOriginOnMap ? 76 : (viewModel.isRoutePlannerExpanded ? (squadManager.isInSquad ? 220 : 170) : (squadManager.isInSquad ? 130 : 76))))
                     .animation(.spring(response: 0.38, dampingFraction: 0.8), value: viewModel.isRoutePlannerExpanded)
                     .animation(.spring(response: 0.38, dampingFraction: 0.8), value: viewModel.selectedDestinationTitle)
                     .animation(.spring(response: 0.38, dampingFraction: 0.8), value: viewModel.navState)
@@ -586,6 +619,10 @@ struct NavigationTabView: View {
                     PlaceDetailsCardView(
                         place: place,
                         isNavigating: viewModel.navState != .idle,
+                        onDirections: {
+                            KTMHaptics.medium()
+                            viewModel.previewDirectionsToPlace(place)
+                        },
                         onStartNavigation: {
                             KTMHaptics.medium()
                             dismissKeyboard()
@@ -1148,16 +1185,16 @@ struct DualRoutePlannerHeader: View {
                         .background(Color.white.opacity(0.15))
                         .frame(height: 20)
                     
-                    // Paste Link/Address Button
+                    // Dismiss Keyboard Button
                     Button(action: onPaste) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(KTMColors.orange.opacity(0.18))
+                            Circle()
+                                .fill(Color.white.opacity(0.1))
                                 .frame(width: 32, height: 32)
                             
-                            Image(systemName: "doc.on.clipboard")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(KTMColors.orange)
+                            Image(systemName: "keyboard.chevron.compact.down")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.85))
                         }
                     }
                     
@@ -1170,7 +1207,7 @@ struct DualRoutePlannerHeader: View {
                             }
                         }) {
                             ZStack {
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                Circle()
                                     .fill(Color.white.opacity(0.1))
                                     .frame(width: 32, height: 32)
                                 
@@ -1182,10 +1219,14 @@ struct DualRoutePlannerHeader: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.vertical, 10)
                 .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    Capsule()
                         .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.94))
+                )
+                .overlay(
+                    Capsule()
+                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
                 )
                 .shadow(color: Color.black.opacity(0.4), radius: 12, x: 0, y: 6)
                 .padding(.horizontal, 16)
@@ -1199,206 +1240,433 @@ struct DualRoutePlannerHeader: View {
 struct PlaceDetailsCardView: View {
     let place: PlaceInfo
     let isNavigating: Bool
+    var onDirections: (() -> Void)? = nil
     let onStartNavigation: () -> Void
     let onAddStop: () -> Void
     let onClose: () -> Void
     
+    @State private var showAllHours = false
+    @State private var showAllReviews = false
+    @State private var measuredHeight: CGFloat = 0
+    
+    private let cardBg = Color(red: 0.08, green: 0.09, blue: 0.11)
+    private let maxCardHeight = UIScreen.main.bounds.height * 0.56
+    
     var body: some View {
-        VStack(spacing: 12) {
-            // 1. Header: Place Name & Dismiss Button
-            HStack(alignment: .top) {
-                Text(place.name)
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.white)
-                    .lineLimit(2)
-                
-                Spacer()
-                
-                Button(action: onClose) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 20))
-                        .foregroundColor(Color.white.opacity(0.4))
+        Group {
+            if measuredHeight > maxCardHeight {
+                ScrollView(.vertical, showsIndicators: false) {
+                    cardContent
                 }
-            }
-            
-            // 2. ETA & Distance Row (Feature 6)
-            VStack(alignment: .leading, spacing: 6) {
-                if place.isLoadingETA {
-                    HStack(spacing: 6) {
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: KTMColors.orange))
-                            .scaleEffect(0.7)
-                        Text("Calculating travel time...")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(Color.white.opacity(0.6))
-                    }
-                } else if let dist = place.formattedDistance, let time = place.formattedTravelTime {
-                    HStack(spacing: 8) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "location.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(KTMColors.orange)
-                            Text(dist)
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(.white)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.white.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        
-                        HStack(spacing: 5) {
-                            Image(systemName: "clock.fill")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(KTMColors.orange)
-                            Text(time)
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundColor(.white)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.white.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        
-                        Spacer()
-                    }
-                }
-            }
-            
-            // 3. Full Address (Feature 3)
-            if !place.address.isEmpty {
-                HStack(alignment: .top, spacing: 6) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 11))
-                        .foregroundColor(Color.white.opacity(0.5))
-                        .padding(.top, 2)
-                    Text(place.address)
-                        .font(.system(size: 12, weight: .regular))
-                        .foregroundColor(Color.white.opacity(0.7))
-                        .lineLimit(2)
-                    Spacer()
-                }
-            }
-            
-            // 4. Contact & Place Action Buttons
-            HStack(spacing: 8) {
-                // Call Button
-                if let phoneUrl = place.phoneCallUrl {
-                    Button(action: {
-                        KTMHaptics.medium()
-                        UIApplication.shared.open(phoneUrl)
-                    }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "phone.fill")
-                                .font(.system(size: 11, weight: .bold))
-                            Text("Call")
-                                .font(.system(size: 11, weight: .bold))
-                        }
-                        .foregroundColor(.black)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(KTMColors.orange)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                }
-                
-                // Website Button
-                if let webUrl = place.url {
-                    Button(action: {
-                        KTMHaptics.light()
-                        UIApplication.shared.open(webUrl)
-                    }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "safari")
-                                .font(.system(size: 11, weight: .bold))
-                            Text("Website")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(Color.white.opacity(0.10))
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    }
-                }
-                
-                // Apple Maps Button
-                Button(action: {
-                    KTMHaptics.light()
-                    place.openInAppleMaps()
-                }) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "map.fill")
-                            .font(.system(size: 11, weight: .bold))
-                        Text("Apple Maps")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(Color.white.opacity(0.10))
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                
-                Spacer()
-            }
-            .padding(.top, 2)
-            
-            Divider()
-                .background(Color.white.opacity(0.1))
-                .padding(.vertical, 2)
-            
-            // 5. Primary Bottom Action Buttons
-            HStack(spacing: 10) {
-                // Add as Stop / Waypoint
-                Button(action: onAddStop) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 13, weight: .bold))
-                        Text("ADD AS STOP")
-                            .font(.system(size: 12, weight: .bold))
-                    }
-                    .foregroundColor(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(Color.white.opacity(0.12))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                
-                // Ride Here / Navigate
-                Button(action: onStartNavigation) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
-                            .font(.system(size: 14, weight: .bold))
-                        Text(isNavigating ? "REROUTE HERE" : "RIDE HERE")
-                            .font(.system(size: 13, weight: .black))
-                            .tracking(0.6)
-                    }
-                    .foregroundColor(.black)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+                .frame(height: maxCardHeight)
+            } else {
+                cardContent
                     .background(
-                        LinearGradient(
-                            colors: [KTMColors.orange, Color(red: 1.0, green: 0.35, blue: 0.0)],
-                            startPoint: .leading, endPoint: .trailing
-                        )
+                        GeometryReader { geo in
+                            Color.clear
+                                .onAppear { measuredHeight = geo.size.height }
+                                .onChange(of: geo.size.height) { _, h in measuredHeight = h }
+                        }
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .shadow(color: KTMColors.orange.opacity(0.4), radius: 8, x: 0, y: 4)
-                }
             }
         }
-        .padding(16)
+        .onChange(of: place.id) { _, _ in measuredHeight = 0 }
+        .onChange(of: showAllHours) { _, expanded in if !expanded { measuredHeight = 0 } }
+        .onChange(of: showAllReviews) { _, expanded in if !expanded { measuredHeight = 0 } }
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.97))
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(cardBg.opacity(0.97))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(KTMColors.orange.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(Color.white.opacity(0.10), lineWidth: 1)
         )
+        .shadow(color: Color.black.opacity(0.5), radius: 20, x: 0, y: 10)
         .padding(.horizontal, 16)
         .padding(.bottom, 114)
+    }
+
+    @ViewBuilder
+    private var cardContent: some View {
+        VStack(spacing: 12) {
+                    // Drag Handle
+                    Capsule()
+                        .fill(Color.white.opacity(0.22))
+                        .frame(width: 36, height: 4)
+
+                    // ── Loading Spinner for enrichment ────────────────
+                    if place.isLoadingDetails {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: KTMColors.orange))
+                                .scaleEffect(0.65)
+                            Text("Fetching place details…")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(Color.white.opacity(0.5))
+                            Spacer()
+                        }
+                    }
+
+                    // 1. Header: Place Name, Category, Stars & Dismiss
+                    HStack(alignment: .top, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(place.name)
+                                .font(.system(size: 20, weight: .bold))
+                                .foregroundColor(.white)
+                                .lineLimit(2)
+
+                            HStack(spacing: 6) {
+                                // Category pill
+                                HStack(spacing: 4) {
+                                    Image(systemName: place.categoryIcon)
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundColor(KTMColors.orange)
+                                    Text(place.categoryName)
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundColor(Color.white.opacity(0.85))
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.white.opacity(0.08))
+                                .clipShape(Capsule())
+
+                                // Rating pill
+                                if let rating = place.rating {
+                                    HStack(spacing: 3) {
+                                        // Filled stars
+                                        ForEach(0..<5) { i in
+                                            Image(systemName: Double(i) + 0.5 < rating ? "star.fill" : (Double(i) < rating ? "star.leadinghalf.filled" : "star"))
+                                                .font(.system(size: 8))
+                                                .foregroundColor(.yellow)
+                                        }
+                                        Text(String(format: "%.1f", rating))
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundColor(.white)
+                                        if let count = place.reviewCount {
+                                            Text("(\(count))")
+                                                .font(.system(size: 9))
+                                                .foregroundColor(Color.white.opacity(0.55))
+                                        }
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.yellow.opacity(0.12))
+                                    .clipShape(Capsule())
+                                }
+
+                                // Price pill
+                                if let price = place.priceText, !price.isEmpty {
+                                    Text(price)
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundColor(Color.white.opacity(0.7))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 4)
+                                        .background(Color.white.opacity(0.07))
+                                        .clipShape(Capsule())
+                                }
+                            }
+                        }
+                        
+                        Spacer()
+                        
+                        Button(action: onClose) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(Color.white.opacity(0.7))
+                                .frame(width: 30, height: 30)
+                                .background(Color.white.opacity(0.10))
+                                .clipShape(Circle())
+                        }
+                    }
+
+                    // ── Editorial Summary ─────────────────────────────
+                    if let summary = place.editorialSummary, !summary.isEmpty {
+                        Text(summary)
+                            .font(.system(size: 12, weight: .regular))
+                            .foregroundColor(Color.white.opacity(0.7))
+                            .lineLimit(3)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    // ── Live Open / Closed Status ─────────────────────
+                    if let status = place.statusDetail ?? place.openingHours, !status.isEmpty {
+                        let isOpen = place.isOpenNow ?? true
+                        Button(action: {
+                            guard !place.weeklyHours.isEmpty else { return }
+                            withAnimation(.easeInOut(duration: 0.2)) { showAllHours.toggle() }
+                        }) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(isOpen ? Color(red: 0.2, green: 0.85, blue: 0.4) : Color(red: 0.95, green: 0.3, blue: 0.3))
+                                    .frame(width: 7, height: 7)
+                                Text(status)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundColor(isOpen ? Color(red: 0.2, green: 0.85, blue: 0.4) : Color(red: 0.95, green: 0.3, blue: 0.3))
+                                    .lineLimit(1)
+                                Spacer()
+                                if !place.weeklyHours.isEmpty {
+                                    Image(systemName: showAllHours ? "chevron.up" : "chevron.down")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundColor(Color.white.opacity(0.5))
+                                        .padding(4)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    // ── Weekly Hours (expandable) ─────────────────────
+                    if showAllHours && !place.weeklyHours.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(place.weeklyHours, id: \.self) { dayLine in
+                                let parts = dayLine.split(separator: ":", maxSplits: 1)
+                                HStack {
+                                    Text(parts.first.map(String.init) ?? dayLine)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundColor(Color.white.opacity(0.85))
+                                    Spacer()
+                                    Text(parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespaces) : "")
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundColor(Color.white.opacity(0.6))
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.white.opacity(0.05))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    
+                    // ── ETA & Distance Row ────────────────────────────
+                    if place.isLoadingETA {
+                        HStack(spacing: 6) {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: KTMColors.orange))
+                                .scaleEffect(0.7)
+                            Text("Calculating route…")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(Color.white.opacity(0.6))
+                            Spacer()
+                        }
+                    } else if let dist = place.formattedDistance, let time = place.formattedTravelTime {
+                        HStack(spacing: 8) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "location.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(KTMColors.orange)
+                                Text(dist)
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(.white)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(Capsule())
+                            
+                            HStack(spacing: 5) {
+                                Image(systemName: "clock.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(KTMColors.orange)
+                                Text(time)
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(.white)
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.white.opacity(0.08))
+                            .clipShape(Capsule())
+                            
+                            Spacer()
+                        }
+                    }
+                    
+                    // ── Full Address ──────────────────────────────────
+                    if !place.address.isEmpty {
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: "mappin.and.ellipse")
+                                .font(.system(size: 11))
+                                .foregroundColor(Color.white.opacity(0.5))
+                                .padding(.top, 2)
+                            Text(place.address)
+                                .font(.system(size: 12, weight: .regular))
+                                .foregroundColor(Color.white.opacity(0.72))
+                                .lineLimit(2)
+                            Spacer()
+                        }
+                    }
+                    
+                    // ── Quick Info Pills (Call, Website) ───────────────
+                    if place.phoneCallUrl != nil || place.url != nil {
+                        HStack(spacing: 8) {
+                            if let phoneUrl = place.phoneCallUrl {
+                                Button(action: {
+                                    KTMHaptics.medium()
+                                    UIApplication.shared.open(phoneUrl)
+                                }) {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "phone.fill")
+                                            .font(.system(size: 11, weight: .bold))
+                                        Text("Call")
+                                            .font(.system(size: 12, weight: .semibold))
+                                    }
+                                    .foregroundColor(KTMColors.orange)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                                    .background(KTMColors.orange.opacity(0.15))
+                                    .overlay(
+                                        Capsule().stroke(KTMColors.orange.opacity(0.35), lineWidth: 1)
+                                    )
+                                    .clipShape(Capsule())
+                                }
+                            }
+
+                            if let webUrl = place.url {
+                                Button(action: {
+                                    KTMHaptics.light()
+                                    UIApplication.shared.open(webUrl)
+                                }) {
+                                    HStack(spacing: 5) {
+                                        Image(systemName: "safari")
+                                            .font(.system(size: 11, weight: .bold))
+                                        Text("Website")
+                                            .font(.system(size: 12, weight: .semibold))
+                                    }
+                                    .foregroundColor(.white.opacity(0.9))
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 7)
+                                    .background(Color.white.opacity(0.10))
+                                    .clipShape(Capsule())
+                                }
+                            }
+
+                            Spacer()
+                        }
+                    }
+
+                    // ── Customer Reviews Section ──────────────────────
+                    if !place.reviews.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Image(systemName: "text.quote")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundColor(KTMColors.orange)
+                                Text("Reviews")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundColor(.white)
+                                Spacer()
+                                if place.reviews.count > 2 {
+                                    Button(action: { withAnimation(.easeInOut(duration: 0.2)) { showAllReviews.toggle() } }) {
+                                        Text(showAllReviews ? "Show less" : "See all \(place.reviews.count)")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundColor(KTMColors.orange)
+                                    }
+                                }
+                            }
+
+                            let visibleReviews = showAllReviews ? Array(place.reviews.prefix(10)) : Array(place.reviews.prefix(2))
+                            ForEach(visibleReviews) { review in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 6) {
+                                        // Author initial avatar
+                                        Text(String(review.author.prefix(1)).uppercased())
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundColor(.black)
+                                            .frame(width: 22, height: 22)
+                                            .background(KTMColors.orange.opacity(0.85))
+                                            .clipShape(Circle())
+                                        
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(review.author)
+                                                .font(.system(size: 11, weight: .semibold))
+                                                .foregroundColor(.white)
+                                                .lineLimit(1)
+                                            HStack(spacing: 2) {
+                                                ForEach(0..<5) { i in
+                                                    Image(systemName: i < review.rating ? "star.fill" : "star")
+                                                        .font(.system(size: 7))
+                                                        .foregroundColor(.yellow)
+                                                }
+                                                if let time = review.relativeTime {
+                                                    Text("· \(time)")
+                                                        .font(.system(size: 9))
+                                                        .foregroundColor(Color.white.opacity(0.4))
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if let text = review.text, !text.isEmpty {
+                                        Text(text)
+                                            .font(.system(size: 11, weight: .regular))
+                                            .foregroundColor(Color.white.opacity(0.65))
+                                            .lineLimit(3)
+                                    }
+                                }
+                                .padding(10)
+                                .background(Color.white.opacity(0.04))
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            }
+                        }
+                    }
+                    
+                    Divider()
+                        .background(Color.white.opacity(0.1))
+                    
+                    // ── Primary Bottom Action Buttons ─────────────────
+                    HStack(spacing: 8) {
+                        if let onDirections = onDirections, !isNavigating {
+                            Button(action: onDirections) {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
+                                        .font(.system(size: 12, weight: .bold))
+                                    Text("Directions")
+                                        .font(.system(size: 12, weight: .bold))
+                                        .lineLimit(1)
+                                }
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 14)
+                                .frame(height: 44)
+                                .background(Color.white.opacity(0.14))
+                                .clipShape(Capsule())
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                        }
+
+                        Button(action: onAddStop) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.system(size: 12, weight: .bold))
+                                Text("Stop")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 14)
+                            .frame(height: 44)
+                            .background(Color.white.opacity(0.12))
+                            .clipShape(Capsule())
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        
+                        Button(action: onStartNavigation) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "location.north.fill")
+                                    .font(.system(size: 13, weight: .bold))
+                                Text(isNavigating ? "Reroute" : "Ride Here")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .lineLimit(1)
+                            }
+                            .foregroundColor(KTMColors.black)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                            .background(KTMColors.orange)
+                            .clipShape(Capsule())
+                            .shadow(color: KTMColors.orange.opacity(0.35), radius: 8, x: 0, y: 3)
+                        }
+                    }
+                }
+                .padding(18)
     }
 }
 
@@ -1784,17 +2052,21 @@ struct PremiumMapButton: View {
             action()
         }) {
             ZStack {
-                // Solid dark obsidian tile (identical across all buttons, prevents map bleed)
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                // Solid dark obsidian circle (identical across all buttons, prevents map bleed)
+                Circle()
                     .fill(Color(red: 0.08, green: 0.09, blue: 0.12).opacity(0.94))
                     .frame(width: 44, height: 44)
                 
                 // Subtle active warm tint over the dark base
                 if isActive {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    Circle()
                         .fill(KTMColors.orange.opacity(0.16))
                         .frame(width: 44, height: 44)
                 }
+
+                Circle()
+                    .stroke(isActive ? KTMColors.orange.opacity(0.45) : Color.white.opacity(0.1), lineWidth: 1)
+                    .frame(width: 44, height: 44)
                 
                 Image(systemName: icon)
                     .font(.system(size: 17, weight: .semibold))
@@ -1881,7 +2153,7 @@ struct SearchHistoryItemRow: View {
 // ─── Search Result Item Row ──────────────────────────────────────────
 
 struct SearchResultItemRow: View {
-    let result: MKLocalSearchCompletion
+    let result: PhotonSearchResult
     let isOrigin: Bool
     let onSelect: () -> Void
     

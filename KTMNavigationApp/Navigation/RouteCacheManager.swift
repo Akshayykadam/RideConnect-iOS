@@ -125,5 +125,7 @@ extension NavRoute {
         self.distance = totalDist
         self.expectedTravelTime = totalDist / 11.1
         self.steps = builtSteps
+        self.trafficSpans = []
+        self.provider = "Cached Offline"
     }
 }

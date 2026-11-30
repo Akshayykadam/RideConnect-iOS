@@ -105,7 +105,7 @@ struct NavRouteStep: Equatable {
     }
 }
 
-/// Unified navigation route model supporting MapKit, OSRM, cached, and direct routes.
+/// Unified navigation route model supporting Valhalla, OSRM, cached, and offline geodesic routes.
 struct NavRoute: Identifiable, Equatable {
     let id: String
     let name: String
@@ -113,6 +113,8 @@ struct NavRoute: Identifiable, Equatable {
     let expectedTravelTime: TimeInterval // seconds
     let polylineCoordinates: [CLLocationCoordinate2D]
     let steps: [NavRouteStep]
+    let trafficSpans: [TrafficSpan]
+    let provider: String
     
     init(
         id: String = UUID().uuidString,
@@ -120,7 +122,9 @@ struct NavRoute: Identifiable, Equatable {
         distance: Double,
         expectedTravelTime: TimeInterval,
         polylineCoordinates: [CLLocationCoordinate2D],
-        steps: [NavRouteStep]
+        steps: [NavRouteStep],
+        trafficSpans: [TrafficSpan] = [],
+        provider: String = "Valhalla"
     ) {
         self.id = id
         self.name = name
@@ -128,6 +132,8 @@ struct NavRoute: Identifiable, Equatable {
         self.expectedTravelTime = expectedTravelTime
         self.polylineCoordinates = polylineCoordinates
         self.steps = steps
+        self.trafficSpans = trafficSpans
+        self.provider = provider
     }
     
     /// Initialize from Apple's native MKRoute
@@ -140,6 +146,8 @@ struct NavRoute: Identifiable, Equatable {
         var coords = [CLLocationCoordinate2D](repeating: kCLLocationCoordinate2DInvalid, count: mkRoute.polyline.pointCount)
         mkRoute.polyline.getCoordinates(&coords, range: NSRange(location: 0, length: mkRoute.polyline.pointCount))
         self.polylineCoordinates = coords
+        self.trafficSpans = []
+        self.provider = "Apple Maps"
         
         self.steps = mkRoute.steps.map { step in
             var stepCoords = [CLLocationCoordinate2D](repeating: kCLLocationCoordinate2DInvalid, count: step.polyline.pointCount)
@@ -198,7 +206,24 @@ struct NavRoute: Identifiable, Equatable {
 
 // MARK: - Rich Place & POI Information (Apple MapKit)
 
-/// Rich POI Place Information derived from Apple MapKit (MKMapItem / MKMapFeatureAnnotation)
+/// Customer review shown in-app on the Place Details card.
+public struct PlaceReview: Identifiable, Equatable {
+    public let id: String
+    public let author: String
+    public let rating: Int
+    public let relativeTime: String?
+    public let text: String?
+
+    public init(id: String, author: String, rating: Int, relativeTime: String?, text: String?) {
+        self.id = id
+        self.author = author
+        self.rating = rating
+        self.relativeTime = relativeTime
+        self.text = text
+    }
+}
+
+/// Rich POI Place Information
 struct PlaceInfo: Identifiable, Equatable {
     var id: String
     var name: String
@@ -209,6 +234,18 @@ struct PlaceInfo: Identifiable, Equatable {
     var address: String
     var phoneNumber: String?
     var url: URL?
+    var openingHours: String? = nil
+    var isOpenNow: Bool? = nil
+    var statusDetail: String? = nil
+    var weeklyHours: [String] = []
+    var priceText: String? = nil
+    var editorialSummary: String? = nil
+    var photoUrls: [String] = []
+    var featureId: String? = nil
+    var reviews: [PlaceReview] = []
+    var isLoadingDetails: Bool = false
+    var rating: Double? = nil
+    var reviewCount: Int? = nil
     var distanceMeters: CLLocationDistance?
     var travelTimeSeconds: TimeInterval?
     var isLoadingETA: Bool = false
@@ -283,6 +320,54 @@ struct PlaceInfo: Identifiable, Equatable {
             isLoadingETA: (distance == nil && travelTime == nil)
         )
     }
+
+    static func from(photonResult: PhotonSearchResult, distance: CLLocationDistance? = nil, travelTime: TimeInterval? = nil) -> PlaceInfo {
+        let (icon, catLabel) = Self.categoryDetails(forOsmValue: photonResult.osmValue, osmKey: photonResult.osmKey)
+        return PlaceInfo(
+            id: photonResult.id,
+            name: photonResult.title,
+            coordinate: photonResult.coordinate,
+            category: nil,
+            categoryName: catLabel,
+            categoryIcon: icon,
+            address: photonResult.subtitle,
+            phoneNumber: photonResult.phone,
+            url: photonResult.website.flatMap { URL(string: $0) },
+            openingHours: photonResult.openingHours,
+            rating: photonResult.rating,
+            reviewCount: photonResult.reviewCount,
+            distanceMeters: distance,
+            travelTimeSeconds: travelTime,
+            isLoadingETA: (distance == nil && travelTime == nil)
+        )
+    }
+
+    static func categoryDetails(forOsmValue osmValue: String?, osmKey: String?) -> (icon: String, name: String) {
+        switch osmValue?.lowercased() {
+        case "fuel":
+            return ("fuelpump.fill", "Petrol Station")
+        case "charging_station":
+            return ("bolt.car.fill", "EV Charger")
+        case "cafe":
+            return ("cup.and.saucer.fill", "Cafe")
+        case "restaurant", "fast_food":
+            return ("fork.knife", "Restaurant")
+        case "hotel", "motel", "guest_house", "hostel":
+            return ("bed.double.fill", "Hotel / Stay")
+        case "parking":
+            return ("parkingsign", "Parking")
+        case "hospital", "clinic":
+            return ("cross.case.fill", "Hospital")
+        case "pharmacy":
+            return ("pills.fill", "Pharmacy")
+        case "police":
+            return ("shield.fill", "Police Station")
+        case "motorcycle", "car_repair", "motorcycle_repair":
+            return ("wrench.and.screwdriver.fill", "Auto & Bike Repair")
+        default:
+            return ("mappin.and.ellipse", "Location")
+        }
+    }
     
     static func categoryDetails(for category: MKPointOfInterestCategory?) -> (icon: String, name: String) {
         guard let cat = category else {
@@ -351,6 +436,21 @@ struct PlaceInfo: Identifiable, Equatable {
     
     static func == (lhs: PlaceInfo, rhs: PlaceInfo) -> Bool {
         lhs.id == rhs.id &&
+        lhs.name == rhs.name &&
+        lhs.address == rhs.address &&
+        lhs.phoneNumber == rhs.phoneNumber &&
+        lhs.openingHours == rhs.openingHours &&
+        lhs.isOpenNow == rhs.isOpenNow &&
+        lhs.statusDetail == rhs.statusDetail &&
+        lhs.weeklyHours == rhs.weeklyHours &&
+        lhs.priceText == rhs.priceText &&
+        lhs.editorialSummary == rhs.editorialSummary &&
+        lhs.photoUrls == rhs.photoUrls &&
+        lhs.featureId == rhs.featureId &&
+        lhs.reviews == rhs.reviews &&
+        lhs.isLoadingDetails == rhs.isLoadingDetails &&
+        lhs.rating == rhs.rating &&
+        lhs.reviewCount == rhs.reviewCount &&
         lhs.distanceMeters == rhs.distanceMeters &&
         lhs.travelTimeSeconds == rhs.travelTimeSeconds &&
         lhs.isLoadingETA == rhs.isLoadingETA

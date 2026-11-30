@@ -317,35 +317,8 @@ struct DashboardView: View {
                             
                             // Image of bike
                             KTMImage.bikeImage(named: bike.imageName)
-                                .frame(height: 140)
-                                .padding(.vertical, 8)
-                            
-                            // Selection / Connected Badge (Full Orange, Black Text, No Bike text)
-                            Button(action: {
-                                KTMHaptics.medium()
-                                if viewModel.connectionState.isConnected {
-                                    showConnectionSheet = true
-                                } else {
-                                    BLEConnectionManager.shared.retryConnection()
-                                }
-                            }) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: viewModel.connectionState.isConnected ? "checkmark.circle.fill" : "arrow.clockwise.circle.fill")
-                                        .font(.system(size: 12, weight: .bold))
-                                    Text(viewModel.connectionState.isConnected ? KTMString("conn_status_connected") : KTMString("dash_reconnect_bike"))
-                                        .font(KTMFonts.labelSmall(size: 11))
-                                        .tracking(1.5)
-                                }
-                                .foregroundColor(KTMColors.black)
-                                .padding(.horizontal, 22)
-                                .padding(.vertical, 8)
-                                .background(viewModel.connectionState.isConnected ? KTMColors.success : KTMColors.orange)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .shadow(color: (viewModel.connectionState.isConnected ? KTMColors.success : KTMColors.orange).opacity(0.35), radius: 6, x: 0, y: 2)
-                            }
-                            .buttonStyle(KTMTactileButtonStyle())
-                            
-                            Spacer().frame(height: 16)
+                                .frame(height: 195)
+                                .padding(.vertical, 10)
                             
                             // Technical Specifications Row
                             Rectangle()
@@ -386,7 +359,9 @@ struct DashboardView: View {
                                 parkedLocation: parked,
                                 userLocation: DeviceSensorProvider.shared.location,
                                 onNavigateToBike: {
-                                    parkedManager.navigateToBike()
+                                    let encodedName = "Parked \(parked.displayName)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "Parked%20Bike"
+                                    let payload = "geo:\(parked.latitude),\(parked.longitude)?q=\(encodedName)"
+                                    NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: payload)
                                 },
                                 onDismiss: {
                                     parkedManager.clearParkedLocation()

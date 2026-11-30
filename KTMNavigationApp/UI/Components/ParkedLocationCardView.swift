@@ -11,153 +11,104 @@ struct ParkedLocationCardView: View {
     @State private var showingShareSheet = false
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // ─── Top Bar: Category (Left) & Parked Badge + Close (Right) ───
-            HStack(alignment: .center, spacing: 8) {
-                Text(KTMString("parked_title"))
-                    .font(KTMFonts.labelSmall(size: 10))
-                    .foregroundColor(KTMColors.orange)
-                    .tracking(1.4)
+        VStack(alignment: .leading, spacing: 10) {
+            // ─── Compact Header: P Badge + Bike/Distance + Share & Close ───
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(KTMColors.orange.opacity(0.15))
+                        .frame(width: 30, height: 30)
+                    Image(systemName: "parkingsign")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundColor(KTMColors.orange)
+                }
                 
-                Spacer()
-                
-                // Parked Status Badge
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(KTMColors.orange)
-                        .frame(width: 5, height: 5)
-                    
+                VStack(alignment: .leading, spacing: 2) {
                     Text(KTMString("parked_badge"))
-                        .font(KTMFonts.bodyBold(size: 9))
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundColor(KTMColors.orange)
                         .tracking(1.0)
+                    
+                    Text(parkedLocation.address)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(KTMColors.orange.opacity(0.16))
-                )
                 
-                // Close Button
+                Spacer(minLength: 4)
+                
+                Button(action: {
+                    KTMHaptics.light()
+                    showingShareSheet = true
+                }) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Color.white.opacity(0.75))
+                        .frame(width: 28, height: 28)
+                        .background(Color.white.opacity(0.08))
+                        .clipShape(Circle())
+                }
+                
                 Button(action: {
                     KTMHaptics.light()
                     onDismiss()
                 }) {
                     Image(systemName: "xmark")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(KTMColors.textSecondary)
-                        .padding(7)
-                        .background(KTMColors.surfaceHighlight)
+                        .foregroundColor(Color.white.opacity(0.6))
+                        .frame(width: 28, height: 28)
+                        .background(Color.white.opacity(0.08))
                         .clipShape(Circle())
                 }
             }
             
-            // ─── Bike Title: Full Width, Punchy & Clean ─────────────────
-            Text(parkedLocation.displayName.uppercased())
-                .font(KTMFonts.titleLarge(size: 18))
-                .foregroundColor(KTMColors.textPrimary)
-                .tracking(0.6)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-            
-            // ─── Hairline Divider ─────────────────────────────────────────
-            Rectangle()
-                .fill(KTMColors.surfaceHighlight)
-                .frame(height: 1)
-            
-            // ─── Address & Timestamp Details ──────────────────────────────
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundColor(KTMColors.orange)
-                        .frame(width: 18)
-                        .padding(.top, 1)
+            // ─── Subtitle: Time + Walking Distance + Compact Walk CTA ───
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(parkedLocation.formattedTime)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(Color.white.opacity(0.55))
+                        .lineLimit(1)
                     
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(parkedLocation.address)
-                            .font(KTMFonts.bodyBold(size: 14))
-                            .foregroundColor(KTMColors.textPrimary)
-                            .lineLimit(2)
-                        
-                        Text("\(parkedLocation.formattedTime) • \(parkedLocation.dateString)")
-                            .font(KTMFonts.bodyRegular(size: 11))
-                            .foregroundColor(KTMColors.textSecondary)
+                    if let distanceStr = ParkedLocationManager.shared.walkingDistanceToBike(from: userLocation) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "figure.walk")
+                                .font(.system(size: 10, weight: .bold))
+                            Text(distanceStr)
+                                .font(.system(size: 11, weight: .semibold))
+                        }
+                        .foregroundColor(KTMColors.orange)
                     }
                 }
                 
-                if let distanceStr = ParkedLocationManager.shared.walkingDistanceToBike(from: userLocation) {
+                Spacer()
+                
+                KTMTactileButton(action: onNavigateToBike) {
                     HStack(spacing: 6) {
                         Image(systemName: "figure.walk")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(KTMColors.orange)
-                        
-                        Text(distanceStr)
-                            .font(KTMFonts.bodyBold(size: 11))
-                            .foregroundColor(KTMColors.orange)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(KTMColors.orange.opacity(0.14))
-                    )
-                    .padding(.leading, 28)
-                }
-            }
-            
-            // ─── Action Buttons ─────────────────────────────────────────
-            HStack(spacing: 10) {
-                KTMTactileButton(action: onNavigateToBike) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "figure.walk.circle.fill")
-                            .font(.system(size: 15, weight: .bold))
-                        
+                            .font(.system(size: 12, weight: .bold))
                         Text(KTMString("parked_walk_btn"))
-                            .font(KTMFonts.bodyBold(size: 12))
-                            .tracking(0.8)
+                            .font(.system(size: 12, weight: .bold))
+                            .tracking(0.4)
                     }
                     .foregroundColor(KTMColors.black)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(KTMColors.orange)
-                    )
-                }
-                
-                KTMTactileButton(action: {
-                    showingShareSheet = true
-                }) {
-                    Image(systemName: "square.and.arrow.up")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(KTMColors.textPrimary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(KTMColors.surfaceHighlight)
-                        )
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(KTMColors.orange)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .shadow(color: KTMColors.orange.opacity(0.35), radius: 6, x: 0, y: 2)
                 }
             }
         }
-        .padding(16)
+        .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.12, green: 0.13, blue: 0.16),
-                            Color(red: 0.08, green: 0.08, blue: 0.10)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.11))
         )
-        .shadow(color: Color.black.opacity(0.45), radius: 14, x: 0, y: 7)
-        .shadow(color: Color.black.opacity(0.6), radius: 14, x: 0, y: 7)
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.white.opacity(0.07), lineWidth: 1)
+        )
         .sheet(isPresented: $showingShareSheet) {
             ShareSheet(activityItems: ["My motorcycle is parked at: \(parkedLocation.address)\nhttps://maps.apple.com/?ll=\(parkedLocation.latitude),\(parkedLocation.longitude)"])
         }

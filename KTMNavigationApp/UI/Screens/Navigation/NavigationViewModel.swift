@@ -1,7 +1,6 @@
 import Foundation
 import Combine
 import CoreLocation
-import MapKit
 import UIKit
 import SwiftUI
 
@@ -21,7 +20,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var searchQuery = ""
     @Published var originSearchText = ""
     @Published var destSearchText = ""
-    @Published var searchResults: [MKLocalSearchCompletion] = []
+    @Published var searchResults: [PhotonSearchResult] = []
     @Published var searchHistory: [SearchHistoryItem] = []
     
     // Origin (Start Point)
@@ -32,6 +31,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var selectedDestination: CLLocationCoordinate2D?
     @Published var selectedDestinationTitle: String?
     @Published var selectedPlaceInfo: PlaceInfo? = nil
+    private var lastInspectedPlace: PlaceInfo? = nil
     
     // Multi-Stop Waypoints
     @Published var waypoints: [WaypointItem] = []
@@ -51,11 +51,16 @@ final class NavigationViewModel: NSObject, ObservableObject {
     @Published var routePreviewDurationSeconds: Int = 0
     @Published var showArrivalDialog = false
     @Published var routingErrorMessage: String? = nil
+    @Published var upcomingTurnCoordinate: CLLocationCoordinate2D? = nil
+    @Published var poiMarkers: [PhotonSearchResult] = []
+    @Published var activePOICategory: POICategory? = nil
+    @Published var isSearchingPOIs = false
     
     private let searchHistoryKey = "saved_search_history_items_v1"
     private let navigationEngine = NavigationEngine.shared
     private let bleConnectionManager = BLEConnectionManager.shared
-    private var searchCompleter = MKLocalSearchCompleter()
+    private var searchTask: Task<Void, Never>?
+    private let hybridRouteService = HybridRouteService()
     private var activeProvider: MapKitProvider?
     private var routeCalculationTimeoutTimer: Timer?
     
@@ -121,9 +126,6 @@ final class NavigationViewModel: NSObject, ObservableObject {
             .map { $0.isConnected }
             .assign(to: &$isBluetoothConnected)
             
-        searchCompleter.delegate = self
-        searchCompleter.resultTypes = [.address, .pointOfInterest]
-        
         NotificationCenter.default.publisher(for: .didReceiveSharedLocationUrl)
             .receive(on: RunLoop.main)
             .sink { [weak self] notification in
@@ -147,9 +149,28 @@ final class NavigationViewModel: NSObject, ObservableObject {
         }
     }
     
+    private func triggerPhotonAutocomplete(_ query: String) {
+        searchTask?.cancel()
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else {
+            self.searchResults = []
+            return
+        }
+        let bias = DeviceSensorProvider.shared.location?.coordinate
+        searchTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            let results = await PhotonSearchService.shared.search(query: trimmed, bias: bias, limit: 8)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                self?.searchResults = results
+            }
+        }
+    }
+
     func updateSearchQuery(_ query: String) {
         searchQuery = query
-        searchCompleter.queryFragment = query
+        triggerPhotonAutocomplete(query)
         
         // If query looks like a shared URL or Geo URI, parse immediately
         let lower = query.lowercased()
@@ -164,14 +185,14 @@ final class NavigationViewModel: NSObject, ObservableObject {
         originSearchText = query
         searchQuery = query
         activeSearchTarget = .origin
-        searchCompleter.queryFragment = query
+        triggerPhotonAutocomplete(query)
     }
     
     func updateDestSearchQuery(_ query: String) {
         destSearchText = query
         searchQuery = query
         activeSearchTarget = .destination
-        searchCompleter.queryFragment = query
+        triggerPhotonAutocomplete(query)
     }
     
     func handleSearchSubmit() {
@@ -256,25 +277,11 @@ final class NavigationViewModel: NSObject, ObservableObject {
     }
     
     private func performMKLocalSearch(query: String, bias: CLLocationCoordinate2D?) async -> GeocodeResult? {
-        await withCheckedContinuation { continuation in
-            let request = MKLocalSearch.Request()
-            request.naturalLanguageQuery = query
-            if let bias = bias {
-                request.region = MKCoordinateRegion(
-                    center: bias,
-                    span: MKCoordinateSpan(latitudeDelta: 0.35, longitudeDelta: 0.35)
-                )
-            }
-            let search = MKLocalSearch(request: request)
-            search.start { response, _ in
-                if let item = response?.mapItems.first {
-                    let title = item.name ?? query
-                    continuation.resume(returning: GeocodeResult(coordinate: item.placemark.coordinate, title: title))
-                } else {
-                    continuation.resume(returning: nil)
-                }
-            }
+        let results = await PhotonSearchService.shared.search(query: query, bias: bias, limit: 1)
+        if let first = results.first {
+            return GeocodeResult(coordinate: first.coordinate, title: first.title)
         }
+        return nil
     }
     
     private func performCLGeocode(query: String, bias: CLLocationCoordinate2D?) async -> GeocodeResult? {
@@ -317,6 +324,10 @@ final class NavigationViewModel: NSObject, ObservableObject {
         provider.$selectedRouteIndex
             .receive(on: RunLoop.main)
             .assign(to: &$selectedRouteIndex)
+
+        provider.$upcomingTurnCoordinate
+            .receive(on: RunLoop.main)
+            .assign(to: &$upcomingTurnCoordinate)
             
         let routes = await provider.calculateRoutes()
         if let route = routes.first {
@@ -339,6 +350,15 @@ final class NavigationViewModel: NSObject, ObservableObject {
         }
     }
     
+    func cancelSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        searchQuery = ""
+        originSearchText = ""
+        destSearchText = ""
+        searchResults = []
+    }
+
     private func dismissKeyboard() {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
@@ -363,7 +383,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         searchQuery = query
         activeSearchTarget = .waypoint(id)
         activeWaypointId = id
-        searchCompleter.queryFragment = query
+        triggerPhotonAutocomplete(query)
     }
     
     func clearWaypointCoordinate(id: UUID) {
@@ -412,59 +432,132 @@ final class NavigationViewModel: NSObject, ObservableObject {
         recalculateRoutePreview()
     }
     
-    func selectSearchResult(_ completion: MKLocalSearchCompletion) {
+    func selectSearchResult(_ result: PhotonSearchResult) {
+        searchTask?.cancel()
+        searchTask = nil
+        routingErrorMessage = nil
         dismissKeyboard()
         searchQuery = ""
         originSearchText = ""
         destSearchText = ""
         searchResults = []
-        let searchRequest = MKLocalSearch.Request(completion: completion)
-        let search = MKLocalSearch(request: searchRequest)
-        
-        search.start { [weak self] response, error in
-            guard let self = self,
-                  let item = response?.mapItems.first else { return }
-            
-            let coordinate = item.placemark.coordinate
-            let title = item.name ?? completion.title
-            let subtitle = completion.subtitle
-            
-            self.addSearchHistory(title: title, subtitle: subtitle, coordinate: coordinate)
-            
-            switch self.activeSearchTarget {
-            case .origin:
-                self.selectOriginCoordinate(coordinate, title: title)
-            case .destination:
-                self.selectPlaceItem(item)
-            case .waypoint(let id):
-                self.updateWaypoint(id: id, coordinate: coordinate, title: title)
-            }
+
+        let coordinate = result.coordinate
+        let title = result.title
+        let subtitle = result.subtitle
+
+        self.addSearchHistory(title: title, subtitle: subtitle, coordinate: coordinate)
+
+        switch self.activeSearchTarget {
+        case .origin:
+            self.selectOriginCoordinate(coordinate, title: title)
+        case .destination:
+            self.selectPhotonPlace(result)
+        case .waypoint(let id):
+            self.updateWaypoint(id: id, coordinate: coordinate, title: title)
         }
     }
     
-    // MARK: - Rich Place & POI Information (Features 1, 3, 6)
+    // MARK: - Rich Place & POI Information (Photon / Overpass)
     
-    func selectPlaceItem(_ item: MKMapItem) {
+    func selectPhotonPlace(_ result: PhotonSearchResult) {
+        searchTask?.cancel()
+        searchTask = nil
+        routingErrorMessage = nil
         dismissKeyboard()
-        let place = PlaceInfo.from(mapItem: item)
+        searchResults = []
+        var place = PlaceInfo.from(photonResult: result)
+        place.isLoadingDetails = true
+        self.lastInspectedPlace = place
         self.selectedPlaceInfo = place
         
-        if navState == .idle {
-            if activeSearchTarget == .origin {
-                self.selectedOrigin = place.coordinate
-                self.selectedOriginTitle = place.name
-                self.originSearchText = place.name
-                recalculateRoutePreview()
-            } else {
-                self.selectedDestination = place.coordinate
-                self.selectedDestinationTitle = place.name
-                self.destSearchText = place.name
-                recalculateRoutePreview()
-            }
+        Task {
+            await self.enrichPlaceDetailsAndETA(place)
         }
-        
+    }
+
+    /// Opens the Google Maps-style Place Info Card when tapping any coordinate on the map (without immediately routing).
+    func inspectTappedMapCoordinate(_ coordinate: CLLocationCoordinate2D) {
+        routingErrorMessage = nil
+        dismissKeyboard()
+        let initialPlace = PlaceInfo(
+            id: "tap_\(coordinate.latitude)_\(coordinate.longitude)",
+            name: "Dropped Pin",
+            coordinate: coordinate,
+            category: nil,
+            categoryName: "Pinned Location",
+            categoryIcon: "mappin.and.ellipse",
+            address: String(format: "%.5f, %.5f", coordinate.latitude, coordinate.longitude),
+            isLoadingDetails: true,
+            isLoadingETA: true
+        )
+        self.lastInspectedPlace = initialPlace
+        self.selectedPlaceInfo = initialPlace
+
+        Task {
+            await self.enrichPlaceDetailsAndETA(initialPlace)
+        }
+    }
+
+    func previewDirectionsToPlace(_ place: PlaceInfo) {
+        dismissKeyboard()
+        self.lastInspectedPlace = place
+        self.selectedPlaceInfo = nil
+        if activeSearchTarget == .origin {
+            selectOriginCoordinate(place.coordinate, title: place.name)
+        } else {
+            selectDestinationCoordinate(place.coordinate, title: place.name)
+        }
+    }
+
+    private func enrichPlaceDetailsAndETA(_ place: PlaceInfo) async {
+        // Calculate ETA independently so it never blocks place details from appearing
         Task {
             await self.updateETAForPlace(place)
+        }
+        async let metaTask = PlaceEnrichmentService.shared.enrich(
+            name: place.name,
+            addressHint: place.address,
+            coordinate: place.coordinate
+        )
+        async let photonTask = PhotonSearchService.shared.reverseGeocode(coordinate: place.coordinate)
+
+        let (meta, photonMatch) = await (metaTask, photonTask)
+
+        await MainActor.run {
+            guard var current = self.selectedPlaceInfo, current.id == place.id else { return }
+            current.isLoadingDetails = false
+            if current.name == "Dropped Pin", let resolvedName = meta.name, !resolvedName.isEmpty {
+                current.name = resolvedName
+            }
+            if let catIcon = meta.categoryIcon { current.categoryIcon = catIcon }
+            if let catName = meta.categoryName { current.categoryName = catName }
+            if current.phoneNumber == nil { current.phoneNumber = meta.phoneNumber }
+            if current.url == nil { current.url = meta.websiteURL }
+            if current.openingHours == nil { current.openingHours = meta.openingHours }
+            if current.isOpenNow == nil { current.isOpenNow = meta.isOpenNow }
+            if current.statusDetail == nil { current.statusDetail = meta.statusDetail }
+            if !meta.weeklyHours.isEmpty { current.weeklyHours = meta.weeklyHours }
+            if current.priceText == nil { current.priceText = meta.priceText }
+            if current.editorialSummary == nil { current.editorialSummary = meta.editorialSummary }
+            if !meta.photoUrls.isEmpty { current.photoUrls = meta.photoUrls }
+            if current.featureId == nil { current.featureId = meta.featureId }
+            if !meta.reviews.isEmpty { current.reviews = meta.reviews }
+            if current.rating == nil { current.rating = meta.rating }
+            if current.reviewCount == nil { current.reviewCount = meta.reviewCount }
+
+            if let addr = meta.address, !addr.isEmpty {
+                current.address = addr
+            } else if let ph = photonMatch {
+                if current.name == "Dropped Pin" {
+                    current.name = ph.title
+                }
+                if current.address.isEmpty || (current.address.contains(",") && current.address.count < 24) {
+                    current.address = ph.subtitle
+                }
+            }
+            self.lastInspectedPlace = current
+            self.selectedPlaceInfo = current
         }
     }
     
@@ -473,45 +566,35 @@ final class NavigationViewModel: NSObject, ObservableObject {
             ?? selectedOrigin 
             ?? CLLocationCoordinate2D(latitude: 18.5204, longitude: 73.8567)
             
-        let request = MKDirections.Request()
-        request.source = MKMapItem(placemark: MKPlacemark(coordinate: userCoord))
-        let destPlacemark = MKPlacemark(coordinate: place.coordinate)
-        let destItem = MKMapItem(placemark: destPlacemark)
-        destItem.name = place.name
-        request.destination = destItem
-        request.transportType = .automobile
-        request.requestsAlternateRoutes = false
-        
-        let directions = MKDirections(request: request)
-        do {
-            let response = try await directions.calculate()
-            if let route = response.routes.first {
-                await MainActor.run {
-                    if self.selectedPlaceInfo?.id == place.id {
-                        self.selectedPlaceInfo?.distanceMeters = route.distance
-                        self.selectedPlaceInfo?.travelTimeSeconds = route.expectedTravelTime
-                        self.selectedPlaceInfo?.isLoadingETA = false
-                    }
-                }
-                return
-            }
-        } catch {
-            let loc1 = CLLocation(latitude: userCoord.latitude, longitude: userCoord.longitude)
-            let loc2 = CLLocation(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)
-            let dist = loc1.distance(from: loc2)
-            let estSeconds = max(60, (dist / 1000.0) / 40.0 * 3600.0)
+        let waypoints = [GeoLatLng(coordinate: userCoord), GeoLatLng(coordinate: place.coordinate)]
+        if let routes = try? await hybridRouteService.calculateRoutes(waypoints: waypoints),
+           let route = routes.first {
             await MainActor.run {
                 if self.selectedPlaceInfo?.id == place.id {
-                    self.selectedPlaceInfo?.distanceMeters = dist
-                    self.selectedPlaceInfo?.travelTimeSeconds = estSeconds
+                    self.selectedPlaceInfo?.distanceMeters = route.totalDistanceMeters
+                    self.selectedPlaceInfo?.travelTimeSeconds = route.totalDurationSeconds
                     self.selectedPlaceInfo?.isLoadingETA = false
                 }
+            }
+            return
+        }
+
+        let loc1 = CLLocation(latitude: userCoord.latitude, longitude: userCoord.longitude)
+        let loc2 = CLLocation(latitude: place.coordinate.latitude, longitude: place.coordinate.longitude)
+        let dist = loc1.distance(from: loc2)
+        let estSeconds = max(60, (dist / 1000.0) / 40.0 * 3600.0)
+        await MainActor.run {
+            if self.selectedPlaceInfo?.id == place.id {
+                self.selectedPlaceInfo?.distanceMeters = dist
+                self.selectedPlaceInfo?.travelTimeSeconds = estSeconds
+                self.selectedPlaceInfo?.isLoadingETA = false
             }
         }
     }
     
     func startNavigationToPlace(_ place: PlaceInfo) {
         dismissKeyboard()
+        self.lastInspectedPlace = place
         self.selectedDestination = place.coordinate
         self.selectedDestinationTitle = place.name
         self.destSearchText = place.name
@@ -535,7 +618,35 @@ final class NavigationViewModel: NSObject, ObservableObject {
     
     func searchCategory(_ categoryQuery: String) {
         searchQuery = categoryQuery
-        searchCompleter.queryFragment = categoryQuery
+        triggerPhotonAutocomplete(categoryQuery)
+    }
+
+    func togglePOICategory(_ category: POICategory, mapCenter: CLLocationCoordinate2D) {
+        if activePOICategory == category {
+            activePOICategory = nil
+            poiMarkers = []
+            return
+        }
+        activePOICategory = category
+        isSearchingPOIs = true
+        let routeCoords = remainingRouteCoordinates
+        Task {
+            let results: [PhotonSearchResult]
+            if routeCoords.count >= 2 {
+                results = await OverpassPOIService.shared.searchAlongRoute(category: category, routeCoordinates: routeCoords)
+            } else {
+                results = await OverpassPOIService.shared.searchArea(category: category, center: mapCenter)
+            }
+            await MainActor.run {
+                self.poiMarkers = results
+                self.isSearchingPOIs = false
+            }
+        }
+    }
+
+    func clearPOIMarkers() {
+        activePOICategory = nil
+        poiMarkers = []
     }
     
     // ─── Dual Route Origin & Destination Controls (Uber-style) ───────────
@@ -597,6 +708,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
     }
     
     func recalculateRoutePreview() {
+        routingErrorMessage = nil
         guard let dest = selectedDestination else {
             availableRoutes = []
             selectedRouteIndex = 0
@@ -620,6 +732,10 @@ final class NavigationViewModel: NSObject, ObservableObject {
         provider.$selectedRouteIndex
             .receive(on: RunLoop.main)
             .assign(to: &$selectedRouteIndex)
+
+        provider.$upcomingTurnCoordinate
+            .receive(on: RunLoop.main)
+            .assign(to: &$upcomingTurnCoordinate)
         
         Task {
             let routes = await provider.calculateRoutes()
@@ -765,50 +881,61 @@ final class NavigationViewModel: NSObject, ObservableObject {
         navigationEngine.stopNavigation()
     }
     
-    /// Cancel active turn-by-turn navigation but KEEP the destination so the user can re-edit/restart.
-    /// Used when tapping X on the ActiveNavigationHudBanner during active navigation.
+    /// Cancel active turn-by-turn navigation, clear all route/planner UI, and show only the destination info card.
     func cancelActiveNavigation() {
         routeCalculationTimeoutTimer?.invalidate()
         routeCalculationTimeoutTimer = nil
         
-        // Preserve destination so the route planner still shows it
         let savedDest = selectedDestination
         let savedDestTitle = selectedDestinationTitle
-        let savedDestText = destSearchText.isEmpty ? (selectedDestinationTitle ?? "") : destSearchText
         
-        // Preserve origin too
-        let savedOrigin = selectedOrigin
-        let savedOriginTitle = selectedOriginTitle
-        let savedOriginText = originSearchText
-        
-        // Stop the engine
+        // Stop the engine & clear all navigation / route planner state
         navigationEngine.stopNavigation()
-        
-        // Restore destination state
         activeProvider = nil
         remainingRouteCoordinates = []
+        availableRoutes = []
         selectedRouteIndex = 0
-        activeWaypointId = nil
         routePreviewDistanceMeters = 0
         routePreviewDurationSeconds = 0
+        routingErrorMessage = nil
         
-        // Restore so the route planner fields are populated
-        selectedDestination = savedDest
-        selectedDestinationTitle = savedDestTitle
-        destSearchText = savedDestText
+        selectedDestination = nil
+        selectedDestinationTitle = nil
+        destSearchText = ""
+        selectedOrigin = nil
+        selectedOriginTitle = "Current Location"
+        originSearchText = ""
+        waypoints = []
+        activeWaypointId = nil
+        isRoutePlannerExpanded = false
         
-        selectedOrigin = savedOrigin
-        selectedOriginTitle = savedOriginTitle
-        originSearchText = savedOriginText
-        
-        // Reopen route planner so user can edit (animation driven by view)
-        isRoutePlannerExpanded = true
-        
-        // Recalculate preview route so the polyline is visible again
-        if savedDest != nil {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-                self?.recalculateRoutePreview()
+        // Show only the destination info card
+        if let dest = savedDest {
+            if let cached = lastInspectedPlace,
+               abs(cached.coordinate.latitude - dest.latitude) < 0.0005,
+               abs(cached.coordinate.longitude - dest.longitude) < 0.0005 {
+                self.selectedPlaceInfo = cached
+            } else {
+                let title = (savedDestTitle?.isEmpty == false) ? savedDestTitle! : "Destination"
+                let place = PlaceInfo(
+                    id: "dest_\(dest.latitude)_\(dest.longitude)",
+                    name: title,
+                    coordinate: dest,
+                    category: nil,
+                    categoryName: "Location",
+                    categoryIcon: "mappin.and.ellipse",
+                    address: String(format: "%.5f, %.5f", dest.latitude, dest.longitude),
+                    isLoadingDetails: true,
+                    isLoadingETA: true
+                )
+                self.lastInspectedPlace = place
+                self.selectedPlaceInfo = place
+                Task {
+                    await self.enrichPlaceDetailsAndETA(place)
+                }
             }
+        } else {
+            self.selectedPlaceInfo = nil
         }
     }
 }
@@ -825,20 +952,5 @@ struct SearchHistoryItem: Identifiable, Codable, Equatable, Hashable {
     
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
-    }
-}
-
-// MARK: - MKLocalSearchCompleterDelegate
-
-extension NavigationViewModel: @preconcurrency MKLocalSearchCompleterDelegate {
-    @MainActor
-    func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
-        self.searchResults = Array(completer.results.prefix(5))
-    }
-    
-    @MainActor
-    func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: Error) {
-        // Fallback silently if offline or search limit reached
-        self.searchResults = []
     }
 }

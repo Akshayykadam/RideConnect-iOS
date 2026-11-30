@@ -27,54 +27,48 @@ struct ProfileChartView: View {
     }
     
     var body: some View {
-        VStack(spacing: 6) {
-            // Header: MAX Label or touch scrub values
-            HStack(spacing: 2) {
-                if let val = draggedValue, let timeText = draggedTimeText {
-                    HStack(spacing: 12) {
-                        Text("\(KTMString("chart_value_label")): \(String(format: "%.1f", val)) \(unit)")
-                            .foregroundColor(lineColor)
-                            .bold()
-                        Text("\(KTMString("chart_time_label")): \(timeText)")
-                            .foregroundColor(KTMColors.textSecondary)
-                    }
-                    .font(KTMFonts.labelSmall(size: 10))
-                    .transition(.opacity)
-                } else {
-                    Spacer()
-                    Text("\(KTMString("chart_max_label")): \(Int(maxVal))")
-                        .font(KTMFonts.labelSmall(size: 9))
-                        .foregroundColor(KTMColors.textPrimary)
-                        .bold()
-                    Text(unit)
-                        .font(KTMFonts.labelSmall(size: 7))
-                        .foregroundColor(KTMColors.textTertiary)
-                }
-            }
-            .padding(.horizontal, 4)
-            .frame(height: 16)
+        ZStack {
+            // Background & Border Box
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.11))
             
-            // Unified Chart Box
-            ZStack {
-                // Background & Border Box
-                KTMCutCornerShape(cutSize: 10, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .fill(
-                        LinearGradient(
-                            gradient: Gradient(colors: [lineColor.opacity(0.06), KTMColors.surface]),
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(Color.white.opacity(0.07), lineWidth: 1)
+            
+            VStack(spacing: 4) {
+                // Header: MAX badge or live touch scrub value inside the card
+                HStack(spacing: 6) {
+                    if let val = draggedValue, let timeText = draggedTimeText {
+                        HStack(spacing: 10) {
+                            Text("\(String(format: "%.1f", val)) \(unit)")
+                                .foregroundColor(lineColor)
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                            Text("• \(timeText)")
+                                .foregroundColor(Color.white.opacity(0.55))
+                                .font(.system(size: 11, weight: .medium))
+                        }
+                    } else {
+                        Spacer()
+                        HStack(spacing: 4) {
+                            Text(KTMString("chart_max_label").uppercased())
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundColor(Color.white.opacity(0.45))
+                            Text("\(Int(maxVal)) \(unit)")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundColor(lineColor)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(lineColor.opacity(0.12))
+                        .clipShape(Capsule())
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
+                .frame(height: 24)
                 
-                KTMCutCornerShape(cutSize: 10, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                    .stroke(
-                        LinearGradient(
-                            gradient: Gradient(colors: [lineColor.opacity(0.35), lineColor.opacity(0.04)]),
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        ),
-                        lineWidth: 1
-                    )
+                // Unified Chart Box
+                ZStack {
                 
                 // Content Overlay using GeometryReader for precise relative spacing
                 GeometryReader { geo in
@@ -226,8 +220,9 @@ struct ProfileChartView: View {
                     .contentShape(Rectangle())
                     .gesture(dragGesture)
                 }
+                }
+                .frame(height: 145)
             }
-            .frame(height: 145)
         }
         .onAppear {
             computeData()

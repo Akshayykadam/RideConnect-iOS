@@ -16,6 +16,10 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
     @Published var remainingPolylineCoordinates: [CLLocationCoordinate2D] = []
     @Published var availableRoutes: [NavRoute] = []
     @Published var selectedRouteIndex: Int = 0
+    @Published var upcomingTurnCoordinate: CLLocationCoordinate2D? = nil
+
+    private let hybridRouteService = HybridRouteService()
+    private let offlineRouteEngine = OfflineMotorcycleRouteEngine()
     
     private let updateSubject = PassthroughSubject<NavigationUpdate, Never>()
     var navigationUpdates: AnyPublisher<NavigationUpdate, Never> {
@@ -81,40 +85,29 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         
         var foundRoutes: [NavRoute] = []
         let waypointCoords = waypoints.compactMap { $0.coordinate }
+        let geoWaypoints = ([start] + waypointCoords + [dest]).map { GeoLatLng(coordinate: $0) }
         
-        // Tier 1: Try Valhalla OpenStreetMap Motorcycle Routing (Ultra-fast, global motorcycle costing)
-        let valhallaRoutes = await calculateValhallaRoutes(start: start, dest: dest, waypoints: waypointCoords)
-        if !valhallaRoutes.isEmpty {
-            foundRoutes = valhallaRoutes
+        // Tier 1: Hybrid Consensus Engine (Valhalla Motorcycle + OSRM Highway Fallback in parallel)
+        if let hybridRoutes = try? await hybridRouteService.calculateRoutes(waypoints: geoWaypoints), !hybridRoutes.isEmpty {
+            foundRoutes = hybridRoutes.map { $0.toNavRoute() }
+            KTMLogCollector.shared.add("[ROUTING] Hybrid consensus returned \(foundRoutes.count) route(s), primary: \(foundRoutes.first?.provider ?? "unknown")")
         }
         
-        // Tier 2: Try Native Apple Maps MKDirections (with strict 3.0s timeout)
-        if foundRoutes.isEmpty {
-            let mkRoutes = await calculateMKDirectionsRoutes(start: start, dest: dest, waypoints: waypointCoords)
-            if !mkRoutes.isEmpty {
-                foundRoutes = mkRoutes
-            }
-        }
-        
-        // Tier 3: Try Open Source Routing Machine (OSRM) driving API (with strict 3.5s timeout)
-        if foundRoutes.isEmpty {
-            let osrmRoutes = await calculateOSRMRoutes(start: start, dest: dest, waypoints: waypointCoords)
-            if !osrmRoutes.isEmpty {
-                foundRoutes = osrmRoutes
-            }
-        }
-        
-        // Tier 4: Try Offline Cached Route for this destination
+        // Tier 2: Try Offline Cached Route for this destination
         if foundRoutes.isEmpty,
            let cached = RouteCacheManager.shared.loadCachedRoute(),
            cached.matches(destination: dest) {
             foundRoutes = [NavRoute(cached: cached)]
         }
         
-        // Tier 5: Direct Navigational Bearing Route (Safety fallback for zero-connectivity/unsupported areas)
+        // Tier 3: Fail-safe On-Device Offline Motorcycle Router (500m geodesic interpolation + synthetic maneuvers)
         if foundRoutes.isEmpty {
             let title = destinationTitle ?? "Destination"
-            foundRoutes = [NavRoute.createDirectRoute(start: start, dest: dest, title: title)]
+            if let offlineRoute = offlineRouteEngine.buildGeodesicRoute(waypoints: geoWaypoints, destinationTitle: title) {
+                foundRoutes = [offlineRoute.toNavRoute()]
+            } else {
+                foundRoutes = [NavRoute.createDirectRoute(start: start, dest: dest, title: title)]
+            }
         }
         
         await MainActor.run {
@@ -705,6 +698,7 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
             self.locationManager.allowsBackgroundLocationUpdates = false
             NavigationSimulatorManager.shared.stopSimulation()
             self.activeRoute = nil
+            self.upcomingTurnCoordinate = nil
             self.activeTargetStepIndex = 0
             self.currentStepIndex = 0
             self.lastTrackedStepIdx = -1
@@ -891,6 +885,9 @@ final class MapKitProvider: NSObject, NavigationProvider, ObservableObject {
         currentStepIndex = max(0, activeTargetStepIndex - 1)
         let currentStep = route.steps[currentStepIndex]
         let targetStep = route.steps[activeTargetStepIndex]
+        DispatchQueue.main.async { [weak self] in
+            self?.upcomingTurnCoordinate = targetStep.startCoordinate
+        }
         
         // 3. Target upcoming maneuver step & calculate distance to turn along route polyline
         let maneuverPolyIdx = (activeTargetStepIndex < stepPolylineIndices.count) ? stepPolylineIndices[activeTargetStepIndex] : (totalCount - 1)

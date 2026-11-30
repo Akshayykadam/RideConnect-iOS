@@ -1,0 +1,561 @@
+2026-11-30 13:16:06 +0000 [MT] Initial pipeline context: <IDEDistributionProcessingPipelineContext: 0x799f253900; archive(resolved)="<IDEArchive: 0x79a0fb97a0>", distributionTask(resolved)="2", distributionDestination(resolved)="1", distributionMethod(resolved)="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team(resolved)="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	Chain (14, self inclusive):
+	<IDEDistributionProcessingPipelineContext: 0x799f253900; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	<IDEDistributionProcessingPipelineContext: 0x799f253c00; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	<IDEDistributionContext: 0x79a164e800; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	<IDEDistributionContext: 0x79a164e080; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	<IDEDistributionContext: 0x79a164de00; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	<IDEDistributionContext: 0x79a164db80; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	<IDEDistributionContext: 0x79a164d900; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	<IDEDistributionContext: 0x79a164d680; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	<IDEDistributionContext: 0x79a164d180; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="<IDEProvisioningBasicTeam: 0x799f228fc0; teamID='A3XSATPZS9', teamName='Akshay Kadam'>">
+	<IDEDistributionContext: 0x79a164cf00; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="(null)">
+	<IDEDistributionContext: 0x79a164cc80; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="(null)">
+	<IDEDistributionContext: 0x79a164ca00; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="(null)">
+	<IDEDistributionContext: 0x79a164c280; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="<IDEDistributionMethodDevelopmentSigned: 0x799f869540>", team="(null)">
+	<IDEDistributionContext: 0x100ceb3a0; archive = "<IDEArchive: 0x79a0fb97a0>", distributionMethod="(null)", team="(null)">
+</IDEDistributionProcessingPipelineContext: 0x799f253900>
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionCreateDestRootStep
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionCopyItemStep
+2026-11-30 13:16:06 +0000 [MT] Running /usr/bin/ditto '-V' '/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app' '/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app'
+2026-11-30 13:16:06 +0000  >>> Copying /Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app 
+2026-11-30 13:16:06 +0000  copying file ./_CodeSignature/CodeResources ... 
+2026-11-30 13:16:06 +0000  cloned ./_CodeSignature/CodeResources
+2026-11-30 13:16:06 +0000  copying file ./img_ktm_adventure.png ... 
+2026-11-30 13:16:06 +0000  cloned ./img_ktm_adventure.png
+copying file ./ktm_style_night.json ... 
+2026-11-30 13:16:06 +0000  cloned ./ktm_style_night.json
+copying file ./img_ktm_duke.png ... 
+2026-11-30 13:16:06 +0000  cloned ./img_ktm_duke.png
+2026-11-30 13:16:06 +0000  copying file ./AppLogo.png ... 
+2026-11-30 13:16:06 +0000  cloned ./AppLogo.png
+copying file ./RideConnect.png ... 
+2026-11-30 13:16:06 +0000  cloned ./RideConnect.png
+2026-11-30 13:16:06 +0000  copying file ./PlugIns/RideConnectShareExtension.appex/_CodeSignature/CodeResources ... 
+2026-11-30 13:16:06 +0000  cloned ./PlugIns/RideConnectShareExtension.appex/_CodeSignature/CodeResources
+2026-11-30 13:16:06 +0000  copying file ./PlugIns/RideConnectShareExtension.appex/RideConnectShareExtension ... 
+2026-11-30 13:16:06 +0000  cloned ./PlugIns/RideConnectShareExtension.appex/RideConnectShareExtension
+copying file ./PlugIns/RideConnectShareExtension.appex/embedded.mobileprovision ... 
+2026-11-30 13:16:06 +0000  cloned ./PlugIns/RideConnectShareExtension.appex/embedded.mobileprovision
+2026-11-30 13:16:06 +0000  copying file ./PlugIns/RideConnectShareExtension.appex/Info.plist ... 
+2026-11-30 13:16:06 +0000  cloned ./PlugIns/RideConnectShareExtension.appex/Info.plist
+2026-11-30 13:16:06 +0000  copying file ./PlugIns/KTMWidgetExtension.appex/_CodeSignature/CodeResources ... 
+2026-11-30 13:16:06 +0000  cloned ./PlugIns/KTMWidgetExtension.appex/_CodeSignature/CodeResources
+2026-11-30 13:16:06 +0000  copying file ./PlugIns/KTMWidgetExtension.appex/embedded.mobileprovision ... 
+2026-11-30 13:16:06 +0000  cloned ./PlugIns/KTMWidgetExtension.appex/embedded.mobileprovision
+2026-11-30 13:16:06 +0000  copying file ./PlugIns/KTMWidgetExtension.appex/Info.plist ... 
+2026-11-30 13:16:06 +0000  cloned ./PlugIns/KTMWidgetExtension.appex/Info.plist
+copying file ./PlugIns/KTMWidgetExtension.appex/KTMWidgetExtension ... 
+2026-11-30 13:16:06 +0000  cloned ./PlugIns/KTMWidgetExtension.appex/KTMWidgetExtension
+2026-11-30 13:16:06 +0000  copying file ./AppIcon60x60@2x.png ... 
+2026-11-30 13:16:06 +0000  cloned ./AppIcon60x60@2x.png
+copying file ./BlenderPro-Bold.otf ... 
+2026-11-30 13:16:06 +0000  cloned ./BlenderPro-Bold.otf
+copying file ./KTMNavigationApp ... 
+2026-11-30 13:16:06 +0000  cloned ./KTMNavigationApp
+copying file ./BlenderPro-Heavy.otf ... 
+2026-11-30 13:16:06 +0000  cloned ./BlenderPro-Heavy.otf
+copying file ./BlenderPro-Book.otf ... 
+2026-11-30 13:16:06 +0000  cloned ./BlenderPro-Book.otf
+2026-11-30 13:16:06 +0000  copying file ./img_ktm_duke_250.png ... 
+2026-11-30 13:16:06 +0000  cloned ./img_ktm_duke_250.png
+2026-11-30 13:16:06 +0000  copying file ./GoogleService-Info.plist ... 
+2026-11-30 13:16:06 +0000  cloned ./GoogleService-Info.plist
+copying file ./img_guide_step_9.png ... 
+2026-11-30 13:16:06 +0000  cloned ./img_guide_step_9.png
+copying file ./splash_text_logo.png ... 
+2026-11-30 13:16:06 +0000  cloned ./splash_text_logo.png
+copying file ./img_ktm_smc_r.png ... 
+2026-11-30 13:16:06 +0000  cloned ./img_ktm_smc_r.png
+2026-11-30 13:16:06 +0000  copying file ./Assets.car ... 
+2026-11-30 13:16:06 +0000  cloned ./Assets.car
+copying file ./img_ktm_enduro_390.png ... 
+2026-11-30 13:16:06 +0000  cloned ./img_ktm_enduro_390.png
+copying file ./ktm_style_day.json ... 
+2026-11-30 13:16:06 +0000  cloned ./ktm_style_day.json
+copying file ./BlenderPro-BookItalic.otf ... 
+2026-11-30 13:16:06 +0000  cloned ./BlenderPro-BookItalic.otf
+copying file ./BlenderPro-Medium.otf ... 
+2026-11-30 13:16:06 +0000  cloned ./BlenderPro-Medium.otf
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/de.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/de.lproj/Localizable.strings
+copying file ./Frameworks/MapLibre.framework/de.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/de.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/_CodeSignature/CodeResources ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/_CodeSignature/CodeResources
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/he.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/he.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/ar.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/ar.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/zh-Hans.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/zh-Hans.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/ja.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/ja.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/en.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/en.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/uk.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/uk.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/uk.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/uk.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/es.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/es.lproj/Localizable.strings
+copying file ./Frameworks/MapLibre.framework/es.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/es.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/da.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/da.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/da.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/da.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/gl.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/gl.lproj/Localizable.strings
+copying file ./Frameworks/MapLibre.framework/gl.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/gl.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/metal-cpp-ignores.txt ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/metal-cpp-ignores.txt
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/bg.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/bg.lproj/Localizable.strings
+copying file ./Frameworks/MapLibre.framework/bg.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/bg.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/MapLibre ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/MapLibre
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/sv.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/sv.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/sv.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/sv.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/cs.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/cs.lproj/Localizable.strings
+copying file ./Frameworks/MapLibre.framework/cs.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/cs.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/ko.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/ko.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/ko.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/ko.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/Base.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/Base.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/zh-Hant.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/zh-Hant.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/zh-Hant.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/zh-Hant.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/hu.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/hu.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/hu.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/hu.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/Assets.car ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/Assets.car
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/pt-BR.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/pt-BR.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/pt-BR.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/pt-BR.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/vi.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/vi.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/vi.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/vi.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/PrivacyInfo.xcprivacy ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/PrivacyInfo.xcprivacy
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/lt.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/lt.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/lt.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/lt.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/ru.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/ru.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/ru.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/ru.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/fr.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/fr.lproj/Localizable.strings
+copying file ./Frameworks/MapLibre.framework/fr.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/fr.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/pt-PT.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/pt-PT.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/pt-PT.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/pt-PT.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/Info.plist ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/Info.plist
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/ca.lproj/Localizable.strings ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/ca.lproj/Localizable.strings
+2026-11-30 13:16:06 +0000  copying file ./Frameworks/MapLibre.framework/ca.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:06 +0000  cloned ./Frameworks/MapLibre.framework/ca.lproj/Localizable.stringsdict
+2026-11-30 13:16:06 +0000  copying file ./embedded.mobileprovision ... 
+2026-11-30 13:16:06 +0000  cloned ./embedded.mobileprovision
+2026-11-30 13:16:06 +0000  copying file ./img_ktm_adventure_250.png ... 
+2026-11-30 13:16:06 +0000  cloned ./img_ktm_adventure_250.png
+2026-11-30 13:16:06 +0000  copying file ./Info.plist ... 
+2026-11-30 13:16:06 +0000  cloned ./Info.plist
+2026-11-30 13:16:06 +0000  copying file ./PkgInfo ... 
+2026-11-30 13:16:06 +0000  cloned ./PkgInfo
+2026-11-30 13:16:06 +0000 [MT] /usr/bin/ditto exited with 0
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionEmbedProfileStep
+2026-11-30 13:16:06 +0000 [MT] Skipping profile for item: <IDEDistributionItem: 0x79a2072be0; bundleID='com.maplibre.mapbox', path='<DVTFilePath:0x79a0fbbf00:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/Frameworks/MapLibre.framework'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072b80; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a22f7d40; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='(null)', teamID='A3XSATPZS9', identifier='com.maplibre.mapbox', executablePath='<DVTFilePath:0x79a2071680:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/Frameworks/MapLibre.framework/MapLibre'>', hardenedRuntime='0'>'>
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionInfoPlistStep
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionInfoPlistStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionInfoPlistStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionInfoPlistStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionInfoPlistStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionAppThinningPlistStep
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionAppThinningPlistStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionSymbolsStep
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionSymbolsStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionAppThinningStep
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionAppThinningStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionArchThinningStep
+2026-11-30 13:16:06 +0000 [MT] Archs to thin for item /Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/Frameworks/MapLibre.framework are []
+2026-11-30 13:16:06 +0000 [MT] Archs to thin for item /Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex are []
+2026-11-30 13:16:06 +0000 [MT] Archs to thin for item /Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex are []
+2026-11-30 13:16:06 +0000 [MT] Archs to thin for item /Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app are []
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionODRStep
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionStripXattrsStep
+2026-11-30 13:16:06 +0000 [MT] Skipping stripping extended attributes because the codesign step will strip them.
+2026-11-30 13:16:06 +0000 [MT] Skipping stripping extended attributes because the codesign step will strip them.
+2026-11-30 13:16:06 +0000 [MT] Skipping stripping extended attributes because the codesign step will strip them.
+2026-11-30 13:16:06 +0000 [MT] Skipping stripping extended attributes because the codesign step will strip them.
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionCodesignStep
+2026-11-30 13:16:06 +0000 [MT] Entitlements for <IDEDistributionItem: 0x79a2072be0; bundleID='com.maplibre.mapbox', path='<DVTFilePath:0x79a0fbbf00:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/Frameworks/MapLibre.framework'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072b80; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2156060; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='(null)', teamID='A3XSATPZS9', identifier='com.maplibre.mapbox', executablePath='<DVTFilePath:0x79a2071680:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/Frameworks/MapLibre.framework/MapLibre'>', hardenedRuntime='0'>'>: {
+}
+2026-11-30 13:16:06 +0000 [MT] Associated App Clip Identifiers Filter: Skipping because "com.apple.developer.associated-appclip-app-identifiers" is not present
+2026-11-30 13:16:06 +0000 [MT] Entitlements for <IDEDistributionItem: 0x79a2072be0; bundleID='com.maplibre.mapbox', path='<DVTFilePath:0x79a0fbbf00:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/Frameworks/MapLibre.framework'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072b80; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2156060; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='(null)', teamID='A3XSATPZS9', identifier='com.maplibre.mapbox', executablePath='<DVTFilePath:0x79a2071680:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/Frameworks/MapLibre.framework/MapLibre'>', hardenedRuntime='0'>'> are: {
+}
+2026-11-30 13:16:06 +0000 [MT] Writing entitlements for <IDEDistributionItem: 0x79a2072be0; bundleID='com.maplibre.mapbox', path='<DVTFilePath:0x79a0fbbf00:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/Frameworks/MapLibre.framework'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072b80; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2156060; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='(null)', teamID='A3XSATPZS9', identifier='com.maplibre.mapbox', executablePath='<DVTFilePath:0x79a2071680:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/Frameworks/MapLibre.framework/MapLibre'>', hardenedRuntime='0'>'> to: /var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/entitlements~~~mHtgjC
+2026-11-30 13:16:06 +0000 [MT] invoking codesign: <NSConcreteTask: 0x799f2af890; launchPath='/usr/bin/codesign', arguments='(
+    "-f",
+    "-s",
+    3153D9221C43CB375E3950042CDC25C008BB6F4A,
+    "--entitlements",
+    "/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/entitlements~~~mHtgjC",
+    "--preserve-metadata=identifier,flags,runtime,launch-constraints,library-constraints",
+    "--generate-entitlement-der",
+    "--strip-disallowed-xattrs",
+    "-vvv",
+    "/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework"
+)'>
+2026-11-30 13:16:06 +0000 [MT] codesign output: /var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework: replacing existing signature
+/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework: signed bundle with Mach-O thin (arm64) [com.maplibre.mapbox]
+2026-11-30 13:16:06 +0000 [MT] Entitlements for <IDEDistributionItem: 0x79a2072b20; bundleID='com.akshayysk.rideconnect.KTMWidgetExtension', path='<DVTFilePath:0x79a0fbad80:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072a60; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2156a00; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='{
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.KTMWidgetExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}', teamID='A3XSATPZS9', identifier='com.akshayysk.rideconnect.KTMWidgetExtension', executablePath='<DVTFilePath:0x79a0fbb090:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/KTMWidgetExtension'>', hardenedRuntime='0'>'>: {
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.KTMWidgetExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}
+2026-11-30 13:16:06 +0000 [MT] Associated App Clip Identifiers Filter: Skipping because "com.apple.developer.associated-appclip-app-identifiers" is not present
+2026-11-30 13:16:06 +0000 [MT] Entitlements for <IDEDistributionItem: 0x79a2072b20; bundleID='com.akshayysk.rideconnect.KTMWidgetExtension', path='<DVTFilePath:0x79a0fbad80:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072a60; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2156a00; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='{
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.KTMWidgetExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}', teamID='A3XSATPZS9', identifier='com.akshayysk.rideconnect.KTMWidgetExtension', executablePath='<DVTFilePath:0x79a0fbb090:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/KTMWidgetExtension'>', hardenedRuntime='0'>'> are: {
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.KTMWidgetExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}
+2026-11-30 13:16:06 +0000 [MT] Writing entitlements for <IDEDistributionItem: 0x79a2072b20; bundleID='com.akshayysk.rideconnect.KTMWidgetExtension', path='<DVTFilePath:0x79a0fbad80:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072a60; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2156a00; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='{
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.KTMWidgetExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}', teamID='A3XSATPZS9', identifier='com.akshayysk.rideconnect.KTMWidgetExtension', executablePath='<DVTFilePath:0x79a0fbb090:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/KTMWidgetExtension'>', hardenedRuntime='0'>'> to: /var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/entitlements~~~mAIhXf
+2026-11-30 13:16:06 +0000 [MT] invoking codesign: <NSConcreteTask: 0x799f2af7a0; launchPath='/usr/bin/codesign', arguments='(
+    "-f",
+    "-s",
+    3153D9221C43CB375E3950042CDC25C008BB6F4A,
+    "--entitlements",
+    "/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/entitlements~~~mAIhXf",
+    "--preserve-metadata=identifier,flags,runtime,launch-constraints,library-constraints",
+    "--generate-entitlement-der",
+    "--strip-disallowed-xattrs",
+    "-vvv",
+    "/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex"
+)'>
+2026-11-30 13:16:06 +0000 [MT] codesign output: /var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex: replacing existing signature
+/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex: signed bundle with Mach-O thin (arm64) [com.akshayysk.rideconnect.KTMWidgetExtension]
+2026-11-30 13:16:06 +0000 [MT] Entitlements for <IDEDistributionItem: 0x79a2072d00; bundleID='com.akshayysk.rideconnect.ShareExtension', path='<DVTFilePath:0x79a09a1260:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072940; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2156d80; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='{
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.ShareExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}', teamID='A3XSATPZS9', identifier='com.akshayysk.rideconnect.ShareExtension', executablePath='<DVTFilePath:0x79a09a1420:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/RideConnectShareExtension'>', hardenedRuntime='0'>'>: {
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.ShareExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}
+2026-11-30 13:16:06 +0000 [MT] Associated App Clip Identifiers Filter: Skipping because "com.apple.developer.associated-appclip-app-identifiers" is not present
+2026-11-30 13:16:06 +0000 [MT] Entitlements for <IDEDistributionItem: 0x79a2072d00; bundleID='com.akshayysk.rideconnect.ShareExtension', path='<DVTFilePath:0x79a09a1260:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072940; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2156d80; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='{
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.ShareExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}', teamID='A3XSATPZS9', identifier='com.akshayysk.rideconnect.ShareExtension', executablePath='<DVTFilePath:0x79a09a1420:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/RideConnectShareExtension'>', hardenedRuntime='0'>'> are: {
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.ShareExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}
+2026-11-30 13:16:06 +0000 [MT] Writing entitlements for <IDEDistributionItem: 0x79a2072d00; bundleID='com.akshayysk.rideconnect.ShareExtension', path='<DVTFilePath:0x79a09a1260:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072940; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2156d80; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='{
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect.ShareExtension";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}', teamID='A3XSATPZS9', identifier='com.akshayysk.rideconnect.ShareExtension', executablePath='<DVTFilePath:0x79a09a1420:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/RideConnectShareExtension'>', hardenedRuntime='0'>'> to: /var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/entitlements~~~NGagYL
+2026-11-30 13:16:06 +0000 [MT] invoking codesign: <NSConcreteTask: 0x799f2af9d0; launchPath='/usr/bin/codesign', arguments='(
+    "-f",
+    "-s",
+    3153D9221C43CB375E3950042CDC25C008BB6F4A,
+    "--entitlements",
+    "/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/entitlements~~~NGagYL",
+    "--preserve-metadata=identifier,flags,runtime,launch-constraints,library-constraints",
+    "--generate-entitlement-der",
+    "--strip-disallowed-xattrs",
+    "-vvv",
+    "/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex"
+)'>
+2026-11-30 13:16:06 +0000 [MT] codesign output: /var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex: replacing existing signature
+/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex: signed bundle with Mach-O thin (arm64) [com.akshayysk.rideconnect.ShareExtension]
+2026-11-30 13:16:06 +0000 [MT] Entitlements for <IDEDistributionItem: 0x79a2072a00; bundleID='com.akshayysk.rideconnect', path='<DVTFilePath:0x79a0fb9810:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072ac0; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2157020; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='{
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}', teamID='A3XSATPZS9', identifier='com.akshayysk.rideconnect', executablePath='<DVTFilePath:0x79a0fbb3a0:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/KTMNavigationApp'>', hardenedRuntime='0'>'>: {
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}
+2026-11-30 13:16:06 +0000 [MT] Associated App Clip Identifiers Filter: Skipping because "com.apple.developer.associated-appclip-app-identifiers" is not present
+2026-11-30 13:16:06 +0000 [MT] Entitlements for <IDEDistributionItem: 0x79a2072a00; bundleID='com.akshayysk.rideconnect', path='<DVTFilePath:0x79a0fb9810:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072ac0; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2157020; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='{
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}', teamID='A3XSATPZS9', identifier='com.akshayysk.rideconnect', executablePath='<DVTFilePath:0x79a0fbb3a0:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/KTMNavigationApp'>', hardenedRuntime='0'>'> are: {
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}
+2026-11-30 13:16:06 +0000 [MT] Writing entitlements for <IDEDistributionItem: 0x79a2072a00; bundleID='com.akshayysk.rideconnect', path='<DVTFilePath:0x79a0fb9810:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app'>', codeSigningInfo='<_DVTCodeSigningInformation_Path: 0x79a2072ac0; isSigned='1', isAdHocSigned='0', signingCertificate='<DVTSigningCertificate: 0x79a2157020; name='Apple Development: akshayykadam96@gmail.com (7HHR7262HM)', hash='3153D9221C43CB375E3950042CDC25C008BB6F4A', serialNumber='190B07D36B84DCB8917FBAF49C12D8B2', certificateKinds='(
+    "1.2.840.113635.100.6.1.12",
+    "1.2.840.113635.100.6.1.2"
+), issueDate='2026-07-19 05:46:55 +0000''>', entitlements='{
+    "application-identifier" = "A3XSATPZS9.com.akshayysk.rideconnect";
+    "com.apple.developer.team-identifier" = A3XSATPZS9;
+    "get-task-allow" = 1;
+}', teamID='A3XSATPZS9', identifier='com.akshayysk.rideconnect', executablePath='<DVTFilePath:0x79a0fbb3a0:'/Users/akshaykadam/Documents/Apps/KTM Navigation App Ios/build_release/KTMNavigationApp.xcarchive/Products/Applications/KTMNavigationApp.app/KTMNavigationApp'>', hardenedRuntime='0'>'> to: /var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/entitlements~~~UJxVki
+2026-11-30 13:16:06 +0000 [MT] invoking codesign: <NSConcreteTask: 0x799f2af7a0; launchPath='/usr/bin/codesign', arguments='(
+    "-f",
+    "-s",
+    3153D9221C43CB375E3950042CDC25C008BB6F4A,
+    "--entitlements",
+    "/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/entitlements~~~UJxVki",
+    "--preserve-metadata=identifier,flags,runtime,launch-constraints,library-constraints",
+    "--generate-entitlement-der",
+    "--strip-disallowed-xattrs",
+    "-vvv",
+    "/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app"
+)'>
+2026-11-30 13:16:06 +0000 [MT] codesign output: /var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app: replacing existing signature
+/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app: signed app bundle with Mach-O thin (arm64) [com.akshayysk.rideconnect]
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionZipODRItemStep
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionZipODRItemStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionZipODRItemStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionZipODRItemStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Skipping step: IDEDistributionZipODRItemStep because it said so
+2026-11-30 13:16:06 +0000 [MT] Processing step: IDEDistributionCreateIPAStep
+2026-11-30 13:16:06 +0000 [MT] Running /usr/bin/ditto '-V' '-c' '-k' '--norsrc' '/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root' '/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Packages/KTMNavigationApp.ipa'
+2026-11-30 13:16:06 +0000  >>> Copying /var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root 
+2026-11-30 13:16:06 +0000  copying file ./Payload/KTMNavigationApp.app/_CodeSignature/CodeResources ... 
+2026-11-30 13:16:06 +0000  28153 bytes for ./Payload/KTMNavigationApp.app/_CodeSignature/CodeResources
+2026-11-30 13:16:06 +0000  copying file ./Payload/KTMNavigationApp.app/img_ktm_adventure.png ... 
+2026-11-30 13:16:06 +0000  585922 bytes for ./Payload/KTMNavigationApp.app/img_ktm_adventure.png
+copying file ./Payload/KTMNavigationApp.app/ktm_style_night.json ... 
+2026-11-30 13:16:06 +0000  47774 bytes for ./Payload/KTMNavigationApp.app/ktm_style_night.json
+copying file ./Payload/KTMNavigationApp.app/img_ktm_duke.png ... 
+2026-11-30 13:16:06 +0000  575350 bytes for ./Payload/KTMNavigationApp.app/img_ktm_duke.png
+copying file ./Payload/KTMNavigationApp.app/AppLogo.png ... 
+2026-11-30 13:16:06 +0000  752174 bytes for ./Payload/KTMNavigationApp.app/AppLogo.png
+copying file ./Payload/KTMNavigationApp.app/RideConnect.png ... 
+2026-11-30 13:16:07 +0000  270282 bytes for ./Payload/KTMNavigationApp.app/RideConnect.png
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/_CodeSignature/CodeResources ... 
+2026-11-30 13:16:07 +0000  2040 bytes for ./Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/_CodeSignature/CodeResources
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/RideConnectShareExtension ... 
+2026-11-30 13:16:07 +0000  93456 bytes for ./Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/RideConnectShareExtension
+copying file ./Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/embedded.mobileprovision ... 
+2026-11-30 13:16:07 +0000  14512 bytes for ./Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/embedded.mobileprovision
+copying file ./Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/Info.plist ... 
+2026-11-30 13:16:07 +0000  1169 bytes for ./Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex/Info.plist
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/_CodeSignature/CodeResources ... 
+2026-11-30 13:16:07 +0000  2040 bytes for ./Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/_CodeSignature/CodeResources
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/embedded.mobileprovision ... 
+2026-11-30 13:16:07 +0000  14544 bytes for ./Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/embedded.mobileprovision
+copying file ./Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/Info.plist ... 
+2026-11-30 13:16:07 +0000  916 bytes for ./Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/Info.plist
+copying file ./Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/KTMWidgetExtension ... 
+2026-11-30 13:16:07 +0000  205968 bytes for ./Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex/KTMWidgetExtension
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/AppIcon60x60@2x.png ... 
+2026-11-30 13:16:07 +0000  11047 bytes for ./Payload/KTMNavigationApp.app/AppIcon60x60@2x.png
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/BlenderPro-Bold.otf ... 
+2026-11-30 13:16:07 +0000  66368 bytes for ./Payload/KTMNavigationApp.app/BlenderPro-Bold.otf
+copying file ./Payload/KTMNavigationApp.app/KTMNavigationApp ... 
+2026-11-30 13:16:07 +0000  4240736 bytes for ./Payload/KTMNavigationApp.app/KTMNavigationApp
+copying file ./Payload/KTMNavigationApp.app/BlenderPro-Heavy.otf ... 
+2026-11-30 13:16:07 +0000  51204 bytes for ./Payload/KTMNavigationApp.app/BlenderPro-Heavy.otf
+copying file ./Payload/KTMNavigationApp.app/BlenderPro-Book.otf ... 
+2026-11-30 13:16:07 +0000  67680 bytes for ./Payload/KTMNavigationApp.app/BlenderPro-Book.otf
+copying file ./Payload/KTMNavigationApp.app/img_ktm_duke_250.png ... 
+2026-11-30 13:16:07 +0000  562772 bytes for ./Payload/KTMNavigationApp.app/img_ktm_duke_250.png
+copying file ./Payload/KTMNavigationApp.app/GoogleService-Info.plist ... 
+2026-11-30 13:16:07 +0000  594 bytes for ./Payload/KTMNavigationApp.app/GoogleService-Info.plist
+copying file ./Payload/KTMNavigationApp.app/img_guide_step_9.png ... 
+2026-11-30 13:16:07 +0000  128852 bytes for ./Payload/KTMNavigationApp.app/img_guide_step_9.png
+copying file ./Payload/KTMNavigationApp.app/splash_text_logo.png ... 
+2026-11-30 13:16:07 +0000  270316 bytes for ./Payload/KTMNavigationApp.app/splash_text_logo.png
+copying file ./Payload/KTMNavigationApp.app/img_ktm_smc_r.png ... 
+2026-11-30 13:16:07 +0000  565571 bytes for ./Payload/KTMNavigationApp.app/img_ktm_smc_r.png
+copying file ./Payload/KTMNavigationApp.app/Assets.car ... 
+2026-11-30 13:16:07 +0000  1072872 bytes for ./Payload/KTMNavigationApp.app/Assets.car
+copying file ./Payload/KTMNavigationApp.app/img_ktm_enduro_390.png ... 
+2026-11-30 13:16:07 +0000  466613 bytes for ./Payload/KTMNavigationApp.app/img_ktm_enduro_390.png
+copying file ./Payload/KTMNavigationApp.app/ktm_style_day.json ... 
+2026-11-30 13:16:07 +0000  47652 bytes for ./Payload/KTMNavigationApp.app/ktm_style_day.json
+copying file ./Payload/KTMNavigationApp.app/BlenderPro-BookItalic.otf ... 
+2026-11-30 13:16:07 +0000  73180 bytes for ./Payload/KTMNavigationApp.app/BlenderPro-BookItalic.otf
+copying file ./Payload/KTMNavigationApp.app/BlenderPro-Medium.otf ... 
+2026-11-30 13:16:07 +0000  61000 bytes for ./Payload/KTMNavigationApp.app/BlenderPro-Medium.otf
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/de.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2461 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/de.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/de.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  344 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/de.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/_CodeSignature/CodeResources ... 
+2026-11-30 13:16:07 +0000  17319 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/_CodeSignature/CodeResources
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/he.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2628 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/he.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ar.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  818 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ar.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/zh-Hans.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  1805 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/zh-Hans.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ja.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  1388 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ja.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/en.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  470 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/en.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/uk.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  3322 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/uk.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/uk.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  640 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/uk.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/es.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2833 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/es.lproj/Localizable.strings
+copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/es.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  495 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/es.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/da.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2675 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/da.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/da.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  479 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/da.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/gl.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2767 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/gl.lproj/Localizable.strings
+copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/gl.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  565 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/gl.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/metal-cpp-ignores.txt ... 
+2026-11-30 13:16:07 +0000  264 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/metal-cpp-ignores.txt
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/bg.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2772 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/bg.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/bg.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  503 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/bg.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/MapLibre ... 
+2026-11-30 13:16:07 +0000  7903264 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/MapLibre
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/sv.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2740 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/sv.lproj/Localizable.strings
+copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/sv.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  496 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/sv.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/cs.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2140 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/cs.lproj/Localizable.strings
+copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/cs.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  470 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/cs.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ko.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2119 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ko.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ko.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  410 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ko.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/Base.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2155 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/Base.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/zh-Hant.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  1597 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/zh-Hant.lproj/Localizable.strings
+copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/zh-Hant.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  282 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/zh-Hant.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/hu.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2460 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/hu.lproj/Localizable.strings
+copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/hu.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  466 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/hu.lproj/Localizable.stringsdict
+copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/Assets.car ... 
+2026-11-30 13:16:07 +0000  198632 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/Assets.car
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/pt-BR.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2597 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/pt-BR.lproj/Localizable.strings
+copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/pt-BR.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  376 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/pt-BR.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/vi.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  3390 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/vi.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/vi.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  516 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/vi.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/PrivacyInfo.xcprivacy ... 
+2026-11-30 13:16:07 +0000  1105 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/PrivacyInfo.xcprivacy
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/lt.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2861 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/lt.lproj/Localizable.strings
+copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/lt.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  399 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/lt.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ru.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  3254 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ru.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ru.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  677 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ru.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/fr.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  3226 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/fr.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/fr.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  482 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/fr.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/pt-PT.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  3264 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/pt-PT.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/pt-PT.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  578 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/pt-PT.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/Info.plist ... 
+2026-11-30 13:16:07 +0000  812 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/Info.plist
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ca.lproj/Localizable.strings ... 
+2026-11-30 13:16:07 +0000  2769 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ca.lproj/Localizable.strings
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ca.lproj/Localizable.stringsdict ... 
+2026-11-30 13:16:07 +0000  356 bytes for ./Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework/ca.lproj/Localizable.stringsdict
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/embedded.mobileprovision ... 
+2026-11-30 13:16:07 +0000  14411 bytes for ./Payload/KTMNavigationApp.app/embedded.mobileprovision
+2026-11-30 13:16:07 +0000  copying file ./Payload/KTMNavigationApp.app/img_ktm_adventure_250.png ... 
+2026-11-30 13:16:07 +0000  540971 bytes for ./Payload/KTMNavigationApp.app/img_ktm_adventure_250.png
+copying file ./Payload/KTMNavigationApp.app/Info.plist ... 
+2026-11-30 13:16:07 +0000  3491 bytes for ./Payload/KTMNavigationApp.app/Info.plist
+copying file ./Payload/KTMNavigationApp.app/PkgInfo ... 
+2026-11-30 13:16:07 +0000  8 bytes for ./Payload/KTMNavigationApp.app/PkgInfo
+2026-11-30 13:16:07 +0000 [MT] /usr/bin/ditto exited with 0
+2026-11-30 13:16:07 +0000 [MT] Processing step: IDEDistributionAppStoreInformationStep
+2026-11-30 13:16:07 +0000 [MT] Skipping step: IDEDistributionAppStoreInformationStep because it said so
+2026-11-30 13:16:07 +0000 [MT] Processing step: IDEDistributionGenerateProcessedDistributionItems
+2026-11-30 13:16:07 +0000 [MT] IDEDistributionItem init <DVTFilePath:0x799f310ee0:'/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/PlugIns/RideConnectShareExtension.appex'>
+2026-11-30 13:16:07 +0000 [MT] IDEDistributionItem init <DVTFilePath:0x799f312140:'/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/PlugIns/KTMWidgetExtension.appex'>
+2026-11-30 13:16:07 +0000 [MT] IDEDistributionItem init <DVTFilePath:0x799f311e30:'/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app/Frameworks/MapLibre.framework'>
+2026-11-30 13:16:07 +0000 [MT] IDEDistributionItem init <DVTFilePath:0x799f312920:'/var/folders/gd/yq386ttx56b02q4m2p606y7r0000gn/T/XcodeDistPipeline.~~~QCvZJW/Root/Payload/KTMNavigationApp.app'>
+2026-11-30 13:16:07 +0000 [MT] Processing step: IDEDistributionCreateManifestStep

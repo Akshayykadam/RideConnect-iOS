@@ -15,6 +15,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // Register official KTM Blender Pro brand fonts
         KTMFonts.registerFonts()
         
+        // Enforce Dark Mode for all UIKit & SwiftUI system controls (alerts, sheets, nav bars, pickers)
+        UIWindow.appearance().overrideUserInterfaceStyle = .dark
+        
         // Optimize for ProMotion 120Hz displays on supported hardware
         if #available(iOS 15.0, *) {
             let maxFps = Float(UIScreen.main.maximumFramesPerSecond)

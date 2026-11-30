@@ -25,11 +25,11 @@ struct RideDetailView: View {
                         
                         // ─── Map Navigation Link ──────────────────────────────────
                         NavigationLink(destination: RideMapView(points: ride.gpsPoints)) {
-                            ZStack(alignment: .bottomTrailing) {
+                            ZStack(alignment: .topTrailing) {
                                 if ride.gpsPoints.isEmpty {
-                                    Rectangle()
-                                        .fill(KTMColors.darkGray)
-                                        .frame(height: 180)
+                                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        .fill(Color(red: 0.08, green: 0.09, blue: 0.11))
+                                        .frame(height: 190)
                                         .overlay(
                                             VStack(spacing: 12) {
                                                 Image(systemName: "map")
@@ -41,86 +41,98 @@ struct RideDetailView: View {
                                             }
                                         )
                                 } else {
-                                    let coordinates = ride.gpsPoints.sorted { $0.timestamp < $1.timestamp }.map {
+                                    let sorted = ride.gpsPoints.sorted { $0.timestamp < $1.timestamp }
+                                    let coordinates = sorted.map {
                                         CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
                                     }
+                                    let speeds = sorted.map { max(0.0, Double($0.speed) * 3.6) }
                                     
-                                    Map(interactionModes: []) {
-                                        MapPolyline(coordinates: coordinates)
-                                            .stroke(KTMColors.orange, lineWidth: 4)
-                                        
-                                        if let start = coordinates.first {
-                                            Annotation("Start", coordinate: start) {
-                                                Image(systemName: "play.circle.fill")
-                                                    .foregroundColor(KTMColors.success)
-                                                    .font(.caption)
+                                    RideTraceMapView(coordinates: coordinates, speedsKmh: speeds, isInteractive: false, lineWidth: 4.5)
+                                        .frame(height: 190)
+                                        .overlay(
+                                            LinearGradient(
+                                                colors: [.clear, Color.black.opacity(0.45)],
+                                                startPoint: .center,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                        .overlay(alignment: .bottom) {
+                                            HStack(spacing: 6) {
+                                                Image(systemName: "map.fill")
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                Text(KTMString("rides_view_map"))
+                                                    .font(.system(size: 11, weight: .bold))
+                                                    .tracking(0.8)
                                             }
+                                            .foregroundColor(.white)
+                                            .padding(.vertical, 7)
+                                            .padding(.horizontal, 14)
+                                            .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.88))
+                                            .clipShape(Capsule())
+                                            .overlay(
+                                                Capsule()
+                                                    .stroke(Color.white.opacity(0.14), lineWidth: 1)
+                                            )
+                                            .padding(.bottom, 12)
                                         }
-                                        
-                                        if let end = coordinates.last {
-                                            Annotation("End", coordinate: end) {
-                                                Image(systemName: "flag.circle.fill")
-                                                    .foregroundColor(KTMColors.error)
-                                                    .font(.caption)
-                                            }
-                                        }
-                                    }
-                                    .mapStyle(.standard)
-                                    .frame(height: 180)
-                                    .overlay(
-                                        Color.black.opacity(0.15)
-                                    )
-                                    .overlay(
-                                        VStack(spacing: 12) {
-                                            Spacer()
-                                            Text(KTMString("rides_view_map"))
-                                                .font(KTMFonts.labelSmall(size: 11))
-                                                .foregroundColor(KTMColors.orange)
-                                                .bold()
-                                                .padding(.vertical, 6)
-                                                .padding(.horizontal, 14)
-                                                .background(KTMColors.black.opacity(0.75))
-                                                .clipShape(KTMCutCornerShape(cutSize: 4))
-                                                .padding(.bottom, 12)
-                                        }
-                                    )
                                 }
                                 
-                                Image(systemName: "arrow.up.right.and.arrow.down.left.rectangle")
-                                    .foregroundColor(KTMColors.orange)
-                                    .padding()
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .padding(8)
+                                    .background(Color(red: 0.08, green: 0.09, blue: 0.11).opacity(0.85))
+                                    .clipShape(Circle())
+                                    .overlay(
+                                        Circle()
+                                            .stroke(Color.white.opacity(0.14), lineWidth: 1)
+                                    )
+                                    .padding(12)
                             }
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                            )
                         }
                         .buttonStyle(.plain)
                         .padding(.horizontal)
                         
-                        // ─── Navigate to End Point Action Button ─────────────────
+                        // ─── Minimal Navigate to End Action ──────────────────────────
                         if let endPoint = ride.gpsPoints.sorted(by: { $0.timestamp < $1.timestamp }).last {
                             Button(action: {
                                 KTMHaptics.medium()
-                                let name = ride.name ?? "Route Destination"
                                 let payload = "geo:\(endPoint.latitude),\(endPoint.longitude)"
                                 NotificationCenter.default.post(name: .didReceiveSharedLocationUrl, object: payload)
                             }) {
                                 HStack(spacing: 10) {
                                     Image(systemName: "location.fill")
-                                        .font(.system(size: 15, weight: .bold))
+                                        .font(.system(size: 13, weight: .bold))
+                                        .foregroundColor(KTMColors.orange)
+                                        .frame(width: 28, height: 28)
+                                        .background(KTMColors.orange.opacity(0.14))
+                                        .clipShape(Circle())
+                                    
                                     Text(KTMString("rides_navigate_end"))
-                                        .font(KTMFonts.bodyBold(size: 14))
-                                        .tracking(0.6)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundColor(.white)
+                                    
+                                    Spacer()
+                                    
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundColor(Color.white.opacity(0.4))
                                 }
-                                .foregroundColor(.black)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(
-                                    LinearGradient(
-                                        colors: [KTMColors.orange, Color(red: 1.0, green: 0.35, blue: 0.0)],
-                                        startPoint: .leading, endPoint: .trailing
-                                    )
+                                .padding(.horizontal, 14)
+                                .frame(height: 46)
+                                .background(Color(red: 0.08, green: 0.09, blue: 0.11))
+                                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .stroke(Color.white.opacity(0.08), lineWidth: 1)
                                 )
-                                .clipShape(KTMCutCornerShape(cutSize: 8))
-                                .shadow(color: KTMColors.orange.opacity(0.4), radius: 8, x: 0, y: 4)
                             }
+                            .buttonStyle(KTMTactileButtonStyle())
                             .padding(.horizontal)
                         }
                         
@@ -306,19 +318,7 @@ struct RideDetailView: View {
                         }
                         
                         // ─── Export Trigger ──────────────────────────────────────────
-                        if let url = gpxExportURL {
-                            ShareLink(item: url) {
-                                Label(KTMString("rides_share_gpx"), systemImage: "square.and.arrow.up")
-                                    .font(KTMFonts.bodyBold(size: 13))
-                                    .foregroundColor(KTMColors.black)
-                                    .padding(.vertical, 14)
-                                    .frame(maxWidth: .infinity)
-                                    .background(KTMColors.orange)
-                                    .clipShape(KTMCutCornerShape(cutSize: 6))
-                            }
-                            .padding(.horizontal)
-                            .padding(.bottom, 32)
-                        }
+                        Spacer().frame(height: 16)
                     }
                 }
             } else {
@@ -326,6 +326,17 @@ struct RideDetailView: View {
             }
         }
         .navigationBarTitle(viewModel.ride?.name ?? "Ride Summary", displayMode: .inline)
+        .toolbar {
+            if let url = gpxExportURL {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    ShareLink(item: url) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(.white)
+                    }
+                }
+            }
+        }
         .onAppear {
             viewModel.loadRide(id: rideId)
             self.gpxExportURL = viewModel.generateGpxExport(id: rideId)
@@ -334,7 +345,6 @@ struct RideDetailView: View {
 
 }
 
-// Detail Stat Card Layout matching Android style
 struct DetailStatCard: View {
     let label: String
     let value: String
@@ -343,64 +353,45 @@ struct DetailStatCard: View {
     let color: Color
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                // Circular icon frame
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
                 ZStack {
-                    Circle()
-                        .fill(color.opacity(0.12))
-                        .frame(width: 36, height: 36)
-                        .overlay(
-                            Circle()
-                                .stroke(color.opacity(0.25), lineWidth: 1)
-                        )
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(color.opacity(0.14))
+                        .frame(width: 28, height: 28)
                     
                     Image(systemName: icon)
                         .foregroundColor(color)
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 13, weight: .bold))
                 }
                 
-                Text(label)
-                    .font(KTMFonts.labelSmall(size: 11))
-                    .foregroundColor(KTMColors.textSecondary)
-                    .bold()
-                    .tracking(0.5)
+                Text(label.uppercased())
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(Color.white.opacity(0.55))
+                    .tracking(0.6)
+                    .lineLimit(1)
                 
-                Spacer()
+                Spacer(minLength: 0)
             }
             
-            HStack(alignment: .bottom, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)
-                    .font(KTMFonts.titleLarge(size: 26))
-                    .foregroundColor(KTMColors.textPrimary)
-                    .bold()
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
                 
-                Text(unit)
-                    .font(KTMFonts.labelSmall(size: 11))
-                    .foregroundColor(KTMColors.textTertiary)
-                    .bold()
-                    .padding(.bottom, 4)
+                Text(unit.uppercased())
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(Color.white.opacity(0.45))
             }
         }
-        .padding(16)
+        .padding(14)
         .background(
-            LinearGradient(
-                colors: [color.opacity(0.08), KTMColors.surface],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(Color(red: 0.08, green: 0.09, blue: 0.11))
         )
-        .clipShape(KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false))
         .overlay(
-            KTMCutCornerShape(cutSize: 8, topLeading: false, topTrailing: true, bottomLeading: true, bottomTrailing: false)
-                .stroke(
-                    LinearGradient(
-                        colors: [color.opacity(0.3), color.opacity(0.05)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    ),
-                    lineWidth: 1
-                )
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(Color.white.opacity(0.07), lineWidth: 1)
         )
     }
 }
