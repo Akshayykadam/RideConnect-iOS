@@ -12,7 +12,13 @@
   <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License" />
 </p>
 
-An advanced companion and navigation application designed specifically for KTM motorcycle riders. Features real-time turn-by-turn navigation with 3D perspective views, BLE TFT dashboard mirroring, Live Activities and Dynamic Island streaming, parked motorcycle finder, and comprehensive ride telemetry.
+A motorcycle companion app made for KTM riders who love every part of the ride.
+
+Whether you're riding the **KTM Duke 390 or 250 Gen 3, Adventure 390 or 250 Gen 2, Enduro 390, SMC R 390, or Duke 200 with Colour TFT**, this app brings useful riding features right to your iPhone.
+
+Get turn-by-turn navigation, stay connected to your motorcycle's TFT dashboard through Bluetooth Low Energy (BLE), and follow your route with Apple Live Activities and Dynamic Island. You can also find where you parked your bike and keep track of your ride telemetry.
+
+From your daily commute to your next weekend adventure, enjoy a smarter, more connected riding experience built around your KTM.
 
 <p align="center">
   <img
@@ -39,13 +45,12 @@ An advanced companion and navigation application designed specifically for KTM m
 - **Background Bluetooth Sync**: Sustains BLE communication and navigation streaming even when your device is locked or running other applications.
 - **Auto-Connect**: Discovers, pairs, and reconnects to your motorcycle automatically when in proximity.
 
-### Realistic 3D Navigation and Maps
-- **Perspective 3D Camera**: When active navigation starts, the map camera automatically transitions into an immersive 3D perspective (62-degree pitch) aligned with your travel heading.
-- **3D Buildings and Terrain**: Full 3D architectural rendering and realistic elevation in both Day and Night themes.
-- **Motorcycle-Optimized Routing**: Prioritizes motorcycle-friendly routes, avoiding unpaved surfaces or restricted highways according to user settings.
-- **Live Traffic Overlays**: Real-time traffic density and congestion visualization across all routes.
-- **Drop-Pin, Search & Place Details**: Live Google Maps-grade autocomplete & POI search, teardrop map pins for tapped/searched places, automatic map zoom/focus, and an in-app Place Details card with live open/closed status, weekly hours, customer reviews, and Call/Website quick actions.
-- **Distinct Map Markers**: Separate teardrop destination pins, a dedicated `P` parked-motorcycle badge, and a clear current-location indicator.
+### Smart Navigation & Offline Maps
+- **Signature KTM Map with Google Maps Info**: Enjoy the sleek dark KTM map look with 3D buildings and Day/Night modes, enriched with real-time Google Maps shop names, cafes, petrol pumps, and landmarks right on the map.
+- **Fast Google Maps-Style Search**: Find streets, shops, restaurants, or stops quickly with instant autocomplete suggestions as you type.
+- **Complete Place Info Inside the App**: Tap any place on the map or in search results to see if it's currently open or closed, weekly opening hours, ratings, customer reviews, and quick Call or Website buttons—without switching apps.
+- **Automatic Offline Mode**: Riding in areas with no mobile network? The app automatically switches to built-in offline maps so you can keep riding and navigating without interruption.
+- **Easy Route Controls**: Drop pins anywhere on the map, add multiple stops along your ride, and close active navigation in one tap to return straight to your destination details.
 
 ### Dynamic Island and Live Activities (iPhone)
 - **Live Maneuver Tracking**: Glanceable next-turn arrow, remaining distance, and ETA directly on the Dynamic Island and iOS Lock Screen.
@@ -70,32 +75,11 @@ An advanced companion and navigation application designed specifically for KTM m
 | Platform | Supported Versions / Models | Notes |
 | :--- | :--- | :--- |
 | **iPhone** | iOS 17.0+ (iPhone XS, XR, 11, 12, 13, 14, 15, 16, 17+) | Full Dynamic Island, Live Activities, Sensor and BLE support |
-| **CarPlay** | Supported | In-dash display integration via CPTemplateApplicationSceneDelegate |
-
----
-
-## Repository Architecture
-
-The project codebase is organized under `KTMNavigationApp/`:
-
-*   **App**: Application lifecycle, entry points (`KTMNavigationApp.swift`, `AppDelegate.swift`), and assets.
-*   **BLE**: CoreBluetooth managers, GATT profile handlers, and reconnection logic.
-*   **Data**: Local persistence (SwiftData, UserDefaults, `ParkedLocationManager`).
-*   **Navigation**: Navigation engine, MapKit and Valhalla providers, 3D perspective camera controls, and Live Activity managers.
-*   **Protocol**: KTM TFT BLE characteristic encoders, packet formatters, and turn icons.
-*   **Ride**: Ride recording engine, GPX parsing, and trip history.
-*   **Sensor**: CoreLocation GPS, CoreMotion 6-axis gyro/accelerometer, and heading provider.
-*   **UI**: SwiftUI interface components, tactile KTM buttons, cut-corner shapes, and tab screens (Dashboard, Navigation, Rides, Fuel, Settings).
-*   **WidgetExtension**: Live Activity and Dynamic Island widget extensions.
+| **Supported Motorcycles** | KTM Duke 390 / 250 Gen 3, Adventure 390 / 250 Gen 2, Enduro 390, SMC R 390, Duke 200 (Colour TFT) | Bluetooth connectivity and TFT dashboard integration for supported motorcycle models |
 
 ---
 
 ## Direct Download and Installation
-
-### Direct Download
-Download the latest pre-compiled Release IPA directly from GitHub Releases:
-- **[Download KTMNavigationApp-0.4.6.ipa (v0.4.6)](https://github.com/Akshayykadam/RideConnect-iOS/releases/download/v0.4.6/KTMNavigationApp-0.4.6.ipa)**
-- **[Latest Release Page](https://github.com/Akshayykadam/RideConnect-iOS/releases/latest)**
 
 ### Sideloading to iPhone
 Install `KTMNavigationApp-0.4.6.ipa` using any standard sideloading utility:
@@ -104,43 +88,8 @@ Install `KTMNavigationApp-0.4.6.ipa` using any standard sideloading utility:
 - **TrollStore**: For supported iOS versions with permanent signing.
 - **Scarlet**: Direct on-device installation.
 
-### What's New in v0.4.6
-- **Upgraded Place Search**: Google Maps-grade live prefix autocomplete and rich POI search with OpenStreetMap (Photon) fallback.
-- **In-App Place Details Card**: Dynamic-height dark card with live open/closed status, expandable weekly hours, customer reviews, Call/Website pills, and instant ETA/distance.
-- **Map & Search Polish**: Teardrop destination pins, distinct `P` parked-bike marker, automatic camera focus on selected places, adaptive search dropdown height, and keyboard-dismiss back-to-map behavior.
-- **Navigation Unit Tests**: Added `KTMNavigationAppTests` (`65` tests covering `PlaceInfo`, opening-hours evaluation, and `NavigationViewModel` state transitions).
-
 ---
 
-## Building from Source
-
-### Prerequisites
-- macOS: Sonoma (14.0) or Sequoia (15.0+)
-- Xcode: 15.0 or 16.0+
-- Swift: 5.9+
-
-### Build and Package Commands
-Run the automated build and packaging commands in Terminal:
-
-```bash
-# 1. Compile Release binary for iOS Device (arm64)
-xcodebuild -scheme KTMNavigationApp \
-  -configuration Release \
-  -destination 'generic/platform=iOS' \
-  -derivedDataPath build/DerivedData \
-  CODE_SIGNING_ALLOWED=NO \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_IDENTITY="" \
-  build
-
-# 2. Package into IPA
-rm -rf build/ipa_staging && mkdir -p build/ipa_staging/Payload
-cp -R "build/DerivedData/Build/Products/Release-iphoneos/KTMNavigationApp.app" build/ipa_staging/Payload/
-cd build/ipa_staging && zip -r -q ../../RideConnect.ipa Payload && cd ../..
-rm -rf build/ipa_staging
-```
-
----
 
 ## License
 This project is open-source and available under the terms of the [MIT License](file:///Users/akshaykadam/Documents/Apps/KTM%20Navigation%20App%20Ios/LICENSE).
