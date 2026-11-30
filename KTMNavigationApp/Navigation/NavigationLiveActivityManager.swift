@@ -16,6 +16,11 @@ final class NavigationLiveActivityManager: ObservableObject {
     private var lastDistanceMeters: Int = -1
     
     private init() {
+        // Clean up any orphaned Live Activities from a previous app session on launch
+        if NavigationEngine.shared.navState == .idle {
+            endActivity()
+        }
+
         // Monitor Navigation Engine State
         NavigationEngine.shared.$navState
             .receive(on: RunLoop.main)
@@ -33,7 +38,10 @@ final class NavigationLiveActivityManager: ObservableObject {
         NavigationEngine.shared.$currentUpdate
             .receive(on: RunLoop.main)
             .sink { [weak self] update in
-                guard let self = self, let update = update else { return }
+                guard let self = self,
+                      let update = update,
+                      NavigationEngine.shared.navState != .idle,
+                      NavigationEngine.shared.navState != .arrived else { return }
                 self.updateActivity(with: update)
             }
             .store(in: &cancellables)
@@ -121,16 +129,18 @@ final class NavigationLiveActivityManager: ObservableObject {
         return result.isEmpty ? text : result
     }
     
-    /// Ends and dismisses the Live Activity when navigation ends.
+    /// Ends and dismisses ALL active Navigation Live Activities immediately when navigation ends.
     func endActivity() {
-        guard let activity = currentActivity else { return }
-        Task {
-            await activity.end(nil, dismissalPolicy: .immediate)
-            await MainActor.run {
-                self.currentActivity = nil
-                self.lastUpdatedInstruction = ""
-                self.lastDistanceMeters = -1
-                self.logger.info("[LIVE_ACTIVITY] Dismissed Navigation Live Activity")
+        currentActivity = nil
+        lastUpdatedInstruction = ""
+        lastDistanceMeters = -1
+
+        let activeActivities = Activity<KTMNavigationActivityAttributes>.activities
+        guard !activeActivities.isEmpty else { return }
+        for activity in activeActivities {
+            Task {
+                await activity.end(nil, dismissalPolicy: .immediate)
+                self.logger.info("[LIVE_ACTIVITY] Dismissed Navigation Live Activity: \(activity.id)")
             }
         }
     }

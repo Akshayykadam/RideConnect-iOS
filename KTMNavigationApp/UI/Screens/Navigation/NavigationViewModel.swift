@@ -891,6 +891,7 @@ final class NavigationViewModel: NSObject, ObservableObject {
         
         // Stop the engine & clear all navigation / route planner state
         navigationEngine.stopNavigation()
+        NavigationLiveActivityManager.shared.endActivity()
         activeProvider = nil
         remainingRouteCoordinates = []
         availableRoutes = []
